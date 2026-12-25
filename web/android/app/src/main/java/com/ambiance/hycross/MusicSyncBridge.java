@@ -94,12 +94,25 @@ public final class MusicSyncBridge {
      * it first). Phone Server offers Afterglow on the car screen.
      */
     public static void takeFromCar(Context ctx) {
+        sendTake(ctx, false);
+    }
+
+    /**
+     * The car page's Show Afterglow: the same hand-over, and Phone Server brings Afterglow up on
+     * the car screen if it is running there, or raises its notice again (a tap on it opens Afterglow).
+     */
+    public static void showFromCar(Context ctx) {
+        sendTake(ctx, true);
+    }
+
+    private static void sendTake(Context ctx, boolean show) {
         setOn(ctx, true, BY_CAR);
         Intent take = new Intent(TAKE)
                 .setPackage(PHONE_SERVER)
                 .putExtra("mac", PINNED_MAC)
                 .putExtra("hw", PINNED_HW)
-                .putExtra("car", true);
+                .putExtra("car", true)
+                .putExtra("show", show);
         // Phone Server takes this only from Ambiance: Android 14+ tells it who sent it, if the sender agrees
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ctx.sendBroadcast(take, null, BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());

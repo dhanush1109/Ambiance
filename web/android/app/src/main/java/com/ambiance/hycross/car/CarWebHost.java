@@ -35,6 +35,7 @@ import androidx.car.app.AppManager;
 import androidx.car.app.CarContext;
 import androidx.car.app.SurfaceCallback;
 import androidx.car.app.SurfaceContainer;
+import androidx.car.app.CarToast;
 
 import com.ambiance.hycross.MusicSyncBridge;
 
@@ -45,6 +46,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -69,9 +72,24 @@ import java.util.Locale;
  * at the middle of the screen and moved by those distances, so the page
  * scrolls, and flings, as it does under a finger.
  *
+ * Show Afterglow puts Afterglow over the page, in whatever part of the car screen Ambiance has
+ * ({@link AfterglowEmbed}: Phone Server paints it), with the theme chosen on the Saved screen and
+ * the trip so far ({@link TripMeter}). The car's touches go to it until it is closed again.
+ *
  * Personal use only: a navigation app that is not one is not allowed on Play.
  */
 final class CarWebHost implements SurfaceCallback {
+
+    /** What the car screen's buttons follow: Afterglow showing, and its controls up or not. */
+    interface Listener {
+        void onAfterglowChanged();
+    }
+
+    /** Afterglow's themes, in the order the car's theme button goes round them (the Saved screen's). */
+    static final List<String> THEMES = Arrays.asList("music", "speed", "trip", "mix");
+    private static final List<String> THEME_NAMES = Arrays.asList("Music", "Speed", "Trip", "Lyrics & speed");
+    /** The page's saved theme (state/afterglowThemeStore.js), in Capacitor Preferences' store. */
+    private static final String THEME_KEY = "ambiance.afterglowTheme";
 
     private static final String TAG = "AmbianceCarWeb";
 
@@ -112,8 +130,16 @@ final class CarWebHost implements SurfaceCallback {
     private int densityDpi;
     private Rect visible = new Rect();
     private Rect stable = new Rect();
+    /** The car's own scale (Afterglow is drawn at it, as on its own car screen). */
+    private int carDpi = 160;
+
+    private TripMeter trip;
+    private AfterglowEmbed afterglow;
+    private Listener listener;
     /** The most of the screen the page has had full screen (see {@link #pageArea}). */
     private final Rect fullArea = new Rect();
+    /** The same for the dashboard's card, while it stays the same card (see {@link #pageArea}). */
+    private final Rect cardArea = new Rect();
     /** Android Auto has said what is visible (until then {@link #visible} is the whole surface). */
     private boolean visibleKnown;
     private boolean shown;
@@ -158,6 +184,15 @@ final class CarWebHost implements SurfaceCallback {
         MusicSyncBridge.addListener(onMusicSync);
         CarLights.get(car);
         CarLights.watch(onLights);
+        trip = new TripMeter(car);
+        trip.setListener(t -> {
+            if (afterglow != null) afterglow.trip(t.toBundle());
+        });
+        trip.start();
+    }
+
+    void setListener(Listener l) {
+        listener = l;
     }
 
     /** The car screen is up: keep the link, and let the page know it is in front. */
@@ -165,6 +200,7 @@ final class CarWebHost implements SurfaceCallback {
         shown = true;
         CarLights.get(car).setHold(true);
         if (web != null) web.onResume();
+        if (afterglow != null) afterglow.resume();
         emit("screen", "{\"shown\":true}");
     }
 
@@ -174,6 +210,7 @@ final class CarWebHost implements SurfaceCallback {
         emit("screen", "{\"shown\":false}");
         CarLights.get(car).setHold(false);
         if (web != null) web.onPause();
+        if (afterglow != null) afterglow.pause();
         cancelDrag();
     }
 
@@ -182,6 +219,8 @@ final class CarWebHost implements SurfaceCallback {
         MusicSyncBridge.removeListener(onMusicSync);
         CarLights.watch(null);
         CarLights.letGo();
+        if (trip != null) trip.stop();
+        closeAfterglow("the car screen closed");
         try {
             car.getCarService(AppManager.class).setSurfaceCallback(IdleSurfaceCallback.INSTANCE);
         } catch (RuntimeException ignored) {
@@ -231,12 +270,13 @@ final class CarWebHost implements SurfaceCallback {
         surface = s;
         width = container.getWidth();
         height = container.getHeight();
-        int carDpi = container.getDpi() > 0 ? container.getDpi() : 160;
+        carDpi = container.getDpi() > 0 ? container.getDpi() : 160;
         // the car's own scale, or larger, so the page is about TARGET_CSS_WIDTH wide full screen
         float scale = Math.max(carDpi / 160f, width / TARGET_CSS_WIDTH);
         densityDpi = Math.round(160f * scale);
         if (visible.isEmpty()) visible = new Rect(0, 0, width, height);
         fullArea.setEmpty();
+        cardArea.setEmpty();
         Log.i(TAG, "surface " + width + "x" + height + " at " + carDpi + " dpi; page at "
                 + densityDpi + " dpi (" + Math.round(width / scale) + " CSS px wide)");
 
@@ -279,9 +319,19 @@ final class CarWebHost implements SurfaceCallback {
         place();
     }
 
-    /** In the dashboard the page has a card beside Android Auto's own; a tap there opens it full screen. */
+    /** In the dashboard the page has a card beside Android Auto's own. */
     private boolean inDashboard() {
         return width > 0 && visible.width() < width * 0.7f;
+    }
+
+    /**
+     * The car's touches are the page's: full screen, and in the dashboard's big card beside the
+     * media card (about 750 of 1190 px), where Android Auto passes them on and does not open the
+     * app full screen (seen on the DHU, 2026-12-26: the Saved tab and Show Afterglow did nothing
+     * there while they were dropped). Only the narrow card's are left to Android Auto.
+     */
+    private boolean touchable() {
+        return width <= 0 || visible.width() >= width * 0.5f;
     }
 
     // ---- the page ----------------------------------------------------------
@@ -351,7 +401,19 @@ final class CarWebHost implements SurfaceCallback {
      */
     private Rect pageArea() {
         Rect v = visible.isEmpty() ? new Rect(0, 0, width, height) : visible;
-        if (!visibleKnown || inDashboard()) return v;
+        if (!visibleKnown) return v;
+        if (inDashboard()) {
+            // Android Auto's button row comes and goes over the card's top too (its top moves
+            // between 16 and 96): the page keeps the most it has had, so it never slides under
+            // a finger. Another card (other sides) starts again.
+            if (cardArea.isEmpty() || cardArea.left != v.left || cardArea.right != v.right
+                    || cardArea.bottom != v.bottom) {
+                cardArea.set(v);
+            } else {
+                cardArea.union(v);
+            }
+            return new Rect(cardArea);
+        }
         // Android Auto's own margin is the same all round; any more at the top is its button row
         // (which may be showing already when the app opens, so the full area is never reported)
         Rect a = new Rect(v);
@@ -365,6 +427,7 @@ final class CarWebHost implements SurfaceCallback {
     private void place() {
         if (web == null || width <= 0) return;
         Rect v = pageArea();
+        if (afterglow != null) afterglow.place(v, visibleIn(v));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) web.getLayoutParams();
         if (lp == null) return;
         if (lp.leftMargin == v.left && lp.topMargin == v.top
@@ -375,6 +438,165 @@ final class CarWebHost implements SurfaceCallback {
         lp.topMargin = v.top;
         lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
         web.setLayoutParams(lp);
+    }
+
+    // ---- Afterglow ---------------------------------------------------------
+
+    boolean afterglowShowing() {
+        return afterglow != null;
+    }
+
+    /** Afterglow's controls are up (someone touched it lately); idle, the car's buttons go too. */
+    boolean afterglowAwake() {
+        return afterglow != null && afterglow.awake;
+    }
+
+    boolean afterglowCapsule() {
+        return afterglow == null || afterglow.capsule;
+    }
+
+    /** What of [area] Android Auto leaves clear, in the area's own coordinates. */
+    private Rect visibleIn(Rect area) {
+        Rect v = new Rect(visible.isEmpty() ? new Rect(0, 0, width, height) : visible);
+        if (!v.intersect(area)) return new Rect(0, 0, area.width(), area.height());
+        v.offset(-area.left, -area.top);
+        return v;
+    }
+
+    /**
+     * Show Afterglow: over the page, in the part of the screen the page has. A Phone Server too
+     * old to paint it here brings its own car screen up instead, as before.
+     */
+    void showAfterglow() {
+        if (afterglow != null) return;
+        if (frame == null || web == null || width <= 0 || !AfterglowEmbed.available(car)) {
+            if (MusicSyncBridge.isOn(car)) MusicSyncBridge.showFromCar(car);
+            return;
+        }
+        cancelDrag();
+        AfterglowEmbed a = new AfterglowEmbed(car, frame, new AfterglowEmbed.Listener() {
+            @Override
+            public void onAfterglowState(boolean awake, boolean capsule) {
+                changed();
+            }
+
+            @Override
+            public void onAfterglowLost() {
+                closeAfterglow("Phone Server let it go");
+            }
+        });
+        Rect area = pageArea();
+        String theme = savedTheme();
+        if (!a.open(area, visibleIn(area), carDpi, theme, trip != null ? trip.toBundle() : null)) {
+            if (MusicSyncBridge.isOn(car)) MusicSyncBridge.showFromCar(car);
+            return;
+        }
+        afterglow = a;
+        web.setVisibility(View.INVISIBLE);
+        if (!shown) a.pause();
+        askForSpeed(theme);
+        emit("afterglow", "{\"shown\":true}");
+        changed();
+    }
+
+    /** Back to the page; {@code why} goes in the log. */
+    void closeAfterglow(String why) {
+        if (afterglow == null) return;
+        Log.i(TAG, "Afterglow closed: " + why);
+        afterglow.close();
+        afterglow = null;
+        if (web != null) web.setVisibility(View.VISIBLE);
+        emit("afterglow", "{\"shown\":false}");
+        changed();
+    }
+
+    /** The car's theme button: the next theme, saved as the Saved screen saves it. */
+    void nextTheme() {
+        String now = savedTheme();
+        String next = THEMES.get((THEMES.indexOf(now) + 1) % THEMES.size());
+        setTheme(next, true);
+        if (afterglow != null) afterglow.wake();
+        try {
+            CarToast.makeText(car, THEME_NAMES.get(THEMES.indexOf(next)), CarToast.LENGTH_SHORT).show();
+        } catch (RuntimeException ignored) {
+            // no toast on this car
+        }
+    }
+
+    /** The word capsule on Afterglow's sung word, on or off (Phone Server remembers it). */
+    void toggleCapsule() {
+        if (afterglow != null) afterglow.toggleCapsule();
+    }
+
+    /** One of the car's buttons was touched: Afterglow's controls stay up. */
+    void wakeAfterglow() {
+        if (afterglow != null) afterglow.wake();
+    }
+
+    private void setTheme(String id, boolean fromCar) {
+        if (!THEMES.contains(id)) return;
+        if (fromCar) {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("state", new JSONObject().put("theme", id));
+                o.put("version", 1);
+            } catch (JSONException ignored) {
+                // cannot happen for strings
+            }
+            saved().edit().putString(THEME_KEY, o.toString()).apply();
+            emit("afterglowTheme", "{\"theme\":" + JSONObject.quote(id) + "}");
+        }
+        if (afterglow != null) afterglow.theme(id);
+        askForSpeed(id);
+        changed();
+    }
+
+    /** The theme the Saved screen chose (the page saves it as zustand's persist does). */
+    String savedTheme() {
+        String raw = saved().getString(THEME_KEY, null);
+        if (raw == null) return THEMES.get(0);
+        try {
+            String id = new JSONObject(raw).getJSONObject("state").optString("theme", THEMES.get(0));
+            return THEMES.contains(id) ? id : THEMES.get(0);
+        } catch (JSONException e) {
+            return THEMES.get(0);
+        }
+    }
+
+    private SharedPreferences saved() {
+        return car.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
+    }
+
+    /**
+     * A theme that shows the speed, and Ambiance may not read it yet: the phone asks once a drive
+     * (the driver chose a speed theme, so the question is theirs to answer). Given on the phone
+     * some other way (Ambiance asks for everything the first time it opens), the next theme or
+     * Afterglow picks it up.
+     */
+    private void askForSpeed(String theme) {
+        if ("music".equals(theme) || trip == null) return;
+        if (trip.allowed()) {
+            trip.listen();
+            return;
+        }
+        if (askedForSpeed) return;
+        askedForSpeed = true;
+        try {
+            // on the phone: Android 15 will not open the car library's question on the car's screen
+            SpeedPermissionActivity.ask(car.getApplicationContext(), () -> {
+                if (trip != null) trip.listen();
+            });
+            CarToast.makeText(car, "Allow Car information on your phone to show the speed", CarToast.LENGTH_LONG).show();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "could not ask for the car's speed", e);
+        }
+    }
+
+    private boolean askedForSpeed;
+
+    private void changed() {
+        Listener l = listener;
+        if (l != null) main.post(l::onAfterglowChanged);
     }
 
     /** Tell the page: window.__ambianceCar.emit(type, data). Main thread or any. */
@@ -477,9 +699,16 @@ final class CarWebHost implements SurfaceCallback {
 
     @Override
     public void onClick(float x, float y) {
-        if (debuggable) Log.i(TAG, "tap from the car at " + x + ", " + y + (inDashboard() ? " (dashboard)" : ""));
+        if (debuggable) Log.i(TAG, "tap from the car at " + x + ", " + y + (inDashboard() ? " (dashboard)" : "")
+                + (touchable() ? "" : ", left to Android Auto"));
         main.post(() -> {
-            if (inDashboard() || presentation == null) return;
+            if (!touchable() || presentation == null) return;
+            if (afterglow != null) {
+                if (onCarButtons(x, y)) return;
+                Rect a = pageArea();
+                afterglow.tap(x - a.left, y - a.top);
+                return;
+            }
             cancelDrag();
             long down = SystemClock.uptimeMillis();
             touch(down, MotionEvent.ACTION_DOWN, x, y);
@@ -487,10 +716,26 @@ final class CarWebHost implements SurfaceCallback {
         });
     }
 
+    /**
+     * On Android Auto's own buttons for Afterglow (Back, Theme, the word capsule), at the top right
+     * above the stable area. Their taps reach the surface too; given to Afterglow they put its
+     * panels to sleep, the buttons go with them, and the car drops the button's own click (seen on
+     * the DHU, 2026-12-26).
+     */
+    private boolean onCarButtons(float x, float y) {
+        int top = Math.max(visibleKnown ? visible.top : 0, stable.isEmpty() ? 0 : stable.top);
+        float strip = 240f * carDpi / 160f;
+        return y < top && x > visible.right - strip;
+    }
+
     @Override
     public void onScroll(float distanceX, float distanceY) {
         main.post(() -> {
-            if (inDashboard() || presentation == null) return;
+            if (!touchable() || presentation == null) return;
+            if (afterglow != null) {
+                afterglow.scroll(distanceX, distanceY);
+                return;
+            }
             if (dragDown < 0) {
                 Rect v = pageArea();
                 dragX = v.exactCenterX();
@@ -516,7 +761,13 @@ final class CarWebHost implements SurfaceCallback {
     @Override
     public void onFling(float velocityX, float velocityY) {
         // the moves so far carry the speed; lifting now lets the page fling on with it
-        main.post(this::finishDrag);
+        main.post(() -> {
+            if (afterglow != null) {
+                if (touchable()) afterglow.fling(velocityX, velocityY);
+                return;
+            }
+            finishDrag();
+        });
     }
 
     private void finishDrag() {
@@ -642,12 +893,16 @@ final class CarWebHost implements SurfaceCallback {
             main.post(() -> MusicSyncBridge.release(car, MusicSyncBridge.BY_CAR));
         }
 
-        /** Phone Server offers Afterglow on the car screen again (its notice), lights unchanged. */
+        /** Show Afterglow: over the page, on this screen (see {@link #showAfterglow}), lights unchanged. */
         @JavascriptInterface
         public void musicSyncOpen() {
-            main.post(() -> {
-                if (MusicSyncBridge.isOn(car)) MusicSyncBridge.takeFromCar(car);
-            });
+            main.post(CarWebHost.this::showAfterglow);
+        }
+
+        /** The Saved screen chose a theme (and saved it): an Afterglow showing takes it at once. */
+        @JavascriptInterface
+        public void afterglowTheme(String id) {
+            main.post(() -> setTheme(id, false));
         }
     }
 }

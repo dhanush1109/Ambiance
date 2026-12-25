@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Afterglow on the car screen (CarWebScreen): the glass capsule on the sung word is on. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- the capsule -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.38"
+        android:pathData="M8,6h8a6,6 0,0 1,0 12h-8a6,6 0,0 1,0 -12z" />
+    <!-- its rim -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M8,6.8h8a5.2,5.2 0,0 1,0 10.4h-8a5.2,5.2 0,0 1,0 -10.4z" />
+    <!-- the word inside it -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M8.5,12h7" />
+</vector>

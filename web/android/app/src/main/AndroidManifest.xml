@@ -44,6 +44,14 @@
              the car cannot show the page (no WebView, or a car API below 5,
              which has no taps), the template screens in the car package are
              used instead. -->
+        <!-- The car's speed, asked for on the phone (Android 15 will not ask on the car's screen). -->
+        <activity
+            android:name=".car.SpeedPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".car.AmbianceCarAppService"
             android:exported="true">
@@ -69,6 +77,8 @@
     <!-- The car screen's drawing surface (see ANDROID AUTO above) -->
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <!-- The car's speed, through Android Auto, for Afterglow's speed and trip themes (car/TripMeter). -->
+    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
 
     <!-- Android 12+ Bluetooth. neverForLocation tells the system we are not
          using BLE to infer location, so the user is not asked for a location
