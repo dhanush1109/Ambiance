@@ -15,6 +15,7 @@ import { haptics } from '../services/haptics'
 import { ambient } from '../engine/ambientEngine'
 import { PINNED_DEVICE } from '../config/device'
 import { transportKind } from '../services/transport'
+import { isCarShell } from '../services/carShell'
 import { MOODS } from '../data/moods'
 import { ZONES } from '../protocol/catalog'
 import './HomeScreen.css'
@@ -38,6 +39,10 @@ export default function HomeScreen() {
   const musicSync = useSettingsStore((s) => s.musicSync)
   const showToast = useUiStore((s) => s.showToast)
   const tablet = useBreakpoint() === 'tablet'
+  // The car screen: nobody scrolls it while driving (HomeScreen.css). Full
+  // screen is short and wide; beside another app it is a narrow card.
+  const carShell = isCarShell()
+  const car = tablet && carShell
 
   const [connecting, setConnecting] = useState(false)
 
@@ -143,71 +148,104 @@ export default function HomeScreen() {
     </>
   )
 
-  return (
-    <div className={`home${tablet ? ' home-tablet' : ''}`}>
-      <header className="home-head">
-        <div>
-          <h1 className="home-wordmark">Ambiance</h1>
-          <p className="home-tagline">Innova Hycross cabin</p>
+  const connectCard =
+    !connected && !musicSync ? (
+      <section className="home-connect card-raise">
+        <Icon name="bluetooth" size={26} className="home-connect-icon" />
+        <div className="home-connect-body">
+          <h2 className="home-connect-title">
+            {status === 'reconnecting' ? 'Reconnecting…' : 'Your controller is not connected'}
+          </h2>
+          <p className="home-connect-sub">
+            Ambiance connects straight to {PINNED_DEVICE.name} at {PINNED_DEVICE.mac} — no
+            scanning, no device list.
+          </p>
+          <PhoneHint />
         </div>
-      </header>
+        <button
+          type="button"
+          className="btn btn-primary home-connect-btn"
+          onClick={connect}
+          disabled={connecting || status === 'connecting'}
+        >
+          {connecting || status === 'connecting' ? 'Connecting…' : 'Connect by MAC'}
+        </button>
+      </section>
+    ) : null
+
+  const banner = activeMode ? (
+    <section className="home-banner">
+      <div className="home-banner-row">
+        <Icon name="play" size={18} />
+        <span className="home-banner-text">
+          <b>{activeMode.name}</b>
+        <span className="home-banner-more"> is running across all 19 pieces</span>
+        </span>
+        <button
+          type="button"
+          className="btn home-banner-btn"
+          onClick={() => {
+            haptics.tap()
+            controller.returnToStatic()
+            showToast('Back to static colour', 'ok')
+          }}
+        >
+          Back to colour
+        </button>
+      </div>
+      <Brightness
+        label="Speed"
+        min={1}
+        max={6}
+        value={speed}
+        disabled={!connected}
+        onChange={(v) => useLightStore.getState().setSpeed(v)}
+        onCommit={(v) => controller.setSpeed(v)}
+      />
+    </section>
+  ) : null
+
+  const head = (
+    <header className="home-head">
+      <div>
+        <h1 className="home-wordmark">Ambiance</h1>
+        <p className="home-tagline">Innova Hycross cabin</p>
+      </div>
+    </header>
+  )
+
+  if (car) {
+    // Everything at once: the car on the left takes the height that is left,
+    // every control sits on the right (see HomeScreen.css, "the car screen")
+    return (
+      <div className="home home-tablet home-car">
+        {head}
+        <div className="home-panes">
+          <div className="home-pane-car">
+            {connectCard}
+            {banner}
+            {hero}
+            {readout}
+          </div>
+          <div className="home-pane-controls">
+            <MusicSyncCard />
+            <ControlDock variant="panel" />
+            {controls}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={`home${tablet ? ' home-tablet' : carShell ? ' home-car-narrow' : ''}`}>
+      {head}
 
       <MusicSyncCard />
 
-      {!connected && !musicSync ? (
-        <section className="home-connect card-raise">
-          <Icon name="bluetooth" size={26} className="home-connect-icon" />
-          <div className="home-connect-body">
-            <h2 className="home-connect-title">
-              {status === 'reconnecting' ? 'Reconnecting…' : 'Your controller is not connected'}
-            </h2>
-            <p className="home-connect-sub">
-              Ambiance connects straight to {PINNED_DEVICE.name} at {PINNED_DEVICE.mac} — no
-              scanning, no device list.
-            </p>
-            <PhoneHint />
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary home-connect-btn"
-            onClick={connect}
-            disabled={connecting || status === 'connecting'}
-          >
-            {connecting || status === 'connecting' ? 'Connecting…' : 'Connect by MAC'}
-          </button>
-        </section>
-      ) : null}
+      {connectCard}
 
-      {activeMode ? (
-        <section className="home-banner">
-          <div className="home-banner-row">
-            <Icon name="play" size={18} />
-            <span className="home-banner-text">
-              <b>{activeMode.name}</b> is running across all 19 pieces
-            </span>
-            <button
-              type="button"
-              className="btn home-banner-btn"
-              onClick={() => {
-                haptics.tap()
-                controller.returnToStatic()
-                showToast('Back to static colour', 'ok')
-              }}
-            >
-              Back to colour
-            </button>
-          </div>
-          <Brightness
-            label="Speed"
-            min={1}
-            max={6}
-            value={speed}
-            disabled={!connected}
-            onChange={(v) => useLightStore.getState().setSpeed(v)}
-            onCommit={(v) => controller.setSpeed(v)}
-          />
-        </section>
-      ) : null}
+      {banner}
 
       {tablet ? (
         <div className="home-panes">

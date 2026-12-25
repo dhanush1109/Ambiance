@@ -268,3 +268,143 @@
     display: none;
   }
 }
+
+/* ---------------- the car screen (Android Auto) ----------------
+   The car's full screen is short and wide: about 1012 x 584 CSS px, rail
+   included. Nobody should have to scroll it while driving, so everything Home
+   has is in view at once: the car on the left, every control on the right.
+   The car takes whatever height is left, so a connect prompt or a running
+   effect above it shrinks the car, never the controls. The explanations stay
+   on the phone, as they do on a phone on its side (above). */
+.app-rail .home.home-car {
+  height: 100dvh;
+  min-height: 0;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+}
+
+.home-car .home-panes {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  gap: var(--s5);
+  align-items: stretch;
+}
+
+.home-car .home-pane-car {
+  position: static;
+  min-height: 0;
+  gap: var(--s3);
+}
+
+.home-car .carhero {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.home-car .carhero-svg {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+.home-car .home-pane-controls {
+  gap: var(--s3);
+}
+
+.home-car .carhero-caption,
+.home-car .home-truth,
+.home-car .home-drift-note,
+.home-car .home-connect-sub,
+.home-car .home-banner-more {
+  display: none;
+}
+
+.home-car .dock {
+  padding: var(--s3) var(--s4);
+}
+
+.home-car .home-quickswatch {
+  height: 28px;
+}
+
+/* ---------------- the car's split view ----------------
+   Beside another app, Android Auto gives the page a narrow card (about
+   337 x 570 CSS px on a 720p screen), so it gets the phone layout. That must
+   not scroll either, so every control stays and everything else gives way:
+   - the picture of the car goes (the zone chips pick the same doors), and so
+     do the explanations;
+   - the wordmark shrinks into the row it already shares with Settings;
+   - Quick moods are one row of six colour tiles. Each still says its name to
+     a screen reader ("Apply Ember Drift"), and full screen shows the names;
+   - the connect prompt is its button: the status pill says the rest;
+   - a running effect's banner keeps its name, Back to colour and Speed, and
+     the zone chips step aside while it runs: it runs across all 19 pieces.
+   The tab bar is a little shorter in the car (App.css). */
+.home.home-car-narrow {
+  height: 100dvh;
+  min-height: 0;
+  gap: var(--s2);
+  padding-top: calc(var(--s2) + var(--sat));
+  padding-bottom: calc(var(--nav-h) + var(--sab) + var(--s2));
+}
+
+.home-car-narrow .home-wordmark {
+  font-size: 1.75rem;
+}
+
+.home-car-narrow .home-tagline {
+  margin-top: 3px;
+}
+
+.home-car-narrow .carhero,
+.home-car-narrow .home-readout,
+.home-car-narrow .home-drift-note,
+.home-car-narrow .home-connect-body,
+.home-car-narrow .home-quickname {
+  display: none;
+}
+
+.home-car-narrow .home-connect,
+.home-car-narrow .home-banner {
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+}
+
+.home-car-narrow .home-banner-more,
+.home-car-narrow:has(.home-banner) .zonechips {
+  display: none;
+}
+
+.home-car-narrow .home-connect-btn {
+  grid-area: 1 / 2;
+}
+
+/* Just above the tab bar, where the phone floats it */
+.home-car-narrow .dock-floating {
+  position: static;
+  margin-top: auto;
+  padding: var(--s3);
+}
+
+.home-car-narrow .home-quick-head {
+  margin-bottom: var(--s1);
+}
+
+.home-car-narrow .home-quick-row {
+  flex-wrap: nowrap;
+  padding-bottom: 0;
+}
+
+.home-car-narrow .home-quickchip {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: var(--s1);
+}
+
+.home-car-narrow .home-quickswatch {
+  height: 38px;
+}

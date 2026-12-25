@@ -56,12 +56,32 @@ export default function MusicSyncCard() {
       <Icon name="music" size={26} className="music-sync-icon" />
       <div className="music-sync-body">
         <h2 className="music-sync-title">Music Sync</h2>
+        {/* The lead reads on its own: the car screen shows only that (MusicSyncCard.css) */}
         <p className="music-sync-sub">
-          {on
-            ? 'Afterglow is lighting the cabin: the song’s cover colours on the front and on the handles & feet, and every beat in the brightness. Turn it off to set the lights yourself.'
-            : ready === false
-              ? 'Needs the Phone Server app, whose Afterglow shows the song. Install it to let the cabin follow your music.'
-              : 'Let the cabin follow the music. Afterglow opens with the song, and the lights take its cover’s colours and move with its beats.'}
+          {on ? (
+            <>
+              Afterglow is lighting the cabin
+              <span className="music-sync-more">
+                : the song’s cover colours on the front and on the handles &amp; feet, and every
+                beat in the brightness. Turn it off to set the lights yourself.
+              </span>
+            </>
+          ) : ready === false ? (
+            <>
+              Needs the Phone Server app
+              <span className="music-sync-more">
+                , whose Afterglow shows the song. Install it to let the cabin follow your music.
+              </span>
+            </>
+          ) : (
+            <>
+              Let the cabin follow the music
+              <span className="music-sync-more">
+                . Afterglow opens with the song, and the lights take its cover’s colours and move
+                with its beats.
+              </span>
+            </>
+          )}
         </p>
       </div>
       <button
@@ -85,7 +105,7 @@ export default function MusicSyncCard() {
           }}
         >
           <Icon name="play" size={16} />
-          Show Afterglow
+          <span className="music-sync-open-label">Show Afterglow</span>
         </button>
       ) : null}
     </section>

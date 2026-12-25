@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import FavoriteCard from '../components/FavoriteCard'
+import AfterglowThemes from '../components/AfterglowThemes'
 import Sheet from '../components/Sheet'
 import Icon from '../components/Icon'
 import { useFavoritesStore } from '../state/favoritesStore'
@@ -31,17 +32,19 @@ export default function FavoritesScreen() {
 
   return (
     <div className="screen">
-      <div className="screen-headrow">
-        <div>
-          <h1 className="screen-title">Saved looks</h1>
-          <p className="screen-sub">Your own colour pairs, ready to recall.</p>
-        </div>
+      <h1 className="screen-title">Saved</h1>
+      <p className="screen-sub">Your own colour pairs, and how Afterglow looks in the car.</p>
+
+      <AfterglowThemes />
+
+      {/* Save current sits with the looks it saves, clear of the corner's link and settings */}
+      <div className="fav-head">
+        <h2 className="section-head">Looks</h2>
         <button type="button" className="btn btn-primary" onClick={save}>
           <Icon name="plus" size={18} />
           Save current
         </button>
       </div>
-
       {items.length === 0 ? (
         <div className="empty card">
           <Icon name="favorites" size={28} className="empty-icon" />

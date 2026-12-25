@@ -1,0 +1,157 @@
+/* Afterglow's themes, on the Saved screen. Four across on a wide screen (the car's full
+   screen, a tablet), two by two on a phone and in the car's half of the screen. */
+
+.ag-themes {
+  margin-bottom: var(--s6);
+}
+
+.ag-themes-sub {
+  margin: calc(-1 * var(--s1)) 0 var(--s3);
+  max-width: 62ch;
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.ag-themes-sub b {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.ag-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+  gap: var(--s3);
+}
+
+.ag-theme {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: var(--s2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+
+/* The chosen one: the app's accent, as a selected card is everywhere else in it */
+.ag-theme.is-on {
+  border-color: var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+}
+
+.ag-theme:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ag-theme-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(var(--r-lg) - var(--s2));
+}
+
+.ag-theme-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--s1) var(--s1);
+}
+
+.ag-theme-name {
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+
+.ag-theme-sub {
+  font-size: var(--t-caption);
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.ag-theme-check {
+  position: absolute;
+  top: calc(var(--s2) + 6px);
+  right: calc(var(--s2) + 6px);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ---- the pictures ---- */
+
+.ag-theme-pic .agp-dim {
+  fill: #fff;
+  fill-opacity: 0.32;
+}
+
+.ag-theme-pic .agp-track,
+.ag-theme-pic .agp-fill {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.ag-theme-pic .agp-track {
+  stroke: #fff;
+  stroke-opacity: 0.2;
+}
+
+.ag-theme-pic .agp-fill {
+  stroke: #ffb4a8;
+}
+
+.ag-theme-pic .agp-rule {
+  stroke: #fff;
+  stroke-opacity: 0.18;
+  stroke-width: 1;
+}
+
+.ag-theme-pic text {
+  fill: #fff;
+  text-anchor: middle;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-theme-pic .agp-num {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.ag-theme-pic .agp-unit {
+  font-size: 5.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  fill-opacity: 0.7;
+}
+
+.ag-theme-pic .agp-mini {
+  font-size: 9px;
+  font-weight: 700;
+  fill-opacity: 0.85;
+}
+
+.ag-theme-pic .agp-chip {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* The car's half of the screen: the pictures carry it, the one-line descriptions go */
+html[data-shell='car'] .app:not(.app-rail) .ag-theme-sub {
+  display: none;
+}
