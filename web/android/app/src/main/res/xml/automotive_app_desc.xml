@@ -2,10 +2,9 @@
 <!--
   Tells the Android Auto host what kind of car experience this app offers.
 
-  "template" means every car screen is built from the Android for Cars App
-  Library templates rather than from the app's own views. That is the only
-  option available to us: Ambiance's real UI is a Capacitor WebView, and a
-  WebView can never be drawn on a car display.
+  "template": a Car App Library app. Its main car screen is a navigation
+  template whose drawing surface shows the app's own page (car/CarWebHost);
+  the other templates are the fallback where the car cannot show it.
 -->
 <automotiveApp>
     <uses name="template" />

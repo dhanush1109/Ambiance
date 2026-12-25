@@ -5,6 +5,7 @@ import { useCallback, useRef, useState, useEffect } from 'react'
 // "#-3c25cc53d61", and hexToRgb throws on those, so dragging the picker
 // silently failed to change the lights at all.
 import { hslToHex, hexToHsl as hexToHslRaw } from '../engine/color'
+import { COLOR_PRESETS } from '../data/colorPresets'
 import './ColorField.css'
 
 /**
@@ -20,17 +21,8 @@ import './ColorField.css'
  *  — a NaN here would surface as a colour string that hexToRgb refuses. */
 const clamp = (n, lo, hi) => (Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo)
 
-/** One-tap classics. Reaching a good colour should not require a drag. */
-const PRESETS = [
-  ['Amber', '#ff8a3d'],
-  ['Ice blue', '#9fe4ff'],
-  ['Rose', '#ff6fa5'],
-  ['Violet', '#a341ff'],
-  ['Green', '#63e6a4'],
-  ['Warm white', '#fff4e6'],
-  ['Gold', '#d8b34a'],
-  ['Red', '#ff2436'],
-]
+/** One-tap classics. Reaching a good colour should not require a drag. (The car screen offers them too.) */
+const PRESETS = COLOR_PRESETS
 
 /** Whole numbers, because the pad and rail work in integer steps. */
 function hexToHsl(hex) {

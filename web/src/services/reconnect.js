@@ -2,6 +2,7 @@ import { controller } from './controller'
 import { getTransport, transportKind } from './transport'
 import { useConnectionStore } from '../state/connectionStore'
 import { useSettingsStore } from '../state/settingsStore'
+import { isCarShell, onCarEvent } from './carShell'
 
 /**
  * Keeps the link alive without nagging.
@@ -21,7 +22,19 @@ export function isReconnecting() {
 }
 
 export function startAutoReconnect() {
+  // Settings load asynchronously on a device. Deciding before they arrive would
+  // read the defaults, and could take the controller back from Music Sync.
+  const saved = useSettingsStore.persist
+  if (saved && !saved.hasHydrated()) {
+    const unsub = saved.onFinishHydration(() => {
+      unsub?.()
+      startAutoReconnect()
+    })
+    return
+  }
   if (!useSettingsStore.getState().autoReconnect) return
+  // Afterglow (Phone Server) has the controller while Music Sync is on
+  if (useSettingsStore.getState().musicSync) return
   // Web Bluetooth needs a tap; Safari has no Bluetooth at all.
   const kind = transportKind()
   if (kind === 'web' || kind === 'unavailable') return
@@ -43,6 +56,10 @@ export function stopAutoReconnect() {
 
 async function attemptConnect() {
   if (stopped) return
+  if (useSettingsStore.getState().musicSync) {
+    stopAutoReconnect()
+    return
+  }
   if (getTransport().isConnected()) {
     attempt = 0
     return
@@ -65,9 +82,24 @@ async function attemptConnect() {
   }
 }
 
+/**
+ * The car screen keeps the link only while it is showing. When another app
+ * takes the car screen, stop trying, and the car's link idles out
+ * (car/LightsController.java), so the phone app can have the controller. When
+ * Ambiance is back on the car screen, connect again.
+ */
+export function followCarScreen() {
+  if (!isCarShell()) return
+  onCarEvent('screen', (ev) => {
+    if (ev?.shown) startAutoReconnect()
+    else stopAutoReconnect()
+  })
+}
+
 /** Called by the transport's disconnect callback. */
 export function handleDrop() {
   if (!useSettingsStore.getState().autoReconnect) return
+  if (useSettingsStore.getState().musicSync) return
   const kind = transportKind()
   if (kind === 'web' || kind === 'unavailable') return
   stopped = false

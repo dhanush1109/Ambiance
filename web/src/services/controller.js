@@ -7,6 +7,7 @@ import { PINNED_DEVICE, ENFORCE_PIN, isPinnedAddress } from '../config/device'
 import { useConnectionStore } from '../state/connectionStore'
 import { useLightStore } from '../state/lightStore'
 import { useUiStore } from '../state/uiStore'
+import { useSettingsStore } from '../state/settingsStore'
 import { writeJson, readJson } from './storage'
 import { haptics } from './haptics'
 
@@ -71,6 +72,13 @@ export const controller = {
     // through one of these, so the error haptic fires here and nowhere else —
     // putting it in individual catch blocks would double-buzz a single fault.
     getTransport().onDisconnect(async () => {
+      // Music Sync letting go so Afterglow can take the lights: expected, silent
+      if (useSettingsStore.getState().musicSync) {
+        conn().setStatus('idle')
+        conn().setDevice(null)
+        clearQueue()
+        return
+      }
       await writeJson(LAST_DROP_KEY, { at: Date.now() })
       conn().setStatus('idle')
       conn().setDevice(null)

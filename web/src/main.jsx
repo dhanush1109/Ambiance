@@ -18,8 +18,10 @@ import './theme/glass.css'
 import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import { applyPlatformDataset } from './services/platform'
+import { applyCarDataset } from './services/carShell'
 
 applyPlatformDataset()
+applyCarDataset()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

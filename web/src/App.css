@@ -62,3 +62,21 @@
   padding-right: var(--s6);
   padding-bottom: var(--s6);
 }
+
+/* ---------------- the car screen (Android Auto) ----------------
+   The same page as the phone, shown by car/CarWebHost.java. Only what the car
+   itself needs changes here:
+   - Android Auto keeps one required button over the page's top-right corner
+     (made see-through, car/CarWebScreen.java). Taps there reach that button,
+     not the page, so the status and Settings move out of its way.
+   - Zone names wrap rather than cut off: "Handles & feet" must read in full at
+     a glance, not as "Handles & …". */
+html[data-shell='car'] .app-link {
+  right: calc(max(8px, var(--sar)) + var(--car-corner, 72px));
+}
+
+html[data-shell='car'] .zonechip-name {
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.15;
+}

@@ -6,6 +6,8 @@
  * missing plugin must degrade to "no saved settings", never to a crash.
  */
 
+import { carBridge } from './carShell'
+
 let prefsBox = null // wrapper object, never the bare plugin proxy
 let prefsTried = false
 
@@ -27,6 +29,13 @@ function isNative() {
 async function preferences() {
   if (prefsTried) return prefsBox
   prefsTried = true
+  const car = carBridge()
+  if (car) {
+    // The car screen: the same SharedPreferences store Capacitor Preferences
+    // uses on the phone, so the car opens on the phone's looks and settings
+    prefsBox = { plugin: carPreferences(car) }
+    return prefsBox
+  }
   if (!isNative()) return null
   try {
     const mod = await import('@capacitor/preferences')
@@ -35,6 +44,22 @@ async function preferences() {
     prefsBox = null
   }
   return prefsBox
+}
+
+/** The car bridge, shaped like Capacitor Preferences. */
+function carPreferences(car) {
+  return {
+    async get({ key }) {
+      const value = car.prefsGet(key)
+      return { value: value == null ? null : String(value) }
+    },
+    async set({ key, value }) {
+      car.prefsSet(key, value)
+    },
+    async remove({ key }) {
+      car.prefsRemove(key)
+    },
+  }
 }
 
 const memory = new Map()

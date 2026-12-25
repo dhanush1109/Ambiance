@@ -71,8 +71,11 @@ final class LightsController {
 
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic writeChar;
-    private State state = State.IDLE;
+    private volatile State state = State.IDLE;
+    private volatile String detail;
     private boolean writeInFlight;
+    /** The car page is on screen and wants the link kept: no idle disconnect (CarWebHost). */
+    private boolean hold;
     private Listener listener;
 
     private final Runnable idleDisconnect = this::disconnect;
@@ -93,6 +96,38 @@ final class LightsController {
 
     State state() {
         return state;
+    }
+
+    /** What the last state change said ("Connected", or why it failed). Any thread. */
+    String detail() {
+        return detail;
+    }
+
+    /**
+     * Keep the link while {@code on} (the car page is showing and expects to stay connected, as
+     * the phone app does), or let it idle out again, so the phone app can have it back.
+     */
+    void setHold(boolean on) {
+        hold = on;
+        main.removeCallbacks(idleDisconnect);
+        if (!on && gatt != null && pending.isEmpty() && !writeInFlight) {
+            main.postDelayed(idleDisconnect, IDLE_DISCONNECT_MS);
+        }
+    }
+
+    /** Connect if not already connected; READY (or FAILED) follows through the listener. */
+    void open() {
+        if (state == State.READY && writeChar != null) {
+            setState(State.READY, "Connected");
+            return;
+        }
+        flush();
+    }
+
+    /** One frame, in order after the ones before it. */
+    void write(byte[] frame) {
+        enqueue(frame);
+        flush();
     }
 
     /** True when the OS will actually let us open a GATT connection. */
@@ -131,6 +166,12 @@ final class LightsController {
 
     void setPower(boolean on) {
         enqueue(CardiFrames.power(on));
+        flush();
+    }
+
+    /** Queue frames in order (colours, brightness, an animation and its speed) and send them. */
+    void send(java.util.List<byte[]> frames) {
+        for (byte[] f : frames) enqueue(f);
         flush();
     }
 
@@ -219,7 +260,7 @@ final class LightsController {
             // Nothing left — let go of the controller so the phone app can
             // have it back.
             main.removeCallbacks(idleDisconnect);
-            main.postDelayed(idleDisconnect, IDLE_DISCONNECT_MS);
+            if (!hold) main.postDelayed(idleDisconnect, IDLE_DISCONNECT_MS);
             return;
         }
 
@@ -324,6 +365,7 @@ final class LightsController {
 
     private void setState(State next, String detail) {
         state = next;
+        this.detail = detail;
         Listener l = listener;
         if (l != null) {
             main.post(() -> l.onStateChanged(next, detail));

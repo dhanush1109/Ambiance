@@ -1,0 +1,40 @@
+/* Music Sync — sits with the connect card above the car, in the same raised glass */
+
+.music-sync {
+  animation: amb-rise var(--dur) var(--ease) both;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--s3) var(--s4);
+  align-items: center;
+  padding: var(--s4);
+  border-radius: var(--r-lg);
+}
+
+.music-sync-icon {
+  color: var(--text-muted);
+  transition: color var(--dur) var(--ease);
+}
+
+.music-sync.is-on .music-sync-icon {
+  color: var(--accent);
+}
+
+.music-sync-title {
+  font-size: var(--t-head);
+}
+
+.music-sync-sub {
+  margin-top: 3px;
+  font-size: var(--t-caption);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.music-sync-open {
+  grid-column: 1 / -1;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+}

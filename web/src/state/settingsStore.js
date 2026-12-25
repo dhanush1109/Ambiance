@@ -14,6 +14,8 @@ export const useSettingsStore = create()(
       haptics: true,
       reduceGlass: false,
       reduceMotion: false,
+      // Afterglow (Phone Server) has the controller: see services/musicSync.js
+      musicSync: false,
 
       set: (key, value) => set({ [key]: value }),
       toggle: (key) => set((s) => ({ [key]: !s[key] })),

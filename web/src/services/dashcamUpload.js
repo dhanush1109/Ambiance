@@ -40,10 +40,11 @@ import {
   listCameraClips,
 } from './dashcamClips'
 import { isNative } from './platform'
+import { isCarShell } from './carShell'
 import { storage } from './storage'
 
 function apiUrl(path) {
-  return isNative() ? `${RELAY_ORIGIN}${path}` : path
+  return isNative() || isCarShell() ? `${RELAY_ORIGIN}${path}` : path
 }
 
 async function pairHeaders(extra = {}) {

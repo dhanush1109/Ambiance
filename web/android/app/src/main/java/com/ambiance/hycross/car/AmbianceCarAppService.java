@@ -5,21 +5,20 @@ import android.content.pm.ApplicationInfo;
 
 import androidx.annotation.NonNull;
 import androidx.car.app.CarAppService;
+import androidx.car.app.CarContext;
 import androidx.car.app.Session;
 import androidx.car.app.validation.HostValidator;
 
 /**
  * The app's entry point on an Android Auto head unit.
  *
- * Android Auto never shows the Ambiance app itself. It binds to this service
- * and draws screens built from the Android for Cars App Library templates, so
- * everything the driver sees in the car is defined in the `car` package and
- * shares nothing with the WebView UI but the data underneath.
+ * Android Auto never mirrors the phone. It binds to this service, and the
+ * session shows the phone app's own page on the car screen ({@link CarWebScreen},
+ * so the car looks like the phone app), or, where the car cannot show it, the
+ * template screens of this package ({@link HomeScreen}).
  *
- * Declared in AndroidManifest.xml under the IOT category, which is what sets
- * the rules these screens follow: device state and one-touch actions while
- * driving, and none of the colour or brightness adjustment the phone app
- * offers.
+ * Declared in AndroidManifest.xml under the NAVIGATION category, for the drawing
+ * surface the page needs.
  */
 public final class AmbianceCarAppService extends CarAppService {
 
@@ -48,7 +47,8 @@ public final class AmbianceCarAppService extends CarAppService {
             @NonNull
             @Override
             public androidx.car.app.Screen onCreateScreen(@NonNull Intent intent) {
-                return new HomeScreen(getCarContext());
+                CarContext car = getCarContext();
+                return CarWebHost.canShow(car) ? new CarWebScreen(car) : new HomeScreen(car);
             }
         };
     }

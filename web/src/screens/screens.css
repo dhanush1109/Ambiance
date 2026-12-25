@@ -20,12 +20,16 @@
   gap: var(--s4);
 }
 
-/* The stagger wrapper must not become a layout box of its own */
-.grid-effects > .anim-rise {
+/* The stagger wrapper must not become a layout box of its own: the card fills
+   its cell, so every card in a row has the same width and height (on a wide
+   screen a mood card would otherwise shrink to its own words) */
+.grid-effects > .anim-rise,
+.grid-moods > .anim-rise {
   display: flex;
 }
 
-.grid-effects > .anim-rise > .effectcard {
+.grid-effects > .anim-rise > .effectcard,
+.grid-moods > .anim-rise > .moodcard {
   width: 100%;
 }
 
@@ -186,8 +190,10 @@
 }
 
 @media (min-width: 900px) {
+  /* .app-rail .app-main already makes room for the rail (App.css): only the
+     margin, as Home has, or the content sits a whole rail further out */
   .screen {
-    padding-left: calc(var(--rail-w) + var(--s6));
+    padding-left: var(--s6);
     padding-right: var(--s6);
     padding-bottom: var(--s6);
   }

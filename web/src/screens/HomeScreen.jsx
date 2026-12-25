@@ -2,9 +2,11 @@ import { useState } from 'react'
 import CarHero from '../components/CarHero'
 import ControlDock from '../components/ControlDock'
 import ZoneChips from '../components/ZoneChips'
+import MusicSyncCard from '../components/MusicSyncCard'
 import Icon from '../components/Icon'
 import Brightness from '../components/Brightness'
 import { useLightStore } from '../state/lightStore'
+import { useSettingsStore } from '../state/settingsStore'
 import { useConnectionStore, isConnected } from '../state/connectionStore'
 import { useUiStore } from '../state/uiStore'
 import { useBreakpoint } from '../hooks/useBreakpoint'
@@ -32,6 +34,8 @@ export default function HomeScreen() {
 
   const connected = useConnectionStore(isConnected)
   const status = useConnectionStore((s) => s.status)
+  // Afterglow has the controller: "not connected" is the point, not a problem
+  const musicSync = useSettingsStore((s) => s.musicSync)
   const showToast = useUiStore((s) => s.showToast)
   const tablet = useBreakpoint() === 'tablet'
 
@@ -148,7 +152,9 @@ export default function HomeScreen() {
         </div>
       </header>
 
-      {!connected ? (
+      <MusicSyncCard />
+
+      {!connected && !musicSync ? (
         <section className="home-connect card-raise">
           <Icon name="bluetooth" size={26} className="home-connect-icon" />
           <div className="home-connect-body">

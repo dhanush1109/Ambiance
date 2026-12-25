@@ -1,0 +1,653 @@
+package com.ambiance.hycross.car;
+
+import android.annotation.SuppressLint;
+import android.app.Presentation;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.Surface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.car.app.AppManager;
+import androidx.car.app.CarContext;
+import androidx.car.app.SurfaceCallback;
+import androidx.car.app.SurfaceContainer;
+
+import com.ambiance.hycross.MusicSyncBridge;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Collections;
+import java.util.Locale;
+
+/**
+ * Shows the phone app's own page on the car screen.
+ *
+ * Android Auto does not mirror apps, and its templates can only ever look like
+ * Android Auto. To make the car look like the phone app, the car app asks for a
+ * bare drawing surface instead (the navigation category's privilege, as Phone
+ * Server's Afterglow does) and puts the very same page on it: a private
+ * virtual display drawn into that surface, a Presentation on the display, and a
+ * WebView in it loading the app's built web assets (assets/public, what
+ * Capacitor serves on the phone), from the same https://localhost origin.
+ *
+ * That WebView has no Capacitor, so it gets one JavaScript object instead,
+ * {@code window.AmbianceCar} ({@link Bridge}): the app's saved settings (the
+ * SharedPreferences store Capacitor Preferences writes), the controller (the
+ * car's own link, {@link LightsController}), and Music Sync. The page side is
+ * web/src/services/carShell.js and carTransport.js.
+ *
+ * Touch: the car reports taps with a position, and drags only as distances.
+ * A tap becomes a touch down and up at that point; a drag becomes a touch held
+ * at the middle of the screen and moved by those distances, so the page
+ * scrolls, and flings, as it does under a finger.
+ *
+ * Personal use only: a navigation app that is not one is not allowed on Play.
+ */
+final class CarWebHost implements SurfaceCallback {
+
+    private static final String TAG = "AmbianceCarWeb";
+
+    /** As on the phone (Capacitor's androidScheme https), so the relay and dash cam calls are the same. */
+    private static final String ORIGIN_HOST = "localhost";
+    private static final String START_URL = "https://" + ORIGIN_HOST + "/";
+
+    /**
+     * A full car screen is laid out about this many CSS pixels wide: past the app's 900 px
+     * tablet layout (rail on the left, cards across), and large enough to read and touch at arm's
+     * length. Never smaller than the car's own scale.
+     */
+    private static final float TARGET_CSS_WIDTH = 1040f;
+
+    /** A drag with no movement for this long has ended (the car does not say when a finger lifts). */
+    private static final long DRAG_END_MS = 90L;
+    /**
+     * A drag's first step is the finger's travel past the touch slop: a few pixels. One of
+     * hundreds is not a finger (the Desktop Head Unit reports one when its window misses the
+     * press), and would set the page scrolling the wrong way: it is dropped.
+     */
+    private static final float FIRST_STEP_MAX_PX = 160f;
+    /** How long a synthesised tap is held, so the page sees the press. */
+    private static final long TAP_HOLD_MS = 45L;
+
+    private final CarContext car;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final boolean debuggable;
+
+    private VirtualDisplay display;
+    private Presentation presentation;
+    private FrameLayout frame;
+    private WebView web;
+
+    private Surface surface;
+    private int width;
+    private int height;
+    private int densityDpi;
+    private Rect visible = new Rect();
+    private Rect stable = new Rect();
+    /** The most of the screen the page has had full screen (see {@link #pageArea}). */
+    private final Rect fullArea = new Rect();
+    /** Android Auto has said what is visible (until then {@link #visible} is the whole surface). */
+    private boolean visibleKnown;
+    private boolean shown;
+
+    // A drag in progress
+    private long dragDown = -1L;
+    private float dragX;
+    private float dragY;
+    private final Runnable endDrag = this::finishDrag;
+
+    private final MusicSyncBridge.Listener onMusicSync = (on, by) -> {
+        // the page's own changes come back as the car's; only the phone's are news to it
+        if (MusicSyncBridge.BY_CAR.equals(by)) return;
+        emit("musicSync", "{\"on\":" + on + ",\"by\":" + JSONObject.quote(by) + "}");
+    };
+
+    private final LightsController.Listener onLights = (state, detail) ->
+            emit("lights", lightsJson(state, detail));
+
+    CarWebHost(@NonNull CarContext car) {
+        this.car = car;
+        this.debuggable = (car.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    /** Whether this phone and car can show the page: a WebView, and a car that reports taps. */
+    static boolean canShow(@NonNull CarContext car) {
+        try {
+            // SurfaceCallback.onClick needs car API 5; without it the page could not be touched
+            return car.getCarAppApiLevel() >= 5 && WebView.getCurrentWebViewPackage() != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Ask for the surface. Call before the first template is returned. */
+    void start() {
+        try {
+            car.getCarService(AppManager.class).setSurfaceCallback(this);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "setSurfaceCallback failed", e);
+        }
+        MusicSyncBridge.addListener(onMusicSync);
+        CarLights.get(car);
+        CarLights.watch(onLights);
+    }
+
+    /** The car screen is up: keep the link, and let the page know it is in front. */
+    void resume() {
+        shown = true;
+        CarLights.get(car).setHold(true);
+        if (web != null) web.onResume();
+        emit("screen", "{\"shown\":true}");
+    }
+
+    /** Another app is on the car screen: the link may idle out, so the phone app can have it back. */
+    void pause() {
+        shown = false;
+        emit("screen", "{\"shown\":false}");
+        CarLights.get(car).setHold(false);
+        if (web != null) web.onPause();
+        cancelDrag();
+    }
+
+    void stop() {
+        pause();
+        MusicSyncBridge.removeListener(onMusicSync);
+        CarLights.watch(null);
+        CarLights.letGo();
+        try {
+            car.getCarService(AppManager.class).setSurfaceCallback(IdleSurfaceCallback.INSTANCE);
+        } catch (RuntimeException ignored) {
+            // the car has gone
+        }
+        tearDown();
+    }
+
+    private void tearDown() {
+        if (web != null) {
+            web.removeJavascriptInterface("AmbianceCar");
+            web.destroy();
+            web = null;
+        }
+        if (presentation != null) {
+            try {
+                presentation.dismiss();
+            } catch (RuntimeException ignored) {
+                // its display is already gone
+            }
+            presentation = null;
+        }
+        frame = null;
+        if (display != null) {
+            display.release();
+            display = null;
+        }
+        surface = null;
+    }
+
+    private static final class IdleSurfaceCallback implements SurfaceCallback {
+        static final IdleSurfaceCallback INSTANCE = new IdleSurfaceCallback();
+
+        @Override
+        public void onSurfaceAvailable(@NonNull SurfaceContainer container) {}
+
+        @Override
+        public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {}
+    }
+
+    // ---- the surface -------------------------------------------------------
+
+    @Override
+    public void onSurfaceAvailable(@NonNull SurfaceContainer container) {
+        Surface s = container.getSurface();
+        if (s == null) return;
+        surface = s;
+        width = container.getWidth();
+        height = container.getHeight();
+        int carDpi = container.getDpi() > 0 ? container.getDpi() : 160;
+        // the car's own scale, or larger, so the page is about TARGET_CSS_WIDTH wide full screen
+        float scale = Math.max(carDpi / 160f, width / TARGET_CSS_WIDTH);
+        densityDpi = Math.round(160f * scale);
+        if (visible.isEmpty()) visible = new Rect(0, 0, width, height);
+        fullArea.setEmpty();
+        Log.i(TAG, "surface " + width + "x" + height + " at " + carDpi + " dpi; page at "
+                + densityDpi + " dpi (" + Math.round(width / scale) + " CSS px wide)");
+
+        try {
+            if (display == null) {
+                DisplayManager dm = car.getSystemService(DisplayManager.class);
+                display = dm.createVirtualDisplay("Ambiance", width, height, densityDpi, s, 0);
+                showPage();
+            } else {
+                display.resize(width, height, densityDpi);
+                display.setSurface(s);
+            }
+        } catch (RuntimeException e) {
+            Log.e(TAG, "could not show the page on the car screen", e);
+        }
+    }
+
+    @Override
+    public void onSurfaceDestroyed(@NonNull SurfaceContainer container) {
+        if (surface == container.getSurface()) {
+            surface = null;
+            if (display != null) display.setSurface(null);
+        }
+    }
+
+    @Override
+    public void onVisibleAreaChanged(@NonNull Rect visibleArea) {
+        if (visibleArea.equals(visible)) return;
+        Log.i(TAG, "visible area " + visibleArea + " of " + width + "x" + height + " (stable " + stable + ")");
+        visible = new Rect(visibleArea);
+        visibleKnown = true;
+        place();
+    }
+
+    @Override
+    public void onStableAreaChanged(@NonNull Rect stableArea) {
+        if (stableArea.equals(stable)) return;
+        Log.i(TAG, "stable area " + stableArea + " of " + width + "x" + height);
+        stable = new Rect(stableArea);
+        place();
+    }
+
+    /** In the dashboard the page has a card beside Android Auto's own; a tap there opens it full screen. */
+    private boolean inDashboard() {
+        return width > 0 && visible.width() < width * 0.7f;
+    }
+
+    // ---- the page ----------------------------------------------------------
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void showPage() {
+        presentation = new Presentation(car, display.getDisplay(), android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        Context ui = presentation.getContext();
+        frame = new FrameLayout(ui);
+        frame.setBackgroundColor(Color.BLACK);
+        presentation.setContentView(frame);
+        presentation.setCancelable(false);
+        if (debuggable) WebView.setWebContentsDebuggingEnabled(true);
+        addWebView(ui);
+        try {
+            presentation.show();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "the car screen refused the page", e);
+            tearDown();
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void addWebView(Context ui) {
+        web = new WebView(ui);
+        web.setBackgroundColor(Color.BLACK);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setLongClickable(false);
+        web.setOnLongClickListener(v -> true);
+        web.setHapticFeedbackEnabled(false);
+
+        WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        // as Capacitor's allowMixedContent: the dash cam is plain HTTP on its own Wi-Fi
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        ws.setAllowFileAccess(false);
+        ws.setAllowContentAccess(false);
+        ws.setTextZoom(100);
+        ws.setSupportZoom(false);
+
+        web.addJavascriptInterface(new Bridge(), "AmbianceCar");
+        web.setWebViewClient(new PageClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage m) {
+                if (debuggable || m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    Log.i(TAG, "page: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                }
+                return true;
+            }
+        });
+        frame.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        place();
+        web.loadUrl(START_URL);
+    }
+
+    /**
+     * Where the page goes. In the dashboard, the card Android Auto gives it. Full screen, the most
+     * of the screen it has had: each touch brings Android Auto's button row in over the top (the
+     * visible area shrinks by it) and it leaves again a few seconds later. Following that would
+     * slide the whole page down and back under the driver's finger. The row's one button is see-
+     * through and its corner is kept clear by the page (App.css, html[data-shell=car]).
+     */
+    private Rect pageArea() {
+        Rect v = visible.isEmpty() ? new Rect(0, 0, width, height) : visible;
+        if (!visibleKnown || inDashboard()) return v;
+        // Android Auto's own margin is the same all round; any more at the top is its button row
+        // (which may be showing already when the app opens, so the full area is never reported)
+        Rect a = new Rect(v);
+        int margin = height - v.bottom;
+        if (margin >= 0 && margin < a.top) a.top = margin;
+        fullArea.union(a);
+        return fullArea;
+    }
+
+    /** Fit the page to the part of the screen that is the app's (not under Android Auto's own parts). */
+    private void place() {
+        if (web == null || width <= 0) return;
+        Rect v = pageArea();
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) web.getLayoutParams();
+        if (lp == null) return;
+        if (lp.leftMargin == v.left && lp.topMargin == v.top
+                && lp.width == v.width() && lp.height == v.height()) return;
+        lp.width = v.width();
+        lp.height = v.height();
+        lp.leftMargin = v.left;
+        lp.topMargin = v.top;
+        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+        web.setLayoutParams(lp);
+    }
+
+    /** Tell the page: window.__ambianceCar.emit(type, data). Main thread or any. */
+    private void emit(String type, String json) {
+        main.post(() -> {
+            if (web == null) return;
+            web.evaluateJavascript("window.__ambianceCar&&window.__ambianceCar.emit("
+                    + JSONObject.quote(type) + "," + json + ")", null);
+        });
+    }
+
+    private final class PageClient extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri url = request.getUrl();
+            if (!ORIGIN_HOST.equals(url.getHost())) return null; // the relay, the dash cam: the network
+            return serve(url.getPath());
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            // the car screen shows the app and nothing else
+            return !ORIGIN_HOST.equals(request.getUrl().getHost());
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            Log.w(TAG, "the page's renderer went away; loading it again");
+            if (view == web && frame != null) {
+                frame.removeView(web);
+                web.destroy();
+                web = null;
+                addWebView(frame.getContext());
+            }
+            return true;
+        }
+    }
+
+    /** The built page, from assets/public, as Capacitor serves it on the phone. */
+    private WebResourceResponse serve(String path) {
+        if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
+        if (path.contains("..")) return notFound();
+        try {
+            InputStream in = car.getAssets().open("public" + path);
+            return ok(path, in);
+        } catch (IOException e) {
+            // a route, not a file: the app's one page
+            if (!path.substring(path.lastIndexOf('/') + 1).contains(".")) {
+                try {
+                    return ok("/index.html", car.getAssets().open("public/index.html"));
+                } catch (IOException ignored) {
+                    // fall through
+                }
+            }
+            return notFound();
+        }
+    }
+
+    private static WebResourceResponse ok(String path, InputStream in) {
+        String mime = mime(path);
+        boolean text = mime.startsWith("text/") || mime.endsWith("json") || mime.endsWith("javascript")
+                || mime.endsWith("svg+xml");
+        WebResourceResponse r = new WebResourceResponse(mime, text ? "UTF-8" : null, in);
+        r.setResponseHeaders(Collections.singletonMap("Cache-Control", "no-cache"));
+        return r;
+    }
+
+    private static WebResourceResponse notFound() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String mime(String path) {
+        String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        switch (ext) {
+            case "html": return "text/html";
+            case "js":
+            case "mjs": return "text/javascript";
+            case "css": return "text/css";
+            case "json": return "application/json";
+            case "webmanifest": return "application/manifest+json";
+            case "svg": return "image/svg+xml";
+            case "png": return "image/png";
+            case "jpg":
+            case "jpeg": return "image/jpeg";
+            case "webp": return "image/webp";
+            case "gif": return "image/gif";
+            case "ico": return "image/x-icon";
+            case "woff2": return "font/woff2";
+            case "woff": return "font/woff";
+            case "ttf": return "font/ttf";
+            case "mp3": return "audio/mpeg";
+            case "mp4": return "video/mp4";
+            case "wasm": return "application/wasm";
+            default: return "application/octet-stream";
+        }
+    }
+
+    // ---- touch -------------------------------------------------------------
+
+    @Override
+    public void onClick(float x, float y) {
+        if (debuggable) Log.i(TAG, "tap from the car at " + x + ", " + y + (inDashboard() ? " (dashboard)" : ""));
+        main.post(() -> {
+            if (inDashboard() || presentation == null) return;
+            cancelDrag();
+            long down = SystemClock.uptimeMillis();
+            touch(down, MotionEvent.ACTION_DOWN, x, y);
+            main.postDelayed(() -> touch(down, MotionEvent.ACTION_UP, x, y), TAP_HOLD_MS);
+        });
+    }
+
+    @Override
+    public void onScroll(float distanceX, float distanceY) {
+        main.post(() -> {
+            if (inDashboard() || presentation == null) return;
+            if (dragDown < 0) {
+                Rect v = pageArea();
+                dragX = v.exactCenterX();
+                dragY = v.exactCenterY();
+                dragDown = SystemClock.uptimeMillis();
+                if (debuggable) Log.i(TAG, "drag from the car: " + distanceX + ", " + distanceY);
+                touch(dragDown, MotionEvent.ACTION_DOWN, dragX, dragY);
+                if (Math.abs(distanceX) + Math.abs(distanceY) > FIRST_STEP_MAX_PX) {
+                    main.removeCallbacks(endDrag);
+                    main.postDelayed(endDrag, DRAG_END_MS);
+                    return;
+                }
+            }
+            // the distances are the way the content moves back: the finger went the other way
+            dragX -= distanceX;
+            dragY -= distanceY;
+            touch(dragDown, MotionEvent.ACTION_MOVE, dragX, dragY);
+            main.removeCallbacks(endDrag);
+            main.postDelayed(endDrag, DRAG_END_MS);
+        });
+    }
+
+    @Override
+    public void onFling(float velocityX, float velocityY) {
+        // the moves so far carry the speed; lifting now lets the page fling on with it
+        main.post(this::finishDrag);
+    }
+
+    private void finishDrag() {
+        main.removeCallbacks(endDrag);
+        if (dragDown < 0) return;
+        touch(dragDown, MotionEvent.ACTION_UP, dragX, dragY);
+        dragDown = -1L;
+    }
+
+    private void cancelDrag() {
+        main.removeCallbacks(endDrag);
+        if (dragDown < 0) return;
+        touch(dragDown, MotionEvent.ACTION_CANCEL, dragX, dragY);
+        dragDown = -1L;
+    }
+
+    /** One touch event at surface coordinates (the window covers the whole display). */
+    private void touch(long downTime, int action, float x, float y) {
+        if (presentation == null || presentation.getWindow() == null) return;
+        View root = presentation.getWindow().getDecorView();
+        MotionEvent ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
+        ev.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        root.dispatchTouchEvent(ev);
+        ev.recycle();
+    }
+
+    // ---- what the page can ask for ----------------------------------------
+
+    private static String lightsJson(LightsController.State state, String detail) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("state", state.name());
+            if (detail != null) o.put("detail", detail);
+        } catch (JSONException ignored) {
+            // cannot happen for strings
+        }
+        return o.toString();
+    }
+
+    /**
+     * {@code window.AmbianceCar}. Called on the WebView's own thread: anything that touches the
+     * link or the car goes to the main thread, in order.
+     */
+    private final class Bridge {
+
+        private SharedPreferences saved() {
+            // Capacitor Preferences' store: the phone app's settings, looks and favourites
+            return car.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
+        }
+
+        @JavascriptInterface
+        public String prefsGet(String key) {
+            return saved().getString(key, null);
+        }
+
+        @JavascriptInterface
+        public void prefsSet(String key, String value) {
+            saved().edit().putString(key, value).apply();
+        }
+
+        @JavascriptInterface
+        public void prefsRemove(String key) {
+            saved().edit().remove(key).apply();
+        }
+
+        @JavascriptInterface
+        public String lightsState() {
+            LightsController lights = CarLights.get(car);
+            return lightsJson(lights.state(), lights.detail());
+        }
+
+        @JavascriptInterface
+        public void lightsConnect() {
+            main.post(() -> CarLights.get(car).open());
+        }
+
+        @JavascriptInterface
+        public void lightsDisconnect() {
+            main.post(CarLights::letGo);
+        }
+
+        @JavascriptInterface
+        public void lightsWrite(String hex) {
+            byte[] frame;
+            try {
+                frame = CarCatalog.bytes(hex);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "not a frame: " + hex);
+                return;
+            }
+            main.post(() -> CarLights.get(car).write(frame));
+        }
+
+        @JavascriptInterface
+        public String musicSyncState() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("installed", MusicSyncBridge.installed(car));
+                o.put("on", MusicSyncBridge.isOn(car));
+                o.put("known", MusicSyncBridge.known(car));
+            } catch (JSONException ignored) {
+                // cannot happen for booleans
+            }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void musicSyncRemember(boolean on) {
+            MusicSyncBridge.setOn(car, on, MusicSyncBridge.BY_CAR);
+        }
+
+        /** The page has let go of the controller already (musicSync.js): hand it to Afterglow. */
+        @JavascriptInterface
+        public void musicSyncStart() {
+            main.post(() -> {
+                CarLights.letGo();
+                MusicSyncBridge.takeFromCar(car);
+            });
+        }
+
+        @JavascriptInterface
+        public void musicSyncStop() {
+            main.post(() -> MusicSyncBridge.release(car, MusicSyncBridge.BY_CAR));
+        }
+
+        /** Phone Server offers Afterglow on the car screen again (its notice), lights unchanged. */
+        @JavascriptInterface
+        public void musicSyncOpen() {
+            main.post(() -> {
+                if (MusicSyncBridge.isOn(car)) MusicSyncBridge.takeFromCar(car);
+            });
+        }
+    }
+}

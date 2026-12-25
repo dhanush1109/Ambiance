@@ -32,23 +32,24 @@
 
         <!-- ANDROID AUTO
 
-             Android Auto does not mirror apps. It binds to a CarAppService and
-             renders a fixed set of templates, so the car screen below is a
-             separate, native surface that shares this app's data but none of
-             its UI.
+             Android Auto does not mirror apps: it binds to a CarAppService.
+             Its templates can only ever look like Android Auto, so to look
+             like the phone app the car app takes a bare drawing surface
+             instead and shows this same page on it (car/CarWebHost).
 
-             Category IOT is the honest fit: Ambiance's job in the car is
-             showing and switching connected devices (the ambient controller
-             and the dash camera). That category also sets the rules the car
-             screens follow — state readouts and one-touch actions while
-             driving, no fine-grained colour or brightness control, no
-             animation, no imagery. -->
+             The surface is the navigation category's privilege, hence
+             NAVIGATION and the two permissions below, as in Phone Server's
+             Afterglow. Ambiance is not a navigation app, so this build is
+             for personal use and the Desktop Head Unit, not for Play. Where
+             the car cannot show the page (no WebView, or a car API below 5,
+             which has no taps), the template screens in the car package are
+             used instead. -->
         <service
             android:name=".car.AmbianceCarAppService"
             android:exported="true">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
 
@@ -65,6 +66,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The car screen's drawing surface (see ANDROID AUTO above) -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+
     <!-- Android 12+ Bluetooth. neverForLocation tells the system we are not
          using BLE to infer location, so the user is not asked for a location
          permission the app does not need. -->
@@ -78,4 +83,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+
+    <!-- Music Sync: Android 11+ hides other apps unless named. Phone Server
+         (Afterglow) is opened by name and told to take or release the lights. -->
+    <queries>
+        <package android:name="com.phoneserver.ctl" />
+    </queries>
 </manifest>

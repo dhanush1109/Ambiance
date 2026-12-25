@@ -18,8 +18,10 @@ import { useConnectionStore } from './state/connectionStore'
 import { useClipStore } from './state/clipStore'
 import { useBreakpoint } from './hooks/useBreakpoint'
 import { controller } from './services/controller'
-import { startAutoReconnect } from './services/reconnect'
+import { followCarScreen, startAutoReconnect } from './services/reconnect'
+import { followMusicSyncElsewhere } from './services/musicSync'
 import { initBackButton } from './services/backButton'
+import { isCarShell } from './services/carShell'
 import { initKeepAwake, initStatusBar } from './services/nativeShell'
 import { ambient } from './engine/ambientEngine'
 import { initTimeOfDayScheduler } from './engine/timeOfDayScheduler'
@@ -74,7 +76,9 @@ export default function App() {
     booted.current = true
 
     controller.init()
-    startAutoReconnect()
+    // The car screen may have handed the lights to Afterglow while the app was closed: find out first
+    followMusicSyncElsewhere().finally(startAutoReconnect)
+    followCarScreen()
     initKeepAwake()
     initStatusBar()
     initTimeOfDayScheduler()
@@ -82,7 +86,8 @@ export default function App() {
     // Dashcam → Telegram Drive: any paired phone that opens the app will
     // pull clips while on the camera Wi-Fi and push them when it next has
     // internet. The shared ledger stops two phones uploading the same clip.
-    useClipStore.getState().start()
+    // Not from the car screen: it has no file store, and the phone does it.
+    if (!isCarShell()) useClipStore.getState().start()
 
     // On a fresh connection: restore the last look, and fade it up unless the
     // link only blipped for a moment.

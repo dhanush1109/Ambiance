@@ -11,6 +11,7 @@ import {
 import { buildStatus } from './dashcamProtocol'
 import { storage } from './storage'
 import { isNative } from './platform'
+import { isCarShell } from './carShell'
 
 /**
  * Reading Dash Cam Pro+ status.
@@ -50,7 +51,8 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = TIMEOUT_MS) {
  * relative path would resolve to nothing.
  */
 export function relayUrl() {
-  return isNative() ? `${RELAY_ORIGIN}${RELAY_PATH}` : RELAY_PATH
+  // The car screen's page is served the same way as the phone app's
+  return isNative() || isCarShell() ? `${RELAY_ORIGIN}${RELAY_PATH}` : RELAY_PATH
 }
 
 /**
@@ -65,7 +67,7 @@ export function relayUrl() {
  */
 export function isDirectBlocked() {
   if (typeof window === 'undefined') return false
-  if (isNative()) return false
+  if (isNative() || isCarShell()) return false
   return window.location?.protocol === 'https:'
 }
 
