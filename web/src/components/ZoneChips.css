@@ -19,7 +19,7 @@
   border: 1px solid var(--accent);
   background: var(--accent-soft);
   transform: translateX(calc(var(--zone-i, 0) * (100% + var(--s2))));
-  transition: transform 320ms var(--ease-spring);
+  transition: transform var(--dur-slide) var(--ease-spring-soft);
 }
 
 .zonechip {

@@ -33,6 +33,29 @@
   width: 100%;
 }
 
+/* The cascade belongs to the first showing of a family. After that
+   (is-settled, EffectsScreen.jsx) a card that mounts because a search matched
+   again simply appears, instead of rising in late beside cards that never
+   moved. And nothing below the first screenful cascades at all: it would play
+   where nobody is looking. */
+.grid-effects.is-settled > .anim-rise,
+.grid-effects > .anim-rise:nth-child(n + 25) {
+  animation: none;
+}
+
+/* The line under the family switcher changes with it: the new one fades in.
+   Two lines are held on a phone, where the four blurbs do not all wrap alike
+   and everything below would otherwise shift by a line on each switch. */
+.effects-blurb {
+  animation: amb-fade var(--dur-fast) var(--ease) backwards;
+}
+
+@media (max-width: 559px) {
+  .effects-blurb {
+    min-height: calc(2 * 1.55em);
+  }
+}
+
 /* ---------------- segmented family switcher ---------------- */
 
 /* A floating segmented switcher — navigation-layer glass.
@@ -70,7 +93,7 @@
     calc(var(--seg-x, 0) * (100% + 3px)),
     calc(var(--seg-y, 0) * (100% + 3px))
   );
-  transition: transform 320ms var(--ease-spring);
+  transition: transform var(--dur-slide) var(--ease-spring-soft);
 }
 
 .seg-btn {
@@ -88,7 +111,7 @@
   font-size: var(--t-label);
   font-weight: 500;
   justify-content: center;
-  transition: color var(--dur-fast) var(--ease);
+  transition: color var(--dur-fast) var(--ease), var(--press-transition);
 }
 
 .seg-title {
@@ -121,6 +144,12 @@
   left: var(--s3);
   color: var(--text-muted);
   pointer-events: none;
+  transition: color var(--dur-fast) var(--ease);
+}
+
+/* The field answers focus with more than its outline */
+.search:focus-within .search-icon {
+  color: var(--text);
 }
 
 .search-input {
@@ -155,7 +184,9 @@
   height: 44px;
   border-radius: 50%;
   color: var(--text-muted);
-  animation: amb-pop var(--dur-fast) var(--ease) both;
+  /* backwards: an entrance that stayed in force pinned transform, and the
+     button's press scale never showed */
+  animation: amb-pop var(--dur-fast) var(--ease) backwards;
 }
 
 /* ---------------- active-mode strip ---------------- */
@@ -171,15 +202,56 @@
   margin-bottom: var(--s5);
 }
 
+/* The running effect, and the way back: a bar that floats above the tab bar,
+   as the dock does on Home. Its slot is the end of the list, so showing and
+   hiding it changes nothing's size, and it is shown by a class rather than
+   mounted: a transition retargets if Back to colour and a new tap land
+   together, and unlike a keyframe entrance it does not replay each time the
+   tab comes back. A floating layer, so glass (.glass-dock) is right here. */
 .effects-active {
+  position: sticky;
+  bottom: calc(var(--nav-h) + var(--sab) + var(--s3));
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
+  margin-top: var(--s4);
   padding: var(--s3) var(--s3) var(--s3) var(--s4);
-  margin-bottom: var(--s4);
   font-size: var(--t-label);
-  color: var(--text-dim);
+  color: var(--vibrant-secondary);
+  opacity: 0;
+  transform: translateY(100%);
+  visibility: hidden;
+  pointer-events: none;
+  /* Leaving: quicker than it came, and out of reach once it has gone */
+  transition:
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease),
+    visibility 0s linear var(--dur-fast);
+}
+
+.effects-active.is-on {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform var(--dur) var(--ease),
+    opacity var(--dur) var(--ease),
+    visibility 0s;
+}
+
+/* Beside the rail there is no tab bar underneath to clear */
+.app-rail .effects-active {
+  bottom: var(--s5);
+}
+
+/* A phone on its side: a floating bar would take too much of what is left */
+@media (orientation: landscape) and (max-height: 500px) {
+  .effects-active {
+    position: static;
+  }
 }
 
 .effects-active .btn {

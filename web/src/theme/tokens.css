@@ -120,8 +120,31 @@
   --dur-accent: 400ms;
   --dur-sheen: 700ms;
   --dur-draw: 1200ms;
+  /* A selection pad, or a block, crossing the screen to a new place */
+  --dur-slide: 320ms;
+  /* One breath: busy, something is running, connected and idle */
+  --dur-breathe-fast: 1.3s;
+  --dur-breathe: 2.4s;
+  --dur-breathe-slow: 3.6s;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* The same spring with the overshoot cut to about 1%. A curve overshoots by
+     a share of the distance, so a pad crossing four tabs on --ease-spring ran
+     some 30px past the last one. */
+  --ease-spring-soft: cubic-bezier(0.34, 1.2, 0.64, 1);
+  /* One-shot travel across the screen: slow away, slow to land */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* The sheet's rise, and a block gliding into a space that has opened */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Accelerating away. Only for something that leaves the screen. */
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  /* Anything that breathes or drifts: no speed at either end of the swing.
+     --ease is an arrival curve, and on a loop it reads as a blink. */
+  --ease-loop: cubic-bezier(0.37, 0, 0.63, 1);
+  /* What a press needs eased. A component that declares its own transition
+     replaces the whole list, .pressable's included, so it names this in its
+     own list to keep the press. */
+  --press-transition: transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 
   /* Safe areas + chrome */
   --sat: env(safe-area-inset-top, 0px);
@@ -165,6 +188,9 @@
 /* body[data-*] can't select :root, so App mirrors the flag onto <html> too */
 :root[data-reduce-motion='1'] {
   transition: none;
+  /* html is scroll-behavior: smooth further down; the media query in
+     glass.css resets it for the system setting, and this does for the app's */
+  scroll-behavior: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

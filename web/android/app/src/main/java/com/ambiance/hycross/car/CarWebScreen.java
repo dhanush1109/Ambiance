@@ -22,13 +22,13 @@ import com.ambiance.hycross.R;
  * The car screen: the phone app's own page, full screen ({@link CarWebHost}).
  *
  * The navigation template is here only for the drawing surface it brings.
- * Android Auto requires it to carry at least one button; this one is out of
- * sight, a clear icon on a see-through background, as in Phone Server's
- * Afterglow. (Android Auto's own bar, beside the screen, no app can hide.)
+ * Android Auto requires it to carry at least one button. Over the page that one is out of sight, a clear
+ * icon on a see-through background; over an idle Afterglow it is the microphone. (Android Auto's own bar, beside the screen, no app can hide.)
  *
  * While Afterglow shows over the page (Show Afterglow) and someone is touching it, the buttons
- * are: back to Ambiance, the next theme and, with the lyrics, the glass capsule on the sung word.
- * Left alone, Afterglow goes idle and so do they, back to the clear one. The car's back button
+ * are: back to Ambiance, the next theme, the next design and, with the lyrics, the glass capsule on
+ * the sung word.
+ * Left alone, Afterglow goes idle and so do they, back to the microphone. The car's back button
  * closes Afterglow too.
  */
 final class CarWebScreen extends Screen {
@@ -79,6 +79,7 @@ final class CarWebScreen extends Screen {
         if (host.afterglowShowing() && host.afterglowAwake()) {
             strip.addAction(button(R.drawable.ic_car_back, () -> host.closeAfterglow("the back button")));
             strip.addAction(button(R.drawable.ic_car_theme, host::nextTheme));
+            strip.addAction(button(R.drawable.ic_car_design, host::nextDesign));
             String theme = host.savedTheme();
             if ("music".equals(theme) || "mix".equals(theme)) {
                 strip.addAction(button(
@@ -86,11 +87,15 @@ final class CarWebScreen extends Screen {
                         host::toggleCapsule));
             }
         } else {
-            strip.addAction(hidden());
+            // the page has a microphone of its own; Afterglow left alone has none
+            strip.addAction(host.afterglowShowing() ? microphone() : hidden());
         }
-        return new NavigationTemplate.Builder()
-                .setActionStrip(strip.build())
-                .build();
+        NavigationTemplate.Builder t = new NavigationTemplate.Builder().setActionStrip(strip.build());
+        if (host.afterglowShowing() && host.afterglowAwake()) {
+            // the row above is full (four at most): the microphone goes in the column beside the map's place
+            t.setMapActionStrip(new ActionStrip.Builder().addAction(microphone(false)).build());
+        }
+        return t.build();
     }
 
     private Action button(int icon, Runnable run) {
@@ -103,7 +108,23 @@ final class CarWebScreen extends Screen {
                 .build();
     }
 
-    /** The one button Android Auto requires, out of sight; tapped over Afterglow, it wakes the controls. */
+    /** Tell the lights: the page has a button for it, and these are for when Afterglow covers the page. */
+    private Action microphone() {
+        return microphone(true);
+    }
+
+    private Action microphone(boolean primary) {
+        Action.Builder b = new Action.Builder()
+                .setIcon(new CarIcon.Builder(
+                        IconCompat.createWithResource(getCarContext(), R.drawable.ic_car_mic)).build())
+                .setOnClickListener(host::talk);
+        if (primary) {
+            b.setFlags(Action.FLAG_PRIMARY).setBackgroundColor(CarColor.createCustom(0xFF2A2A2E, 0xFF2A2A2E));
+        }
+        return b.build();
+    }
+
+    /** The one button Android Auto requires, out of sight. */
     private Action hidden() {
         return new Action.Builder()
                 .setIcon(new CarIcon.Builder(

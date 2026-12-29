@@ -21,7 +21,6 @@
 .toast {
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
   max-width: min(90vw, 460px);
   padding: var(--s3) var(--s4);
   border-radius: var(--r-pill);
@@ -35,23 +34,31 @@
     inset 0 1px 0 0 var(--lens-top),
     inset 0 -1px 0 0 var(--lens-inner),
     0 14px 36px -12px rgba(0, 0, 0, 0.95);
-  animation: toast-drop var(--dur) var(--ease) both;
+  /* backwards, so the entrance lets go once it has landed. One that stayed in
+     force would outrank the exit below, which is a transition. */
+  animation: toast-drop var(--dur) var(--ease) backwards;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
 }
 
-/* Leaves back up the way it came, a little quicker than it arrived */
+/* Leaves back up the way it came, quicker than it arrived. A transition, not
+   keyframes: a toast that arrives mid-exit takes the class off and the pill
+   returns from where it had got to, instead of starting over from above. */
 .toast.is-leaving {
-  animation: toast-lift var(--dur) var(--ease) both;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
 }
 
-@keyframes toast-lift {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.98);
-  }
+/* The words. Keyed on the toast (Toast.jsx), so a new message ticks over
+   inside a pill that stays put. */
+.toast-body {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  animation: amb-tick var(--dur-fast) var(--ease) backwards;
 }
 
 /* Enters downward, matching where it comes from */

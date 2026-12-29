@@ -15,6 +15,10 @@
   background: var(--surface, #131519);
   border: 1px solid var(--hairline, rgba(255, 255, 255, 0.07));
   text-align: center;
+  /* The whole app has just been swapped for this card: it arrives, it does not
+     cut in. Fallbacks as everywhere in this file, in case the tokens are what
+     failed; if the keyframes did, the card is simply there. */
+  animation: amb-rise var(--dur, 240ms) var(--ease, ease-out) backwards;
 }
 
 .errbound-title {

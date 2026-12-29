@@ -1,0 +1,105 @@
+import { controller } from './controller'
+import { getTransport } from './transport'
+import { recall } from './chosenLook'
+import { ambient } from '../engine/ambientEngine'
+import { useConnectionStore } from '../state/connectionStore'
+import { useLightStore } from '../state/lightStore'
+import { useSettingsStore } from '../state/settingsStore'
+
+/**
+ * What the cabin gets when a link opens.
+ *
+ * Usually nothing: the lights already show the driver's look, and painting it again would only make
+ * them jump. They are painted for a look chosen while there was no link, after Music Sync, and at
+ * the start of a drive, when the first screen to ask fades them up. Lights that were switched off
+ * stay off, and an effect that was running comes back as itself.
+ */
+
+let repaint = false
+
+/** Music Sync has just been turned off here: the lights go back to the driver's look when they are ours. */
+export function repaintWhenLinked() {
+  repaint = true
+}
+
+async function linked() {
+  const settings = useSettingsStore.getState()
+  const before = useLightStore.getState().lastManualAt
+  // A look chosen by hand while the lights were not ours: that look, at once
+  if (controller.tookOver()) {
+    repaint = false
+    controller.replay()
+    return
+  }
+  await recall({ here: true }) // the other screen may have chosen since
+
+  const t = getTransport()
+  const fresh = t.selfHealing ? await t.welcome() : (await controller.lastDropAge()) >= 60_000
+  const painted = repaint
+  repaint = false
+  // Touched in the moment that took: that is the look now, whole, and nothing is painted over it.
+  // (What was touched has gone out by itself, but not that the lights are on: they were thought to be.)
+  if (useLightStore.getState().lastManualAt !== before) {
+    if (controller.tookOver() || painted || fresh) controller.replay()
+    return
+  }
+
+  const { power, activeMode } = useLightStore.getState()
+  if (fresh && settings.welcomeAnimation && power && !activeMode) ambient.start('welcome', { onLost: repaintWhenLinked })
+  else if (painted || ((fresh || !t.selfHealing) && settings.restoreLastState)) controller.replay({ auto: !painted })
+  if ((fresh || !t.selfHealing) && settings.timeOfDayTheme && power && !activeMode) {
+    // after the fade, not instead of it
+    if (ambient.current() === 'welcome') ambient.after(() => ambient.start('timeOfDay'))
+    else ambient.start('timeOfDay')
+  }
+}
+
+let following = false
+
+/** Lives as long as the app does. */
+export function paintWhenLinked() {
+  if (following) return
+  following = true
+  // The look you chose, from the start: what is touched before the lights answer builds on it
+  const saved = useLightStore.persist
+  if (saved.hasHydrated()) recall()
+  else {
+    const unsub = saved.onFinishHydration(() => {
+      unsub?.()
+      recall()
+    })
+  }
+  useConnectionStore.subscribe((s, prev) => {
+    if (s.status === 'connected' && prev.status !== 'connected') linked().catch(() => {})
+  })
+}
+
+/** Resolves once the controller is linked; rejects if it is not within [ms]. */
+export function whenLinked(ms = 20_000) {
+  if (useConnectionStore.getState().status === 'connected') return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsub()
+      reject(new Error('The controller did not answer'))
+    }, ms)
+    const unsub = useConnectionStore.subscribe((s) => {
+      if (s.status !== 'connected') return
+      clearTimeout(timer)
+      unsub()
+      resolve()
+    })
+  })
+}
+
+/** Drift, taking the lights from Music Sync first if it has them. */
+export async function startDrift() {
+  if (useConnectionStore.getState().status === 'connected') {
+    ambient.start('drift')
+    return
+  }
+  controller.handsOn()
+  await whenLinked()
+  // let the look go out first: Drift wanders on from it
+  await new Promise((r) => setTimeout(r, 0))
+  ambient.start('drift')
+}

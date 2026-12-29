@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef, useId } from 'react'
+import { useMemo, useState, useEffect, useId } from 'react'
 import {
   BODY_D,
   CAR_VIEWBOX,
@@ -7,8 +7,8 @@ import {
   PIECES,
   ZONE_CAPTION,
 } from '../data/pieces'
-import { useConnectionStore } from '../state/connectionStore'
 import { useLaunchStore } from '../state/launchStore'
+import { useHeroMoments } from '../hooks/useHeroMoments'
 import { haptics } from '../services/haptics'
 import './CarHero.css'
 
@@ -20,11 +20,17 @@ const DRAW_MS = 1200
  * the colours the controller is actually driving right now.
  *
  * Two performance rules hold this together:
- *  - The lit pieces render in exactly TWO <g> groups, one per zone, each with
- *    ONE shared glow filter. Nineteen individual filters would crawl on a
- *    mid-range tablet.
- *  - Every gradient here is static, so it rasterises once. Nothing animated
- *    carries a filter or a blur.
+ *  - The lit pieces of each zone share ONE glow filter: two filters for the
+ *    whole car. Nineteen individual filters would crawl on a mid-range tablet.
+ *  - Every gradient here is static, so it rasterises once.
+ *
+ * Each zone is two nested groups. The inner one (.carhero-glow) carries the
+ * light itself, as attributes: the SVG glow filter and the brightness. The
+ * outer one (.carhero-zone) carries what the interface says about the zone:
+ * selected, pulsing, breathing. They are apart because a CSS `filter` on the
+ * group that holds the SVG filter REPLACES it (a presentation attribute loses
+ * to any stylesheet rule). On one group, the selected zone lost its glow to a
+ * brightness() rule, and the bloom showed only on the zone that was not picked.
  */
 export default function CarHero({
   zones,
@@ -56,34 +62,52 @@ export default function CarHero({
   // still traces immediately.
   const gate = useLaunchStore((s) => s.gate)
   const [intro, setIntro] = useState(false)
+  // True once the car has drawn itself this launch: the connect sweep waits for it
+  const [drawn, setDrawn] = useState(false)
+
+  const endIntro = () => {
+    setIntro(false)
+    setDrawn(true)
+  }
 
   useEffect(() => {
-    if (gate === 'held') return undefined
+    if (gate === 'held') {
+      // This component's first effect runs before the overlay has taken the
+      // gate, so a draw may already have begun. Stop it: it would play unseen
+      // behind the launch, on the slowest frames the app ever has.
+      setIntro(false)
+      return undefined
+    }
     setIntro(true)
-    const timer = setTimeout(() => setIntro(false), DRAW_MS)
+    const timer = setTimeout(endIntro, DRAW_MS)
     return () => clearTimeout(timer)
   }, [gate])
 
   // Connecting is the rarest event in the app, so it gets the biggest moment:
-  // a single light sweep down the length of the car.
-  const status = useConnectionStore((s) => s.status)
-  const prevStatus = useRef(status)
-  const [sweep, setSweep] = useState(0)
+  // a single light sweep down the length of the car. That, and the pulse that
+  // answers a zone being chosen, are events (hooks/useHeroMoments.js).
+  const { pulse, ping, sweeping, endSweep } = useHeroMoments({ selectedZone, drawn })
 
-  useEffect(() => {
-    if (status === 'connected' && prevStatus.current !== 'connected') {
-      setSweep((n) => n + 1)
-    }
-    prevStatus.current = status
-  }, [status])
-
-  const wash = power ? (selectedZone === 2 ? z2.hex : z1.hex) : 'transparent'
+  // The pool of light takes the colour and the brightness of the zone it is
+  // showing. It always carries a colour: opacity alone turns it off, so that
+  // power-off is a fade. (Set to `transparent`, the pool was already invisible
+  // when its fade began, and power-off cut where power-on faded.)
+  const washZone = selectedZone === 2 ? z2 : z1
 
   const select = (zone, doorId) => {
     haptics.tick()
+    // A piece of a zone that is already selected changes nothing in state, so
+    // nothing would answer the tap: pulse it here.
+    if (zone === selectedZone) ping(zone)
     onSelectZone?.(zone)
     if (doorId) onSelectDoor?.(doorId)
   }
+
+  const zoneClass = (zone) =>
+    'carhero-zone' +
+    (selectedZone === zone || selectedZone === 3 ? ' is-selected' : '') +
+    (activeMode ? ' is-animating' : '') +
+    (pulse === zone || pulse === 3 ? ' is-pulsing' : '')
 
   return (
     <div className={`carhero${intro ? ' is-intro' : ''}`}>
@@ -92,7 +116,10 @@ export default function CarHero({
       <div
         className="carhero-wash"
         aria-hidden="true"
-        style={{ '--wash': wash, opacity: power ? 0.5 + 0.5 * (z1.brightness / 9) : 0 }}
+        style={{
+          '--wash': washZone.hex,
+          opacity: power ? 0.5 + 0.5 * (washZone.brightness / 9) : 0,
+        }}
       />
 
       <svg
@@ -155,7 +182,8 @@ export default function CarHero({
             <stop offset="72%" stopColor="rgba(140,160,200,0)" />
           </radialGradient>
 
-          <linearGradient id={id('sweep')} x1="0" y1="0" x2="1" y2="0">
+          {/* Top to bottom: the sweep runs nose to tail */}
+          <linearGradient id={id('sweep')} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="rgba(255,255,255,0)" />
             <stop offset="50%" stopColor="rgba(255,255,255,0.30)" />
             <stop offset="100%" stopColor="rgba(255,255,255,0)" />
@@ -214,51 +242,46 @@ export default function CarHero({
             stroke="rgba(255,255,255,0.35)"
             strokeWidth="2"
             aria-hidden="true"
-            onAnimationEnd={() => setIntro(false)}
+            // The outline carries two animations (the draw, then its fade):
+            // only the draw ending means the intro is over.
+            onAnimationEnd={(e) => {
+              if (e.animationName === 'amb-draw') endIntro()
+            }}
           />
         ) : null}
 
         {/* ---- Zone 1: front cabin — ONE filter for all 12 pieces ---- */}
-        <g
-          filter={power ? `url(#${id('glow1')})` : undefined}
-          opacity={o1}
-          className={
-            'carhero-zone' +
-            (selectedZone === 1 || selectedZone === 3 ? ' is-selected' : '') +
-            (activeMode ? ' is-animating' : '')
-          }
-        >
-          {byZone[1].map((p) => (
-            <Lit key={p.id} piece={p} color={z1.hex} />
-          ))}
+        <g data-zone="1" className={zoneClass(1)}>
+          {/* The filter stays on with the power off: at that opacity the bloom
+              cannot be seen, and taking it away at the instant of power-off
+              made the glow go out before the strips did. */}
+          <g className="carhero-glow" filter={`url(#${id('glow1')})`} opacity={o1}>
+            {byZone[1].map((p) => (
+              <Lit key={p.id} piece={p} color={z1.hex} />
+            ))}
+          </g>
         </g>
 
         {/* ---- Zone 2: handles & feet — ONE filter for all 7 pieces ---- */}
-        <g
-          filter={power ? `url(#${id('glow2')})` : undefined}
-          opacity={o2}
-          className={
-            'carhero-zone' +
-            (selectedZone === 2 || selectedZone === 3 ? ' is-selected' : '') +
-            (activeMode ? ' is-animating' : '')
-          }
-        >
-          {byZone[2].map((p) => (
-            <Lit key={p.id} piece={p} color={z2.hex} />
-          ))}
+        <g data-zone="2" className={zoneClass(2)}>
+          <g className="carhero-glow" filter={`url(#${id('glow2')})`} opacity={o2}>
+            {byZone[2].map((p) => (
+              <Lit key={p.id} piece={p} color={z2.hex} />
+            ))}
+          </g>
         </g>
 
-        {/* ---- connect sweep ---- */}
-        {sweep > 0 ? (
+        {/* ---- connect sweep: in the page only while it plays ---- */}
+        {sweeping ? (
           <g clipPath={`url(#${id('clip')})`} aria-hidden="true">
             <rect
-              key={sweep}
               className="carhero-sweep"
-              x="-170"
-              y="0"
-              width="170"
-              height="700"
+              x="0"
+              y="-170"
+              width="420"
+              height="170"
               fill={`url(#${id('sweep')})`}
+              onAnimationEnd={endSweep}
             />
           </g>
         ) : null}
@@ -276,14 +299,24 @@ export default function CarHero({
         </g>
       </svg>
 
-      {activeMode ? (
-        <p className="carhero-mode" role="status">
-          <span className="carhero-mode-dot" aria-hidden="true" />
-          Running {activeMode.name}
-        </p>
-      ) : null}
-
-      <p className="carhero-caption">{ZONE_CAPTION[selectedZone] ?? ZONE_CAPTION[3]}</p>
+      {/* One line under the car, in a box that never changes height. While an
+          effect runs it names the effect: an effect runs across all 19 pieces,
+          so the zone's caption has nothing to say then. The two used to be
+          separate, and the chip appearing pushed everything below it down.
+          is-mode: where the caption is hidden for room (the car screen, a
+          phone on its side) the running effect still shows, as it always did. */}
+      <p className={`carhero-caption${activeMode ? ' is-mode' : ''}`}>
+        {activeMode ? (
+          <span key={`mode-${activeMode.name}`} className="carhero-mode tick-swap" role="status">
+            <span className="carhero-mode-dot" aria-hidden="true" />
+            Running {activeMode.name}
+          </span>
+        ) : (
+          <span key="zone" className="tick-swap">
+            {ZONE_CAPTION[selectedZone] ?? ZONE_CAPTION[3]}
+          </span>
+        )}
+      </p>
     </div>
   )
 }

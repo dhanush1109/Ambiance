@@ -9,6 +9,17 @@
   overflow: clip;
 }
 
+/* The pool's colour, registered as a real colour so that it can TRANSITION,
+   the way tokens.css registers --light. Unregistered, a new colour inside a
+   gradient is a hard swap: the pool cut to the new hue under strips that were
+   still fading to it. Not inherited: only the pool reads it. Engines without
+   @property keep the snap, which is harmless. */
+@property --wash {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
 /* Pool of light the car sits in. No blur filter — the softness is in the
    gradient stops, which costs nothing per frame. */
 .carhero-wash {
@@ -21,7 +32,11 @@
     var(--wash),
     transparent 74%
   );
-  transition: opacity var(--dur-slow) var(--ease);
+  /* --dur, the strips' own duration, so pool and strips rise, fall and change
+     colour as one lamp */
+  transition:
+    opacity var(--dur) var(--ease),
+    --wash var(--dur) var(--ease);
 }
 
 .carhero-svg {
@@ -105,9 +120,13 @@
   letter-spacing: var(--track-caps);
 }
 
-/* ---------------- lit pieces ---------------- */
+/* ---------------- lit pieces ----------------
+   Two groups per zone (see CarHero.jsx). .carhero-glow is the light itself:
+   the SVG glow filter and the brightness, as attributes. .carhero-zone is what
+   the interface says about the zone. No rule here may set `filter` on
+   .carhero-glow: a CSS filter replaces the SVG one. */
 
-.carhero-zone {
+.carhero-glow {
   transition: opacity var(--dur) var(--ease);
 }
 
@@ -117,19 +136,37 @@
     fill var(--dur) var(--ease);
 }
 
-/* Selected zone reads brighter — no layout shift, one pulse */
-.carhero-zone.is-selected .lit {
-  animation: amb-pulse 250ms var(--ease) 1;
+.carhero-zone {
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
-.carhero-zone.is-selected {
-  filter: brightness(1.18);
+/* The zone you did not pick steps back. (The picked one used to step up, with
+   a brightness filter that also switched its glow off.) */
+.carhero-zone:not(.is-selected) {
+  opacity: 0.85;
+}
+
+/* One dip, when a zone is chosen or one of its pieces is tapped. An event, set
+   and cleared by CarHero, and a transition on one node per zone: it retargets
+   on a second tap, and nothing plays when the Home tab merely comes back. */
+.carhero-zone.is-pulsing {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carhero-zone.is-pulsing {
+    opacity: 1;
+  }
+}
+
+body[data-reduce-motion='1'] .carhero-zone.is-pulsing {
+  opacity: 1;
 }
 
 /* A firmware animation is running. We cannot know the per-piece colours, so
    the cabin breathes rather than inventing them. */
-.carhero-zone.is-animating .lit {
-  animation: amb-breathe 2.4s var(--ease) infinite;
+.carhero-zone.is-animating {
+  animation: amb-breathe var(--dur-breathe) var(--ease-loop) infinite;
 }
 
 /* ---------------- intro line-draw ---------------- */
@@ -139,14 +176,19 @@
   stroke-dashoffset: 100;
 }
 
+/* It draws, and over its last 240ms it fades, so that it has gone by the time
+   it is taken away rather than blinking off */
 .carhero.is-intro .carhero-outline {
-  animation: amb-draw var(--dur-draw) var(--ease) forwards;
+  animation:
+    amb-draw var(--dur-draw) var(--ease) forwards,
+    amb-outline-out var(--dur) var(--ease) calc(var(--dur-draw) - var(--dur)) forwards;
 }
 
-/* Lights come up while the outline finishes its last third */
+/* Lights come up while the outline finishes its last third. 800ms + 400ms is
+   --dur-draw: done as the intro ends. */
 .carhero.is-intro .carhero-zone,
 .carhero.is-intro .carhero-wash {
-  animation: amb-fade 500ms var(--ease) 800ms backwards;
+  animation: amb-light-up var(--dur-accent) var(--ease) 800ms backwards;
 }
 
 @keyframes amb-draw {
@@ -155,15 +197,34 @@
   }
 }
 
-/* ---------------- connect sweep ---------------- */
+@keyframes amb-outline-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* From nothing to whatever the element's opacity really is: there is no `to`
+   on purpose. The shared amb-fade ends at 1, and an animation outranks the
+   brightness the car is actually at, so the lights came up to full and then
+   snapped down to their real level when the intro ended. With the power off,
+   that was the whole cabin lit for a third of a second on every launch. */
+@keyframes amb-light-up {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------------- connect sweep ----------------
+   Nose to tail, once, after the car has drawn itself. It starts above the nose
+   and ends past the tail, both outside the body's clip, so it never pops in or
+   out and needs no opacity of its own. */
 
 .carhero-sweep {
-  animation: amb-sweep 900ms var(--ease) 1 both;
+  animation: amb-sweep var(--dur-sheen) var(--ease-in-out) 1 both;
 }
 
 @keyframes amb-sweep {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(760px); opacity: 0; }
+  to { transform: translateY(870px); }
 }
 
 /* ---------------- hit targets ---------------- */
@@ -187,9 +248,17 @@
 
 /* ---------------- captions ---------------- */
 
+/* One box under the car, two lines tall whatever it holds. The zone captions
+   run to one line or to two, and the "Running ..." chip used to be a box of
+   its own: either way everything under the car moved when the zone changed or
+   an effect started, under the finger doing it. */
 .carhero-caption {
   position: relative;
   z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 3em; /* two lines at the body's 1.5 */
   margin-top: var(--s3);
   color: var(--text-muted);
   font-size: var(--t-caption);
@@ -197,14 +266,13 @@
   max-width: 40ch;
 }
 
+/* The running effect, in the caption's place. Short enough to sit inside the
+   two reserved lines. */
 .carhero-mode {
-  position: relative;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  margin-top: var(--s3);
-  padding: var(--s2) var(--s4);
+  padding: 6px var(--s4);
   border-radius: var(--r-pill);
   border: 1px solid var(--hairline);
   background: var(--surface);
@@ -217,7 +285,8 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  animation: amb-breathe 1.8s var(--ease) infinite;
+  /* in step with the cabin breathing above it */
+  animation: amb-breathe var(--dur-breathe) var(--ease-loop) infinite;
 }
 
 @media (min-width: 900px) {
@@ -234,7 +303,12 @@
     max-height: 48dvh;
   }
 
-  .carhero-caption {
+  /* The zone caption goes; a running effect is still named, as it always was */
+  .carhero-caption:not(.is-mode) {
     display: none;
+  }
+
+  .carhero-caption.is-mode {
+    min-height: 0;
   }
 }

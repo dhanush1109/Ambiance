@@ -15,6 +15,12 @@
         <item name="android:background">@null</item>
     </style>
 
+    <!-- Afterglow: black from the first frame, under the camera and the bars -->
+    <style name="AppTheme.Afterglow" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <!-- Pre-12: the full-bleed splash drawable. -->

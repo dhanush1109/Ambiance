@@ -26,6 +26,12 @@
   backdrop-filter: blur(12px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 1px 0 0 var(--lens-top);
+  /* Everything the selected state changes, so none of it snaps beside the rest */
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease),
+    var(--press-transition);
 }
 
 .app-settings.is-active {

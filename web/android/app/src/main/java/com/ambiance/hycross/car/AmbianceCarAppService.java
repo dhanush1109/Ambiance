@@ -2,12 +2,17 @@ package com.ambiance.hycross.car;
 
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.res.Configuration;
 
 import androidx.annotation.NonNull;
 import androidx.car.app.CarAppService;
 import androidx.car.app.CarContext;
 import androidx.car.app.Session;
 import androidx.car.app.validation.HostValidator;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+
+import com.ambiance.hycross.smart.Daylight;
 
 /**
  * The app's entry point on an Android Auto head unit.
@@ -48,7 +53,20 @@ public final class AmbianceCarAppService extends CarAppService {
             @Override
             public androidx.car.app.Screen onCreateScreen(@NonNull Intent intent) {
                 CarContext car = getCarContext();
+                Daylight.carSays(car.isDarkMode());
+                getLifecycle().addObserver(new DefaultLifecycleObserver() {
+                    @Override
+                    public void onDestroy(@NonNull LifecycleOwner owner) {
+                        Daylight.carSays(null);
+                    }
+                });
                 return CarWebHost.canShow(car) ? new CarWebScreen(car) : new HomeScreen(car);
+            }
+
+            /** The car went over to its night screen, or back: with its headlights, on most. */
+            @Override
+            public void onCarConfigurationChanged(@NonNull Configuration newConfiguration) {
+                Daylight.carSays(getCarContext().isDarkMode());
             }
         };
     }

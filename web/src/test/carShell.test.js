@@ -13,7 +13,7 @@ function fakeCar() {
     calls,
     prefs,
     state: { state: 'IDLE' },
-    music: { installed: true, on: false, known: true },
+    music: { access: true, on: false, known: true },
     prefsGet: (k) => (prefs.has(k) ? prefs.get(k) : null),
     prefsSet: (k, v) => prefs.set(k, v),
     prefsRemove: (k) => prefs.delete(k),
@@ -122,9 +122,9 @@ describe('the car screen', () => {
   it('offers Music Sync, and hands the lights over from the car', async () => {
     const ms = await import('../services/musicSync')
     expect(ms.musicSyncSupported()).toBe(true)
-    expect(await ms.phoneServerReady()).toBe(true)
+    expect(await ms.musicAccess()).toBe(true)
     await ms.startMusicSync()
-    // the page lets go of the controller before Afterglow takes it
+    // the page lets go of the controller before Music Sync takes it
     const order = car.calls.map((c) => c[0])
     expect(order.indexOf('musicStart')).toBeGreaterThan(-1)
     const { useSettingsStore } = await import('../state/settingsStore')

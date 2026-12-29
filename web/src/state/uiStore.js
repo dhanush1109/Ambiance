@@ -10,7 +10,11 @@ export const useUiStore = create((set) => ({
   /** Open sheets, oldest first. The hardware back button closes the top one. */
   sheets: [],
 
+  /** Test my lights is open (components/LightsCheck.jsx). */
+  lightsCheck: false,
+
   setTab: (tab) => set({ tab }),
+  setLightsCheck: (lightsCheck) => set({ lightsCheck }),
 
   registerSheet: (id, close) =>
     set((s) => ({ sheets: [...s.sheets.filter((x) => x.id !== id), { id, close }] })),

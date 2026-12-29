@@ -3,7 +3,8 @@ import { toDataView } from '../protocol/hex'
 import { PINNED_DEVICE, isPinnedAddress, normalizeMac } from '../config/device'
 
 /**
- * Android BLE via @capacitor-community/bluetooth-le.
+ * BLE via @capacitor-community/bluetooth-le: the iPhone's link, and the scan in Settings on both.
+ * (Android's link is native: linkTransport.js.)
  *
  * Two hard-won details from the working Python client:
  *
@@ -91,9 +92,11 @@ export const nativeBleTransport = {
     const id = normalizeMac(address) === normalizeMac(PINNED_DEVICE.mac) ? PINNED_DEVICE.mac : address
 
     await ble.connect(id, () => {
+      // also called for a try that failed and for a disconnect the app asked for: neither is a drop
+      const was = connectedId !== null
       connectedId = null
       winner = null
-      disconnectCb?.()
+      if (was) disconnectCb?.()
     }, { timeout: 20000 })
 
     connectedId = id

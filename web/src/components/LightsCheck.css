@@ -1,0 +1,31 @@
+/* Test my lights: one question at a time, readable at arm's length */
+
+.lightscheck-ask,
+.lightscheck-end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-height: 116px;
+  justify-content: center;
+}
+
+.lightscheck-title {
+  font-size: var(--t-title);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.lightscheck-icon {
+  color: var(--accent);
+}
+
+.lightscheck-icon.is-dark,
+.lightscheck-icon.is-unlinked {
+  color: var(--danger);
+}
+
+.lightscheck-answer {
+  flex: 1;
+  min-height: 56px;
+  font-size: var(--t-head);
+}

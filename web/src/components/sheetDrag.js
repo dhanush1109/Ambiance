@@ -116,3 +116,23 @@ export function exitDuration(offset, velocity, sheetHeight) {
   const speed = Math.max(velocity, 0.7)
   return Math.min(320, Math.max(160, remaining / speed))
 }
+
+/**
+ * The curve for that exit, starting at the speed the finger was moving.
+ *
+ * exitDuration matches how long the exit takes to the flick, but the curve
+ * still decides how it begins. The plain accelerating curve starts from rest,
+ * so a fast flick stalled under the thumb for an instant and then took off.
+ * A cubic-bezier's first slope is y1 / x1, so with x1 fixed at 0.3 the second
+ * number sets the opening speed: 0 is the old curve (right for a slow release
+ * from rest), and a faster flick starts faster.
+ *
+ * @param {number} travel   how far the sheet still has to go, px
+ * @param {number} velocity release velocity, px per ms (positive = moving down)
+ * @param {number} ms       how long the exit will take (exitDuration)
+ * @returns {string} a CSS timing function
+ */
+export function exitEasing(travel, velocity, ms) {
+  const k = Math.max(0, Math.min(2.5, (Math.max(0, velocity) * ms) / Math.max(1, travel)))
+  return `cubic-bezier(0.3, ${+(0.3 * k).toFixed(3)}, 1, 1)`
+}

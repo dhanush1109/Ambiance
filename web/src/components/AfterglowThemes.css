@@ -24,6 +24,11 @@
   gap: var(--s3);
 }
 
+/* Six designs: six across on the car's full screen, three or two on a phone */
+.ag-design-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+}
+
 .ag-theme {
   position: relative;
   display: flex;
@@ -37,13 +42,33 @@
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+  /* Keeps the tint layer below inside the tile */
+  isolation: isolate;
+  /* This list replaces .pressable's, so the press is named here too */
+  transition: border-color var(--dur) var(--ease), var(--press-transition);
+}
+
+/* The chosen tile's tint, as a layer that fades. A gradient on the tile itself
+   cannot transition, so the border eased while the fill snapped. */
+.ag-theme::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: calc(var(--r-lg) - 1px);
+  background: var(--accent-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease);
 }
 
 /* The chosen one: the app's accent, as a selected card is everywhere else in it */
 .ag-theme.is-on {
   border-color: var(--accent);
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+}
+
+.ag-theme.is-on::before {
+  opacity: 1;
 }
 
 .ag-theme:focus-visible {
@@ -89,6 +114,8 @@
   background: var(--accent);
   color: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  /* The same pop as the check on a mood or an effect card */
+  animation: amb-pop var(--dur-fast) var(--ease-spring);
 }
 
 /* ---- the pictures ---- */

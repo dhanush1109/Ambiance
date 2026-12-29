@@ -6,6 +6,7 @@ import { useCallback, useRef, useState, useEffect } from 'react'
 // silently failed to change the lights at all.
 import { hslToHex, hexToHsl as hexToHslRaw } from '../engine/color'
 import { COLOR_PRESETS } from '../data/colorPresets'
+import { haptics } from '../services/haptics'
 import './ColorField.css'
 
 /**
@@ -33,6 +34,7 @@ function hexToHsl(hex) {
 export default function ColorField({ hex, onChange, onCommit, disabled = false }) {
   const [hsl, setHsl] = useState(() => hexToHsl(hex))
   const dragging = useRef(null)
+  const rootRef = useRef(null)
   const padRef = useRef(null)
   const hueRef = useRef(null)
 
@@ -78,6 +80,10 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
     if (disabled) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
     dragging.current = kind
+    // Which handle is held. Set on the element rather than in state: it has to
+    // be there before the move below is drawn, so the handle jumps to the
+    // finger instead of gliding to it, and the grabbed one lifts (ColorField.css).
+    rootRef.current?.setAttribute('data-grab', kind)
     move(e)
   }
 
@@ -96,6 +102,7 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
     if (!dragging.current) return
     e.currentTarget.releasePointerCapture?.(e.pointerId)
     dragging.current = null
+    rootRef.current?.removeAttribute('data-grab')
     onCommit?.(hslToHex(hsl.h, hsl.s, hsl.l))
   }
 
@@ -124,7 +131,7 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
   const current = hslToHex(hsl.h, hsl.s, hsl.l)
 
   return (
-    <div className={`colorfield${disabled ? ' is-disabled' : ''}`}>
+    <div ref={rootRef} className={`colorfield${disabled ? ' is-disabled' : ''}`}>
       <div className="colorfield-presets" role="group" aria-label="Preset colours">
         {PRESETS.map(([name, value]) => (
           <button
@@ -137,6 +144,8 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
             aria-label={`Set colour to ${name}`}
             disabled={disabled}
             onClick={() => {
+              // A setting was applied, by a press: the same tap a mood gives
+              haptics.tap()
               onChange?.(value)
               onCommit?.(value)
             }}
@@ -160,16 +169,18 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
       >
         {/* The pad clips its gradient, so the handle is clamped half its own
             width from each edge — otherwise it is cut in half at the extremes.
-            Only the drawn position is clamped; the colour value is untouched. */}
+            Only the drawn position is clamped; the colour value is untouched.
+            The position is handed to the stylesheet as --x and --y (0 to 100)
+            and drawn as the rail's transform (ColorField.css), so the handle
+            can glide to a preset without the pad being laid out again on
+            every frame, and is exactly under the finger while it is held. */}
         <span
-          className="colorfield-thumb"
+          className="colorfield-rail"
           aria-hidden="true"
-          style={{
-            left: `clamp(13px, ${hsl.s}%, calc(100% - 13px))`,
-            top: `clamp(13px, ${((96 - hsl.l) / 88) * 100}%, calc(100% - 13px))`,
-            background: current,
-          }}
-        />
+          style={{ '--x': hsl.s, '--y': ((96 - hsl.l) / 88) * 100 }}
+        >
+          <span className="colorfield-thumb" style={{ background: current }} />
+        </span>
       </div>
 
       <div
@@ -190,13 +201,15 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
         onKeyDown={keyHue}
       >
         <span
-          className="colorfield-huethumb"
+          className="colorfield-rail"
           aria-hidden="true"
-          style={{
-            left: `clamp(15px, ${(hsl.h / 360) * 100}%, calc(100% - 15px))`,
-            background: hslToHex(hsl.h, 100, 50),
-          }}
-        />
+          style={{ '--x': (hsl.h / 360) * 100 }}
+        >
+          <span
+            className="colorfield-huethumb"
+            style={{ background: hslToHex(hsl.h, 100, 50) }}
+          />
+        </span>
       </div>
 
       <output className="colorfield-value tnum">{current.toUpperCase()}</output>

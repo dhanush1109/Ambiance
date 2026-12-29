@@ -14,7 +14,8 @@
   flex: none;
   transition:
     border-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
+    box-shadow var(--dur-fast) var(--ease),
+    var(--press-transition);
 }
 
 .colorbtn-swatch {

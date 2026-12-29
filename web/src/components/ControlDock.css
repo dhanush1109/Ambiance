@@ -36,6 +36,16 @@
   min-width: 0;
 }
 
+/* Power off. The button empties and the car above dims; the gauge between
+   them used to go on glowing at full strength. It keeps its level, readable
+   and adjustable, and loses its light, over the same 240ms as the other two.
+   Never delayed: the cascade is for a level filling, not for the power. */
+.dock.is-off .brightness-seg.is-lit {
+  opacity: 0.35;
+  box-shadow: none;
+  transition-delay: 0ms;
+}
+
 /* In a short landscape viewport a sticky dock would occupy most of the screen.
    Let it scroll with the content instead. */
 @media (orientation: landscape) and (max-height: 500px) {

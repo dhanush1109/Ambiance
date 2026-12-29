@@ -23,7 +23,7 @@
     color-mix(in srgb, var(--light) 5%, transparent),
     transparent 62%
   );
-  animation: ambient-drift-a 46s var(--ease) infinite alternate;
+  animation: ambient-drift-a 46s var(--ease-loop) infinite alternate;
 }
 
 .ambient-blob-b {
@@ -34,7 +34,7 @@
     color-mix(in srgb, var(--light) 4%, transparent),
     transparent 60%
   );
-  animation: ambient-drift-b 58s var(--ease) infinite alternate;
+  animation: ambient-drift-b 58s var(--ease-loop) infinite alternate;
 }
 
 @keyframes ambient-drift-a {

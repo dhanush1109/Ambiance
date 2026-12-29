@@ -206,6 +206,21 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 Or copy the file to the device and open it (allow "install unknown apps").
 
+> **For Android Auto in a real car it has to be installed a special way, every time.**
+>
+> - **Android 17 phone:** install it any way, then open Ambiance → Settings → *Show Ambiance
+>   in the car*. No PC needed. (The script below does not work there.)
+> - **Android 14 to 16 phone:** use this from the PC:
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File tools\install-for-car.ps1 -Apk web\android\app\build\outputs\apk\debug\app-debug.apk
+> ```
+>
+> Android Auto hides a car-screen app that `adb install` or a file manager put on the
+> phone, whatever "Unknown sources" says. The Desktop Head Unit skips that check, so the
+> app shows there and not in the car. To check without the car: Android Auto settings →
+> Customise Launcher must list Ambiance.
+
 Shortcut for later rebuilds: `npm run android:apk`.
 
 ---

@@ -13,7 +13,8 @@
   color: var(--text-muted);
   transition:
     color var(--dur) var(--ease),
-    transform var(--dur-fast) var(--ease);
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur) var(--ease);
 }
 
 .power-lg {

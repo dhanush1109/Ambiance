@@ -19,6 +19,7 @@ import { applyTimeOfDay } from './timeOfDay'
  */
 
 let current = null // { name, stop() }
+let next = null
 let unsubManual = null
 let unsubConn = null
 let unsubMode = null
@@ -109,7 +110,15 @@ export const ambient = {
     }
   },
 
+  /** Run [fn] when the effect playing now has played out; not at all if it is stopped before. */
+  after(fn) {
+    if (!current) fn()
+    else next = fn
+  },
+
   stop(reason = 'stopped') {
+    const then = reason === 'finished' ? next : null
+    next = null
     if (!current) {
       unwatch()
       return
@@ -122,5 +131,6 @@ export const ambient = {
       unwatch()
       if (name === 'drift') useLightStore.getState().setDrift(false)
     }
+    then?.()
   },
 }

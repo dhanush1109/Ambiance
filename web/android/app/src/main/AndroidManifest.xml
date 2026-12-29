@@ -2,8 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="@string/app_label"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -11,7 +13,7 @@
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"
-            android:label="@string/title_activity_main"
+            android:label="@string/app_label"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
@@ -30,6 +32,49 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- MUSIC SYNC (the afterglow package)
+
+             The song playing: Android shows media sessions only to an app with
+             notification access. No notification is read, and every kind is
+             switched off here, so Android sends Ambiance none. -->
+        <service
+            android:name=".afterglow.MusicListener"
+            android:exported="true"
+            android:label="Ambiance Music Sync"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="" />
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|silent|ongoing" />
+        </service>
+
+        <!-- The lights come on by themselves in the car (smart/CarArrival): any Bluetooth connection,
+             the car's among them, wakes Ambiance to see whether Android Auto follows. The permission is
+             one only the phone's own Bluetooth holds, so no other app can send this. -->
+        <receiver
+            android:name=".smart.CarArrival$Wake"
+            android:exported="true"
+            android:permission="android.permission.BLUETOOTH_PRIVILEGED">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Afterglow on the phone, full screen -->
+        <activity
+            android:name=".afterglow.AfterglowActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:exported="false"
+            android:label="Afterglow"
+            android:launchMode="singleTop"
+            android:screenOrientation="fullUser"
+            android:theme="@style/AppTheme.Afterglow" />
+
         <!-- ANDROID AUTO
 
              Android Auto does not mirror apps: it binds to a CarAppService.
@@ -38,8 +83,7 @@
              instead and shows this same page on it (car/CarWebHost).
 
              The surface is the navigation category's privilege, hence
-             NAVIGATION and the two permissions below, as in Phone Server's
-             Afterglow. Ambiance is not a navigation app, so this build is
+             NAVIGATION and the two permissions below. Ambiance is not a navigation app, so this build is
              for personal use and the Desktop Head Unit, not for Play. Where
              the car cannot show the page (no WebView, or a car API below 5,
              which has no taps), the template screens in the car package are
@@ -94,9 +138,27 @@
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
-    <!-- Music Sync: Android 11+ hides other apps unless named. Phone Server
-         (Afterglow) is opened by name and told to take or release the lights. -->
+    <!-- Two uses. A spoken wish, after a tap on the microphone button: it is
+         understood on the phone, and nothing is kept or sent (voice/Ears).
+         And Music Sync, which hears the music's beats in the sound the phone
+         plays (Android's Visualizer), not through the microphone, though
+         Android files it under this permission: without it the beats come from
+         the lyrics and the song's mood. The second is never asked about. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Installing itself again the way Android Auto accepts (CarInstallPlugin) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Ambiance used to hand Music Sync to the Phone Server app, which may
+         still think it has the lights: it is told to let go (MusicSyncBridge).
+         Android 11+ hides other apps unless named. -->
     <queries>
         <package android:name="com.phoneserver.ctl" />
+        <!-- The phone's own speech recogniser (voice/Ears) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 </manifest>

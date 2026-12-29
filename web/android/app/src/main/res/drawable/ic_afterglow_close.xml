@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Afterglow's close button on the phone: a cross on dark glass -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#8C14101A"
+        android:pathData="M24,4a20,20 0,1 1,0 40a20,20 0,1 1,0 -40z"
+        android:strokeWidth="1"
+        android:strokeColor="#40FFFFFF" />
+    <path
+        android:pathData="M17.5,17.5L30.5,30.5M30.5,17.5L17.5,30.5"
+        android:strokeWidth="2.25"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+</vector>

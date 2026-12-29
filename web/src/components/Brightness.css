@@ -25,6 +25,8 @@
   padding: 15px 0;
   cursor: pointer;
   touch-action: none;
+  /* The control wakes, and goes dark, with the link rather than snapping */
+  transition: opacity var(--dur) var(--ease);
 }
 
 /* Brightness always lives on glass (the dock or the running-animation
@@ -35,17 +37,40 @@
   background: var(--fill-2);
   transition:
     background-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
+    box-shadow var(--dur-fast) var(--ease),
+    opacity var(--dur) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 
 /* Filling cascades left-to-right; emptying is instant, so dragging the level
    down never feels like the control is lagging behind your thumb. Lit in
    --light, not the app's indigo — this bar is a reading of the actual cabin
-   brightness, not a piece of UI chrome. */
+   brightness, not a piece of UI chrome.
+
+   The cascade is counted from the level the bar was at (--i, set per bar by
+   Brightness.jsx), not from the left end. Counted from the left, the ninth bar
+   waited 270ms to light for a single step up. Only the fill waits its turn:
+   the power dim and the grab below never do. */
 .brightness-seg.is-lit {
   background: var(--light);
   box-shadow: 0 0 12px -1px var(--light-glow);
-  transition-delay: calc(var(--i) * 30ms);
+  transition-delay: calc(var(--i) * 30ms), calc(var(--i) * 30ms), 0ms, 0ms;
+}
+
+/* Under a thumb. The bars thicken to say the control has your hand, each one
+   lights the moment the thumb reaches it, and the number changes without its
+   tick: a keyframe restarted on every step of a sweep left the readout
+   half-faded for the whole gesture. It ticks once, when the thumb lifts. */
+.brightness.is-dragging .brightness-seg {
+  transform: scaleY(1.35);
+}
+
+.brightness.is-dragging .brightness-seg.is-lit {
+  transition-delay: 0ms;
+}
+
+.brightness.is-dragging .brightness-value {
+  animation: none;
 }
 
 .brightness-track.is-disabled {

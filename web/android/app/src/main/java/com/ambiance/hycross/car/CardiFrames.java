@@ -61,6 +61,14 @@ public final class CardiFrames {
     }
 
     /**
+     * The controller's own microphone: on, the lights move with any sound in the cabin; off, they take
+     * colours again. The vendor's app never sends "off" by itself, so a mode left on there stays on.
+     */
+    public static byte[] mic(boolean on) {
+        return asciiFrame(on ? "040501" : "040500");
+    }
+
+    /**
      * {@code payload_rgb} — prefix plus lowercase rrggbb.
      */
     public static byte[] rgb(int r, int g, int b, int zone) {

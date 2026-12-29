@@ -203,9 +203,9 @@ describe('payloadScene', () => {
 
 describe('uiSpeedToFirmware', () => {
   it('maps 1 to the slowest firmware value and 6 to the fastest', () => {
-    expect(uiSpeedToFirmware(1)).toBe(0);
-    expect(uiSpeedToFirmware(2)).toBe(2);
-    expect(uiSpeedToFirmware(3)).toBe(4);
+    expect(uiSpeedToFirmware(1)).toBe(1);
+    expect(uiSpeedToFirmware(2)).toBe(3);
+    expect(uiSpeedToFirmware(3)).toBe(5);
     expect(uiSpeedToFirmware(4)).toBe(6);
     expect(uiSpeedToFirmware(5)).toBe(8);
     expect(uiSpeedToFirmware(6)).toBe(10);

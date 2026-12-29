@@ -1,4 +1,5 @@
 import Icon from './Icon'
+import { useSheen } from '../hooks/useSheen'
 import './cards.css'
 
 /**
@@ -15,13 +16,21 @@ export default function FavoriteCard({
   onRemove,
   onMove,
 }) {
+  // The same light sweep a mood or an effect card plays when it is applied.
+  // This card holds the driver's own looks and was the one that had none.
+  const [sheen, fireSheen] = useSheen()
+
   return (
     <div className="favcard card">
+      {sheen ? <span key={sheen} className="card-sheen" aria-hidden="true" /> : null}
       <button
         type="button"
         className="favcard-main pressable"
         disabled={disabled}
-        onClick={() => onApply?.(fav)}
+        onClick={() => {
+          fireSheen()
+          onApply?.(fav)
+        }}
         aria-label={`Apply ${fav.name}`}
       >
         <span

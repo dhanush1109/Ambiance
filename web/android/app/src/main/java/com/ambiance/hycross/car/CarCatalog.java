@@ -22,7 +22,7 @@ import java.util.List;
  * in the car sends exactly the bytes the phone sends (src/test/carCatalog.test.js
  * checks them against the golden vectors). Nothing here builds a frame.
  */
-final class CarCatalog {
+public final class CarCatalog {
 
     private static final String TAG = "AmbianceCarCatalog";
 
@@ -102,6 +102,18 @@ final class CarCatalog {
         return speeds.get(i);
     }
 
+    /** The commands for one animation and its speed; empty when there is no such one. */
+    public static List<byte[]> animation(Context ctx, String family, int index, int speed) {
+        CarCatalog c = get(ctx);
+        Family f = c.family(family);
+        Animation a = f == null ? null : f.mode(index);
+        List<byte[]> out = new ArrayList<>();
+        if (a == null) return out;
+        out.add(a.frame);
+        Collections.addAll(out, c.speed(speed));
+        return out;
+    }
+
     private static CarCatalog read(Context ctx) {
         List<Moods.Mood> moods = new ArrayList<>();
         List<String> moodText = new ArrayList<>();
@@ -160,7 +172,7 @@ final class CarCatalog {
     }
 
     /** "3C3034…3E" to bytes. */
-    static byte[] bytes(String hex) {
+    public static byte[] bytes(String hex) {
         String h = hex.replace(" ", "");
         byte[] out = new byte[h.length() / 2];
         for (int i = 0; i < out.length; i++) {

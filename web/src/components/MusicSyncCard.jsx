@@ -1,53 +1,115 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { useSettingsStore } from '../state/settingsStore'
 import { useUiStore } from '../state/uiStore'
 import { haptics } from '../services/haptics'
+import { isCarShell } from '../services/carShell'
 import {
   musicSyncSupported,
-  phoneServerReady,
+  musicSyncNow,
+  askMusicAccess,
   startMusicSync,
   stopMusicSync,
   openAfterglow,
 } from '../services/musicSync'
 import './MusicSyncCard.css'
 
+/** What keeps the lights from following, and what to do: [the lead, the rest]. */
+const TROUBLE = {
+  quiet: ['Play a song and the lights join in', '. They take its cover’s colours and move with its beats.'],
+  away: [
+    'Looking for your car’s lights',
+    ': they join in by themselves once you are in the car. If you are, close Ambiance on other phones, and the Cardi Magic app: the lights listen to one at a time.',
+  ],
+  taken: [
+    'Another phone may have your lights',
+    ', or they have no power. Close Ambiance and Cardi Magic on other phones: the lights listen to one at a time.',
+  ],
+  refused: ['The lights refused a command', '. If they do not follow, use Test my lights in Settings.'],
+  bluetooth: ['Bluetooth is off', '. Turn it on and the lights follow the music.'],
+  permission: ['Allow Nearby devices for Ambiance', ', in your phone’s settings, so it can reach the lights.'],
+}
+/** What Test my lights can get to the bottom of. */
+const FINDABLE = new Set(['away', 'taken', 'refused'])
+/** How often the card looks at the link while it is on screen and Music Sync is on. */
+const LOOK_MS = 3000
+
 /**
- * Music Sync: one switch that hands the lights to Afterglow (Phone Server),
- * so the cabin takes the playing song's cover colours and moves with its beats.
- * See services/musicSync.js for why it is a hand-over and not a copy.
+ * Music Sync: one switch, and the cabin takes the playing song's cover colours
+ * and moves with its beats (services/musicSync.js).
+ *
+ * Android must first let Ambiance see what is playing. That is a trip to its
+ * settings, so the card asks with a button of its own, and turns Music Sync on
+ * by itself when the driver comes back with it allowed.
  */
 export default function MusicSyncCard() {
   const on = useSettingsStore((s) => s.musicSync)
   const showToast = useUiStore((s) => s.showToast)
   const [busy, setBusy] = useState(false)
-  const [ready, setReady] = useState(null) // null: not asked yet
+  const [access, setAccess] = useState(null) // null: not known yet
+  const [trouble, setTrouble] = useState(null) // why the lights do not follow; null: they do, or it is not known
+  const [refused, setRefused] = useState(false) // back from Android's settings, still not allowed
+  const asked = useRef(false) // sent to Android's settings from here
+  const supported = musicSyncSupported()
+
+  const turn = useCallback(
+    async (next) => {
+      setBusy(true)
+      try {
+        if (next) {
+          await startMusicSync()
+          showToast('Music Sync on — the cabin follows the music', 'ok')
+        } else {
+          await stopMusicSync()
+          showToast('Music Sync off — the lights are yours again', 'ok')
+        }
+      } catch (err) {
+        showToast(err?.message || 'Music Sync could not start', 'error')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [showToast],
+  )
 
   useEffect(() => {
+    if (!supported) return undefined
     let live = true
-    phoneServerReady().then((ok) => live && setReady(ok))
+    const look = async () => {
+      if (document.visibilityState !== 'visible') return
+      const now = await musicSyncNow()
+      if (!live) return
+      const ok = now.access
+      setAccess(ok)
+      setTrouble(now.linked === false && TROUBLE[now.trouble] ? now.trouble : null)
+      if (!asked.current) return
+      asked.current = false
+      setRefused(ok === false)
+      if (ok && !useSettingsStore.getState().musicSync) turn(true)
+    }
+    look()
+    document.addEventListener('visibilitychange', look)
+    const again = on ? setInterval(look, LOOK_MS) : null
     return () => {
       live = false
+      clearInterval(again)
+      document.removeEventListener('visibilitychange', look)
     }
-  }, [])
+  }, [supported, turn, on])
 
-  if (!musicSyncSupported()) return null
+  if (!supported) return null
 
-  const toggle = async () => {
+  const inCar = isCarShell()
+  const blocked = access === false
+
+  const allow = async () => {
     haptics.tap()
-    setBusy(true)
+    asked.current = true
     try {
-      if (on) {
-        await stopMusicSync()
-        showToast('Music Sync off — the lights are yours again', 'ok')
-      } else {
-        await startMusicSync()
-        showToast('Music Sync on — Afterglow has the lights', 'ok')
-      }
+      await askMusicAccess()
     } catch (err) {
-      showToast(err?.message || 'Music Sync could not start', 'error')
-    } finally {
-      setBusy(false)
+      asked.current = false
+      showToast(err?.message || 'Android’s settings did not open', 'error')
     }
   }
 
@@ -58,7 +120,30 @@ export default function MusicSyncCard() {
         <h2 className="music-sync-title">Music Sync</h2>
         {/* The lead reads on its own: the car screen shows only that (MusicSyncCard.css) */}
         <p className="music-sync-sub">
-          {on ? (
+          {blocked ? (
+            inCar ? (
+              <>
+                Allow it on your phone first
+                <span className="music-sync-more">
+                  : when parked, open Ambiance there and tap Allow under Music Sync.
+                </span>
+              </>
+            ) : (
+              <>
+                Ambiance needs to see what’s playing
+                <span className="music-sync-more">
+                  {refused
+                    ? '. If Android would not let you turn it on: open Ambiance’s App info, tap ⋮ at the top, then Allow restricted settings, and try again.'
+                    : '. Android calls this notification access; Ambiance reads the song, never your notifications.'}
+                </span>
+              </>
+            )
+          ) : on && trouble ? (
+            <>
+              {TROUBLE[trouble][0]}
+              <span className="music-sync-more">{TROUBLE[trouble][1]}</span>
+            </>
+          ) : on ? (
             <>
               Afterglow is lighting the cabin
               <span className="music-sync-more">
@@ -66,19 +151,12 @@ export default function MusicSyncCard() {
                 beat in the brightness. Turn it off to set the lights yourself.
               </span>
             </>
-          ) : ready === false ? (
-            <>
-              Needs the Phone Server app
-              <span className="music-sync-more">
-                , whose Afterglow shows the song. Install it to let the cabin follow your music.
-              </span>
-            </>
           ) : (
             <>
               Let the cabin follow the music
               <span className="music-sync-more">
                 . Afterglow opens with the song, and the lights take its cover’s colours and move
-                with its beats.
+                with its beats. They keep going when you close it.
               </span>
             </>
           )}
@@ -89,13 +167,36 @@ export default function MusicSyncCard() {
         role="switch"
         aria-checked={on}
         aria-label="Music Sync"
-        className={`switch${on ? ' is-on' : ''}`}
-        disabled={busy || (!on && ready === false)}
-        onClick={toggle}
+        aria-busy={busy || undefined}
+        // is-busy: handing the lights over takes a moment, and the knob shows
+        // it is working rather than sitting still (settings.css)
+        className={`switch${on ? ' is-on' : ''}${busy ? ' is-busy' : ''}`}
+        disabled={busy || (!on && blocked)}
+        onClick={() => {
+          haptics.tap()
+          turn(!on)
+        }}
       >
         <span className="switch-knob" />
       </button>
-      {on ? (
+      {blocked && !inCar ? (
+        <button type="button" className="btn music-sync-open" onClick={allow}>
+          <span className="music-sync-open-label">Allow</span>
+        </button>
+      ) : null}
+      {on && !blocked && !inCar && FINDABLE.has(trouble) ? (
+        <button
+          type="button"
+          className="btn music-sync-open"
+          onClick={() => {
+            haptics.tap()
+            useUiStore.getState().setLightsCheck(true)
+          }}
+        >
+          <span className="music-sync-open-label">Test my lights</span>
+        </button>
+      ) : null}
+      {on && !blocked ? (
         <button
           type="button"
           className="btn music-sync-open"

@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import Icon from './Icon'
 import MiniCar from './MiniCar'
+import { useSheen } from '../hooks/useSheen'
 import { hexToRgba } from '../protocol/hex'
 import './cards.css'
 
@@ -10,9 +10,9 @@ import './cards.css'
  * each colour lands before applying it.
  */
 export default function MoodCard({ mood, active = false, disabled = false, onPress }) {
-  // Bumping this remounts the sheen, so the sweep replays on every apply —
-  // not just the first time the card becomes active.
-  const [flash, setFlash] = useState(0)
+  // A new id remounts the sheen, so the sweep replays on every apply — not
+  // just the first time the card becomes active — and is gone when it ends.
+  const [sheen, fireSheen] = useSheen()
 
   return (
     <button
@@ -21,11 +21,11 @@ export default function MoodCard({ mood, active = false, disabled = false, onPre
       aria-pressed={active}
       disabled={disabled}
       onClick={() => {
-        setFlash((n) => n + 1)
+        fireSheen()
         onPress?.(mood)
       }}
     >
-      {flash > 0 ? <span key={flash} className="card-sheen" aria-hidden="true" /> : null}
+      {sheen ? <span key={sheen} className="card-sheen" aria-hidden="true" /> : null}
       <span
         className="moodcard-swatch"
         aria-hidden="true"

@@ -289,7 +289,9 @@ export default function DashcamScreen() {
           <span className="dc-dot" aria-hidden="true" />
           <div className="dc-hero-text">
             <p className="dc-state" role="status">
-              {look.text}
+              {/* Keyed inside the live region, so the word ticks over when the
+                  camera's state changes and the region itself stays put */}
+              <span key={look.text} className="tick-swap">{look.text}</span>
             </p>
             <p className="dc-meta">
               {status ? `Updated ${formatAge(age)}` : 'Waiting for the camera'}
@@ -347,7 +349,10 @@ export default function DashcamScreen() {
           </span>
           {sd.usedPct !== undefined ? (
             <span className="dc-bar" aria-hidden="true">
-              <span className="dc-bar-fill" style={{ '--pct': `${sd.usedPct}%` }} />
+              <span
+                className="dc-bar-fill"
+                style={{ '--f': Math.max(0, Math.min(1, sd.usedPct / 100)) }}
+              />
             </span>
           ) : null}
         </Card>

@@ -1,18 +1,26 @@
 package com.ambiance.hycross;
 
-import android.app.BroadcastOptions;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationManagerCompat;
+
+import com.ambiance.hycross.afterglow.AfterglowConductor;
+import com.ambiance.hycross.afterglow.AfterglowLights;
+import com.ambiance.hycross.afterglow.MusicListener;
+import com.ambiance.hycross.afterglow.NowPlaying;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Music Sync's state, shared by the phone screen (MusicSyncPlugin, driven from
+ * Music Sync's switch, shared by the phone screen (MusicSyncPlugin, driven from
  * web/src/services/musicSync.js) and the car screen (car/CarWebHost, the same
  * page in the car; car/HomeScreen where the car cannot show it).
  *
@@ -21,25 +29,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * all. The phone app reads it when it starts and whenever it comes back to the
  * front, and hears of the car's changes while it is running.
  *
- * Turning it on from the phone opens Afterglow on the phone (the plugin does
- * that). From the car, nothing opens on the phone: a broadcast hands Phone
- * Server the controller, and Phone Server offers Afterglow on the car screen.
+ * On, the lights belong to the afterglow package: it reads the song the phone
+ * plays and lights the cabin with it, on screen or not. Everything runs inside
+ * Ambiance; no other app is needed.
  */
 public final class MusicSyncBridge {
 
     private MusicSyncBridge() {}
-
-    public static final String PHONE_SERVER = "com.phoneserver.ctl";
-    static final String SCREEN = "com.phoneserver.ctl.MainActivity";
-    static final String TAKE = "com.phoneserver.ctl.LIGHTS_TAKE";
-    static final String RELEASE = "com.phoneserver.ctl.LIGHTS_RELEASE";
-
-    /** The pinned controller: web/src/config/device.js. */
-    public static final String PINNED_MAC = "7B:F7:38:62:BA:8A";
-    public static final String PINNED_HW = "A";
-
-    /** Long enough for Phone Server to close its link before Ambiance opens one (musicSync.js HANDOVER_MS). */
-    public static final long HANDOVER_MS = 900L;
 
     public static final String BY_PHONE = "phone";
     public static final String BY_CAR = "car";
@@ -62,27 +58,63 @@ public final class MusicSyncBridge {
         listeners.remove(l);
     }
 
-    /** Whether Phone Server (which has Afterglow) is on this phone. */
-    public static boolean installed(Context ctx) {
-        try {
-            ctx.getPackageManager().getPackageInfo(PHONE_SERVER, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
-        }
+    /** Whether Android lets Ambiance see what the phone is playing (it calls this notification access). */
+    public static boolean hasAccess(@NonNull Context ctx) {
+        return NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.getPackageName());
     }
 
-    public static boolean isOn(Context ctx) {
+    /** Android's screen for that access: Ambiance's own page of it where there is one (Android 11+). */
+    @NonNull
+    public static Intent accessSettings(@NonNull Context ctx) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            new ComponentName(ctx, MusicListener.class).flattenToString());
+        }
+        return new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+    }
+
+    public static boolean isOn(@NonNull Context ctx) {
         return prefs(ctx).getBoolean("on", false);
     }
 
     /** Whether either screen has said yet (not right after an update to this version). */
-    public static boolean known(Context ctx) {
+    public static boolean known(@NonNull Context ctx) {
         return prefs(ctx).contains("on");
     }
 
+    /** Light the cabin with the music. The screens stop sending meanwhile; the link is the same one (LightsLink). */
+    public static void start(@NonNull Context ctx, @NonNull String by) {
+        setOn(ctx, true, by);
+        AfterglowLights.enable(ctx);
+        wake(ctx);
+    }
+
+    /** Stop following the music: the lights keep its last colours until someone sends others. */
+    public static void stop(@NonNull Context ctx, @NonNull String by) {
+        setOn(ctx, false, by);
+        AfterglowLights.release(ctx);
+        NowPlaying.INSTANCE.sync(ctx);
+        AfterglowConductor.update(ctx);
+    }
+
+    /** A screen's own setting, written down here once after an update, when nothing was yet. */
+    public static void remember(@NonNull Context ctx, boolean on, @NonNull String by) {
+        if (on) start(ctx, by);
+        else setOn(ctx, false, by);
+    }
+
+    /** See the song playing now, if it is wanted and Android allows it. Safe to call often. */
+    public static void wake(@NonNull Context ctx) {
+        if (hasAccess(ctx)) MusicListener.bindAgain(ctx);
+        if (isOn(ctx)) releasePhoneServer(ctx); // it may be on since before Ambiance did this itself
+        NowPlaying.INSTANCE.sync(ctx);
+        AfterglowConductor.update(ctx);
+        AfterglowLights.near();
+    }
+
     /** Record the change and tell the other screen. */
-    public static void setOn(Context ctx, boolean on, String by) {
+    private static void setOn(Context ctx, boolean on, String by) {
         prefs(ctx).edit().putBoolean("on", on).putString("by", by).apply();
         main.post(() -> {
             for (Listener l : listeners) l.onMusicSync(on, by);
@@ -90,41 +122,11 @@ public final class MusicSyncBridge {
     }
 
     /**
-     * From the car: hand Phone Server the controller (the caller has let go of
-     * it first). Phone Server offers Afterglow on the car screen.
+     * Music Sync used to live in the Phone Server app. Where that is still installed it may believe
+     * it has the lights, and would take the controller whenever it shows its own Afterglow.
      */
-    public static void takeFromCar(Context ctx) {
-        sendTake(ctx, false);
-    }
-
-    /**
-     * The car page's Show Afterglow: the same hand-over, and Phone Server brings Afterglow up on
-     * the car screen if it is running there, or raises its notice again (a tap on it opens Afterglow).
-     */
-    public static void showFromCar(Context ctx) {
-        sendTake(ctx, true);
-    }
-
-    private static void sendTake(Context ctx, boolean show) {
-        setOn(ctx, true, BY_CAR);
-        Intent take = new Intent(TAKE)
-                .setPackage(PHONE_SERVER)
-                .putExtra("mac", PINNED_MAC)
-                .putExtra("hw", PINNED_HW)
-                .putExtra("car", true)
-                .putExtra("show", show);
-        // Phone Server takes this only from Ambiance: Android 14+ tells it who sent it, if the sender agrees
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ctx.sendBroadcast(take, null, BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
-        } else {
-            ctx.sendBroadcast(take);
-        }
-    }
-
-    /** Ask Phone Server to let go of the controller. Works when it is not running. */
-    public static void release(Context ctx, String by) {
-        setOn(ctx, false, by);
-        ctx.sendBroadcast(new Intent(RELEASE).setPackage(PHONE_SERVER));
+    private static void releasePhoneServer(Context ctx) {
+        ctx.sendBroadcast(new Intent("com.phoneserver.ctl.LIGHTS_RELEASE").setPackage("com.phoneserver.ctl"));
     }
 
     private static SharedPreferences prefs(Context ctx) {

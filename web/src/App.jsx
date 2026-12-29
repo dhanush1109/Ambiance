@@ -1,10 +1,13 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import NavBar from './components/NavBar'
 import StatusPill from './components/StatusPill'
 import Icon from './components/Icon'
 import Toast from './components/Toast'
 import AmbientBackdrop from './components/AmbientBackdrop'
 import LaunchOverlay from './components/LaunchOverlay'
+import LightsCheck from './components/LightsCheck'
+import VoiceButton from './components/VoiceButton'
+import VoiceSheet from './components/VoiceSheet'
 import HomeScreen from './screens/HomeScreen'
 import MoodsScreen from './screens/MoodsScreen'
 import EffectsScreen from './screens/EffectsScreen'
@@ -14,16 +17,19 @@ import SettingsScreen from './screens/SettingsScreen'
 import { useUiStore } from './state/uiStore'
 import { useLightStore, dominantHex } from './state/lightStore'
 import { useSettingsStore } from './state/settingsStore'
-import { useConnectionStore } from './state/connectionStore'
 import { useClipStore } from './state/clipStore'
 import { useBreakpoint } from './hooks/useBreakpoint'
 import { controller } from './services/controller'
+import { paintWhenLinked } from './services/cabin'
 import { followCarScreen, startAutoReconnect } from './services/reconnect'
 import { followMusicSyncElsewhere } from './services/musicSync'
 import { initBackButton } from './services/backButton'
+import './services/sharedStores'
+import { initVoice } from './services/voice'
+import { initSmart } from './services/smart'
 import { isCarShell } from './services/carShell'
+import { scrollInstant, settleReplays } from './services/motion'
 import { initKeepAwake, initStatusBar } from './services/nativeShell'
-import { ambient } from './engine/ambientEngine'
 import { initTimeOfDayScheduler } from './engine/timeOfDayScheduler'
 import { hexToRgb } from './protocol/hex'
 import './App.css'
@@ -76,9 +82,12 @@ export default function App() {
     booted.current = true
 
     controller.init()
-    // The car screen may have handed the lights to Afterglow while the app was closed: find out first
+    paintWhenLinked()
+    // The car screen may have turned Music Sync on while the app was closed: find out first
     followMusicSyncElsewhere().finally(startAutoReconnect)
     followCarScreen()
+    initVoice()
+    initSmart()
     initKeepAwake()
     initStatusBar()
     initTimeOfDayScheduler()
@@ -89,34 +98,43 @@ export default function App() {
     // Not from the car screen: it has no file store, and the phone does it.
     if (!isCarShell()) useClipStore.getState().start()
 
-    // On a fresh connection: restore the last look, and fade it up unless the
-    // link only blipped for a moment.
-    //
-    // Deliberately not returned as cleanup: this lives for the life of the app,
-    // and the `booted` guard means a StrictMode remount would tear it down and
-    // then skip re-creating it, leaving the app permanently unable to restore
-    // state on connect.
-    useConnectionStore.subscribe((s, prev) => {
-      if (s.status !== 'connected' || prev.status === 'connected') return
-      const settings = useSettingsStore.getState()
-
-      controller.lastDropAge().then((age) => {
-        const briefBlip = age < 60_000
-        if (settings.welcomeAnimation && !briefBlip) {
-          ambient.start('welcome')
-        } else if (settings.restoreLastState) {
-          controller.restoreLastState()
-        }
-        if (settings.timeOfDayTheme) ambient.start('timeOfDay')
-      })
-    })
-
     return undefined
   }, [])
 
   // Its own effect with real cleanup, so StrictMode's mount/unmount/mount
   // leaves exactly one listener registered.
   useEffect(() => initBackButton(), [])
+
+  // Every screen shares one page, so each remembers how far down it was left.
+  const screenEls = useRef({})
+  const seenTabs = useRef(new Set())
+  const lastTab = useRef(null)
+  const scrollByTab = useRef({})
+
+  useEffect(() => {
+    const remember = () => {
+      scrollByTab.current[useUiStore.getState().tab] = window.scrollY
+    }
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [])
+
+  // A screen comes back from display:none, and that restarts every CSS
+  // animation inside it, not only its own entrance (see App.css). Without this
+  // each return to a tab replayed whatever had happened there: the light sweep
+  // that means "just connected", the sheen of a mood applied earlier, the whole
+  // card cascade. A first visit keeps its entrance; a return visit gets the
+  // screen's own fade and nothing else, and opens where it was left rather
+  // than wherever the last tab was scrolled to.
+  // A layout effect, so both are done before the first painted frame.
+  useLayoutEffect(() => {
+    if (lastTab.current === tab) return // StrictMode's second pass is not a return visit
+    lastTab.current = tab
+    const returning = seenTabs.current.has(tab)
+    seenTabs.current.add(tab)
+    if (returning) settleReplays(screenEls.current[tab])
+    scrollInstant(scrollByTab.current[tab] ?? 0)
+  }, [tab])
 
   const rail = breakpoint === 'tablet'
 
@@ -126,13 +144,21 @@ export default function App() {
       <main className="app-main">
         {Object.entries(SCREENS).map(([id, Screen]) => (
           // Kept mounted so the cabin map never re-mounts on a tab change
-          <div key={id} className="app-screen" hidden={tab !== id}>
+          <div
+            key={id}
+            ref={(el) => {
+              screenEls.current[id] = el
+            }}
+            className="app-screen"
+            hidden={tab !== id}
+          >
             <Screen />
           </div>
         ))}
       </main>
 
       <div className="app-link">
+        <VoiceButton />
         <StatusPill micro />
         <button
           type="button"
@@ -145,6 +171,8 @@ export default function App() {
         </button>
       </div>
       <NavBar variant={rail ? 'rail' : 'bottom'} />
+      <LightsCheck />
+      <VoiceSheet />
       <Toast />
       {/* Last child, so it layers over everything without needing the rest of
           the app to know it exists. Decorative and self-unmounting. */}

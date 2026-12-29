@@ -63,7 +63,7 @@ describe('Afterglow themes', () => {
   it('is on the Saved screen, above the looks', async () => {
     await act(async () => { render(<FavoritesScreen />) })
     const heads = [...document.querySelectorAll('h1, h2.section-head')].map((h) => h.textContent.trim())
-    expect(heads.slice(0, 3)).toEqual(['Saved', 'Afterglow themes', 'Looks'])
+    expect(heads.slice(0, 4)).toEqual(['Saved', 'Afterglow design', 'Afterglow themes', 'Looks'])
     expect(screen.getByRole('button', { name: /save current/i })).toBeTruthy()
   })
 

@@ -1,26 +1,36 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import CarHero from '../components/CarHero'
 import ControlDock from '../components/ControlDock'
 import ZoneChips from '../components/ZoneChips'
 import MusicSyncCard from '../components/MusicSyncCard'
+import OfferCard from '../components/OfferCard'
 import Icon from '../components/Icon'
 import Brightness from '../components/Brightness'
 import { useLightStore } from '../state/lightStore'
-import { useSettingsStore } from '../state/settingsStore'
 import { useConnectionStore, isConnected } from '../state/connectionStore'
+import { useCanLight, useLinked } from '../hooks/useCanLight'
 import { useUiStore } from '../state/uiStore'
 import { useBreakpoint } from '../hooks/useBreakpoint'
 import { controller } from '../services/controller'
+import { startDrift } from '../services/cabin'
+import { useSmartStore, usedFirst } from '../services/smart'
 import { haptics } from '../services/haptics'
 import { ambient } from '../engine/ambientEngine'
 import { PINNED_DEVICE } from '../config/device'
 import { transportKind } from '../services/transport'
 import { isCarShell } from '../services/carShell'
+import { glideRef } from '../services/glide'
 import { MOODS } from '../data/moods'
 import { ZONES } from '../protocol/catalog'
 import './HomeScreen.css'
 
-const QUICK = MOODS.slice(0, 6)
+/** Why the lights do not answer, and what to do about it (services/linkTransport.js, trouble). */
+const WHY = {
+  away: 'They do not answer yet. Switch the car on, and keep the phone inside. Ambiance keeps trying.',
+  taken: 'They have no power, or another phone has them: close Ambiance and Cardi Magic there. Ambiance keeps trying.',
+  bluetooth: 'Bluetooth is off. Turn it on and the lights connect by themselves.',
+  permission: 'Allow Nearby devices for Ambiance in your phone’s settings, so it can reach the lights.',
+}
 
 /** The landing page: your car, its four doors, and every primary control. */
 export default function HomeScreen() {
@@ -34,9 +44,12 @@ export default function HomeScreen() {
   const selectZone = useLightStore((s) => s.selectZone)
 
   const connected = useConnectionStore(isConnected)
+  const canLight = useCanLight()
+  const linked = useLinked()
+  const favourites = useSmartStore((s) => s.favourites)
+  const quick = useMemo(() => usedFirst(MOODS, favourites).slice(0, 6), [favourites])
+  const trouble = useConnectionStore((s) => s.trouble)
   const status = useConnectionStore((s) => s.status)
-  // Afterglow has the controller: "not connected" is the point, not a problem
-  const musicSync = useSettingsStore((s) => s.musicSync)
   const showToast = useUiStore((s) => s.showToast)
   const tablet = useBreakpoint() === 'tablet'
   // The car screen: nobody scrolls it while driving (HomeScreen.css). Full
@@ -90,7 +103,7 @@ export default function HomeScreen() {
 
   const controls = (
     <>
-      <ZoneChips value={selectedZone} onChange={selectZone} disabled={!connected} />
+      <ZoneChips value={selectedZone} onChange={selectZone} disabled={!canLight} />
 
       <div className="home-quick">
         <div className="home-quick-head">
@@ -99,15 +112,17 @@ export default function HomeScreen() {
             type="button"
             className={`chip home-drift${driftOn ? ' is-active' : ''}`}
             aria-pressed={driftOn}
-            disabled={!connected}
+            disabled={!canLight}
             onClick={() => {
               haptics.tap()
               if (driftOn) {
                 ambient.stop('user')
                 showToast('Drift stopped', 'info')
               } else {
-                ambient.start('drift')
-                showToast('Drifting', 'ok')
+                startDrift().then(
+                  () => showToast('Drifting', 'ok'),
+                  (err) => showToast(err.message, 'error'),
+                )
               }
             }}
           >
@@ -117,12 +132,15 @@ export default function HomeScreen() {
         </div>
 
         <div className="home-quick-row">
-          {QUICK.map((m) => (
+          {quick.map((m, i) => (
             <button
               key={m.id}
               type="button"
               className={`home-quickchip${activeMoodId === m.id ? ' is-active' : ''}`}
-              disabled={!connected}
+              // Its place in the row: when the lights become yours the tiles
+              // wake one after another (HomeScreen.css)
+              style={{ '--i': i }}
+              disabled={!canLight}
               onClick={() => {
                 haptics.tap()
                 controller.applyMood(m)
@@ -148,17 +166,27 @@ export default function HomeScreen() {
     </>
   )
 
+  // Trying to reach the controller: by hand, or by itself after a drop. That
+  // takes seconds, so the card shows it is working (HomeScreen.css, is-busy).
+  const linking = connecting || status === 'connecting'
+  const busy = linking || status === 'reconnecting'
+
   const connectCard =
-    !connected && !musicSync ? (
-      <section className="home-connect card-raise">
+    !linked ? (
+      <section
+        className={`home-connect card-raise${busy ? ' is-busy' : ''}`}
+        aria-busy={busy || undefined}
+      >
         <Icon name="bluetooth" size={26} className="home-connect-icon" />
         <div className="home-connect-body">
           <h2 className="home-connect-title">
             {status === 'reconnecting' ? 'Reconnecting…' : 'Your controller is not connected'}
           </h2>
           <p className="home-connect-sub">
-            Ambiance connects straight to {PINNED_DEVICE.name} at {PINNED_DEVICE.mac} — no
-            scanning, no device list.
+            {WHY[trouble] ??
+              (canLight
+                ? 'Pick a look anyway: it goes to the lights the moment they answer.'
+                : `Ambiance connects straight to ${PINNED_DEVICE.name} at ${PINNED_DEVICE.mac} — no scanning, no device list.`)}
           </p>
           <PhoneHint />
         </div>
@@ -166,9 +194,12 @@ export default function HomeScreen() {
           type="button"
           className="btn btn-primary home-connect-btn"
           onClick={connect}
-          disabled={connecting || status === 'connecting'}
+          disabled={linking}
         >
-          {connecting || status === 'connecting' ? 'Connecting…' : 'Connect by MAC'}
+          {/* Keyed, so the label ticks over rather than swapping */}
+          <span key={linking ? 'busy' : 'idle'} className="tick-swap">
+            {linking ? 'Connecting…' : 'Connect by MAC'}
+          </span>
         </button>
       </section>
     ) : null
@@ -198,7 +229,7 @@ export default function HomeScreen() {
         min={1}
         max={6}
         value={speed}
-        disabled={!connected}
+        disabled={!canLight}
         onChange={(v) => useLightStore.getState().setSpeed(v)}
         onCommit={(v) => controller.setSpeed(v)}
       />
@@ -218,7 +249,7 @@ export default function HomeScreen() {
     // Everything at once: the car on the left takes the height that is left,
     // every control sits on the right (see HomeScreen.css, "the car screen")
     return (
-      <div className="home home-tablet home-car">
+      <div className="home home-tablet home-car" ref={glideRef}>
         {head}
         <div className="home-panes">
           <div className="home-pane-car">
@@ -237,18 +268,28 @@ export default function HomeScreen() {
     )
   }
 
+  // glideRef: when the connect card or the banner comes or goes, or the Music
+  // Sync card changes height, what is below glides to its new place instead of
+  // jumping there (services/glide.js). It does nothing on the car screen.
   return (
-    <div className={`home${tablet ? ' home-tablet' : carShell ? ' home-car-narrow' : ''}`}>
+    <div
+      className={`home${tablet ? ' home-tablet' : carShell ? ' home-car-narrow' : ''}`}
+      ref={glideRef}
+    >
       {head}
 
       <MusicSyncCard />
 
       {connectCard}
 
+      {carShell ? null : <OfferCard />}
+
       {banner}
 
       {tablet ? (
-        <div className="home-panes">
+        // Left where it is: the car pane inside is sticky, and a transform on
+        // its parent would drag a stuck pane along with it.
+        <div className="home-panes" data-glide-skip="">
           <div className="home-pane-car">
             {hero}
             {readout}

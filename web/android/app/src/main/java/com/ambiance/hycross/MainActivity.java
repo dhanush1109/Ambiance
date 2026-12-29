@@ -14,9 +14,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // This app's own plugin (Music Sync's hand-over to Phone Server) has to be
-        // registered before the bridge starts.
+        // This app's own plugins have to be registered before the bridge starts.
         registerPlugin(MusicSyncPlugin.class);
+        registerPlugin(CarInstallPlugin.class);
+        registerPlugin(com.ambiance.hycross.lights.LightsPlugin.class);
+        registerPlugin(com.ambiance.hycross.voice.VoicePlugin.class);
+        registerPlugin(com.ambiance.hycross.smart.SmartPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) {
             String[] missing = AppPermissions.toAsk(this);

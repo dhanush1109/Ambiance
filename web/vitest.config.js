@@ -15,6 +15,8 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{js,jsx}'],
     globals: false,
     restoreMocks: true,
+    // some tests load the whole app, which is slow while an emulator runs beside them
+    testTimeout: 20_000,
     reporters: ['default'],
   },
 });

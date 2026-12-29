@@ -28,7 +28,7 @@ function fakeCar() {
     lightsConnect: () => {},
     lightsDisconnect: () => {},
     lightsWrite: () => {},
-    musicSyncState: () => JSON.stringify({ installed: true, on: true, known: true }),
+    musicSyncState: () => JSON.stringify({ access: true, on: true, known: true }),
     musicSyncRemember: () => {},
     musicSyncStart: () => {},
     musicSyncStop: () => {},

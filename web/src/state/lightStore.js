@@ -44,8 +44,10 @@ export const useLightStore = create()(
           zones[2] = { ...zones[2], hex }
         } else {
           zones[z] = { ...zones[z], hex }
+          // "All cabin" shows the front's: the larger part, and the one in front of the driver
+          if (z === 1) zones[3] = { ...zones[3], hex }
         }
-        set({ zones, activeMode: null })
+        set({ zones, activeMode: null, activeMoodId: null })
       },
 
       setZoneBrightness: (id, level) => {
@@ -58,6 +60,7 @@ export const useLightStore = create()(
           zones[2] = { ...zones[2], brightness: b }
         } else {
           zones[z] = { ...zones[z], brightness: b }
+          if (z === 1) zones[3] = { ...zones[3], brightness: b }
         }
         set({ zones })
       },

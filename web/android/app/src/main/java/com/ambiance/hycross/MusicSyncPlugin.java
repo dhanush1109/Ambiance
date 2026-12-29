@@ -2,9 +2,11 @@ package com.ambiance.hycross;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
+import android.provider.Settings;
 
+import com.ambiance.hycross.afterglow.AfterglowActivity;
+import com.ambiance.hycross.afterglow.AfterglowConductor;
+import com.ambiance.hycross.afterglow.AfterglowLights;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -12,17 +14,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Music Sync's hand-over to Afterglow, in the Phone Server app.
+ * Music Sync, for the page on the phone (web/src/services/musicSync.js).
  *
- * WHY IT IS NATIVE
- * ----------------
- * Two things JavaScript cannot do from a WebView: open another app's screen by
- * name, and send it a broadcast. Phone Server's main screen takes
- * {@code open=afterglow} (with {@code idle} for full screen) and, for Music Sync,
- * {@code lights=on} plus the controller's address and dialect; its
- * {@code LIGHTS_RELEASE} receiver lets go of the controller again. Ambiance
- * disconnects before calling {@link #start} — the controller takes one
- * connection at a time (see web/src/services/musicSync.js).
+ * It is native because the page cannot see what other apps play, and stops when
+ * the phone locks: the afterglow package reads the song and lights the cabin
+ * whether or not Ambiance is in front. The controller takes one link at a time,
+ * so the page disconnects its own before calling {@link #start}.
  *
  * The car screen can turn Music Sync on and off too ({@link MusicSyncBridge}).
  * {@link #state} says where it stands, and a {@code changed} event tells the
@@ -45,87 +42,83 @@ public class MusicSyncPlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnResume() {
+        // the access may just have been given in Android's settings
+        MusicSyncBridge.wake(getContext());
+    }
+
+    @Override
     protected void handleOnDestroy() {
         MusicSyncBridge.removeListener(fromCar);
     }
 
-    /** {installed, version}: whether Phone Server is on this phone. */
-    @PluginMethod
-    public void available(PluginCall call) {
-        JSObject out = new JSObject();
-        try {
-            PackageInfo info = getContext().getPackageManager().getPackageInfo(MusicSyncBridge.PHONE_SERVER, 0);
-            out.put("installed", true);
-            out.put("version", info.versionName);
-        } catch (PackageManager.NameNotFoundException e) {
-            out.put("installed", false);
-        }
-        call.resolve(out);
-    }
-
     /**
-     * {on, known}: whether Music Sync is on (the car screen may have changed it). {@code known} is
-     * false until either screen has set it, as right after an update: then the page's own setting stands.
+     * {on, known, access, linked, trouble}: whether Music Sync is on (the car screen may have changed
+     * it), whether Android lets Ambiance see the song, and whether the lights are linked or why not
+     * ("quiet": no music, so nothing to light). {@code known} is false until either screen has set it, as
+     * right after an update: then the page's own setting stands.
      */
     @PluginMethod
     public void state(PluginCall call) {
         JSObject out = new JSObject();
         out.put("on", MusicSyncBridge.isOn(getContext()));
         out.put("known", MusicSyncBridge.known(getContext()));
+        out.put("access", MusicSyncBridge.hasAccess(getContext()));
+        out.put("linked", AfterglowLights.linked());
+        out.put("trouble", AfterglowConductor.quiet() ? "quiet" : AfterglowLights.trouble());
         call.resolve(out);
     }
 
     /** {on}: the page's setting, written down where the car screen reads it (once, after an update). */
     @PluginMethod
     public void remember(PluginCall call) {
-        MusicSyncBridge.setOn(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)), MusicSyncBridge.BY_PHONE);
+        MusicSyncBridge.remember(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)), MusicSyncBridge.BY_PHONE);
         call.resolve();
     }
 
-    /** Opens Afterglow full screen and hands it the controller at {@code mac}. */
+    /** Opens Android's screen where Ambiance is allowed to see the song. */
+    @PluginMethod
+    public void askAccess(PluginCall call) {
+        try {
+            getActivity().startActivity(MusicSyncBridge.accessSettings(getContext()));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            try { // a phone without Ambiance's own page of it: the whole list
+                getActivity().startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            } catch (ActivityNotFoundException none) {
+                call.reject("Allow Ambiance under Notification access in your phone's settings");
+                return;
+            }
+        }
+        call.resolve();
+    }
+
+    /** Takes the lights, and opens Afterglow full screen. */
     @PluginMethod
     public void start(PluginCall call) {
-        String mac = call.getString("mac");
-        if (mac == null || mac.isEmpty()) {
-            call.reject("No controller address");
+        if (!MusicSyncBridge.hasAccess(getContext())) {
+            call.reject("Allow Ambiance to see what is playing first");
             return;
         }
-        Intent intent = afterglow()
-                .putExtra("lights", "on")
-                .putExtra("lightsMac", mac)
-                .putExtra("lightsHw", call.getString("hw", "A"));
-        if (launch(call, intent)) MusicSyncBridge.setOn(getContext(), true, MusicSyncBridge.BY_PHONE);
+        MusicSyncBridge.start(getContext(), MusicSyncBridge.BY_PHONE);
+        show();
+        call.resolve();
     }
 
     /** Opens Afterglow, leaving the lights where they are. */
     @PluginMethod
     public void open(PluginCall call) {
-        launch(call, afterglow());
-    }
-
-    /** Asks Phone Server to let go of the controller. Works when it is not running. */
-    @PluginMethod
-    public void stop(PluginCall call) {
-        MusicSyncBridge.release(getContext(), MusicSyncBridge.BY_PHONE);
+        show();
         call.resolve();
     }
 
-    private Intent afterglow() {
-        return new Intent()
-                .setClassName(MusicSyncBridge.PHONE_SERVER, MusicSyncBridge.SCREEN)
-                .putExtra("open", "afterglow")
-                .putExtra("idle", true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    /** Lets go of the controller. */
+    @PluginMethod
+    public void stop(PluginCall call) {
+        MusicSyncBridge.stop(getContext(), MusicSyncBridge.BY_PHONE);
+        call.resolve();
     }
 
-    private boolean launch(PluginCall call, Intent intent) {
-        try {
-            getActivity().startActivity(intent);
-            call.resolve();
-            return true;
-        } catch (ActivityNotFoundException | SecurityException e) {
-            call.reject("Phone Server is not installed");
-            return false;
-        }
+    private void show() {
+        getActivity().startActivity(new Intent(getContext(), AfterglowActivity.class));
     }
 }

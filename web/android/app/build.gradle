@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 
 android {
     namespace "com.ambiance.hycross"
@@ -7,8 +8,9 @@ android {
         applicationId "com.ambiance.hycross"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // One number per build, so it is plain which one a phone has, and an older one never replaces a newer: yyMMddHHmm / 10
+        versionCode ((new Date().format("yyMMddHHmm") as long).intdiv(10) as int)
+        versionName "1.1 (" + new Date().format("d MMM yyyy, HH:mm") + ")"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -17,7 +19,17 @@ android {
         }
     }
     buildTypes {
+        // gradlew assembleDebug -Pdesk: a second app beside the real one, for tests on a phone in use (tools/car-sim)
+        debug {
+            if (project.hasProperty('desk')) {
+                applicationIdSuffix ".desk"
+                resValue "string", "app_label", "Ambiance test"
+            } else {
+                resValue "string", "app_label", "Ambiance"
+            }
+        }
         release {
+            resValue "string", "app_label", "Ambiance"
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -40,12 +52,19 @@ dependencies {
     implementation "androidx.car.app:app-projected:$carAppVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:20240303" // the phone has its own; a plain JVM has none
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
+
+android {
+    kotlinOptions {
+        jvmTarget = '21' // as capacitor.build.gradle's Java
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')

@@ -4,7 +4,7 @@ import ColorSheet from './ColorSheet'
 import Brightness from './Brightness'
 import PowerButton from './PowerButton'
 import { useLightStore } from '../state/lightStore'
-import { useConnectionStore, isConnected } from '../state/connectionStore'
+import { useCanLight } from '../hooks/useCanLight'
 import { useUiStore } from '../state/uiStore'
 import { controller } from '../services/controller'
 import { haptics } from '../services/haptics'
@@ -21,7 +21,7 @@ export default function ControlDock({ variant = 'floating' }) {
   const zones = useLightStore((s) => s.zones)
   const selectedZone = useLightStore((s) => s.selectedZone)
   const power = useLightStore((s) => s.power)
-  const connected = useConnectionStore(isConnected)
+  const canLight = useCanLight()
   const tab = useUiStore((s) => s.tab)
   const [colorOpen, setColorOpen] = useState(false)
 
@@ -49,23 +49,27 @@ export default function ControlDock({ variant = 'floating' }) {
   }, [tab])
 
   return (
-    <div className={`dock ${variant === 'floating' ? 'glass-dock dock-floating' : 'dock-panel'}`}>
+    // is-off: with the cabin dark the brightness gauge goes dark with it
+    // (ControlDock.css). It is a reading of the lights, and they are off.
+    <div
+      className={`dock ${variant === 'floating' ? 'glass-dock dock-floating' : 'dock-panel'}${power ? '' : ' is-off'}`}
+    >
       <div className="dock-row">
         <ColorButton
           hex={zone.hex}
-          disabled={!connected}
+          disabled={!canLight}
           open={colorOpen}
           onPress={openColor}
         />
         <Brightness
           value={zone.brightness}
-          disabled={!connected}
+          disabled={!canLight}
           onChange={(l) => useLightStore.getState().setZoneBrightness(selectedZone, l)}
           onCommit={(l) => controller.setBrightness(selectedZone, l)}
         />
         <PowerButton
           on={power}
-          disabled={!connected}
+          disabled={!canLight}
           onToggle={(next) => {
             haptics.tap()
             controller.setPower(next)

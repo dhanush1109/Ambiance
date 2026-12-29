@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -38,6 +39,14 @@ import androidx.car.app.SurfaceContainer;
 import androidx.car.app.CarToast;
 
 import com.ambiance.hycross.MusicSyncBridge;
+import com.ambiance.hycross.PageStore;
+import com.ambiance.hycross.afterglow.AfterglowConductor;
+import com.ambiance.hycross.afterglow.AfterglowDesigns;
+import com.ambiance.hycross.afterglow.AfterglowLights;
+import com.ambiance.hycross.lights.LightsLink;
+import com.ambiance.hycross.smart.Habits;
+import com.ambiance.hycross.voice.Ears;
+import com.ambiance.hycross.voice.Voice;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -55,8 +64,7 @@ import java.util.Locale;
  *
  * Android Auto does not mirror apps, and its templates can only ever look like
  * Android Auto. To make the car look like the phone app, the car app asks for a
- * bare drawing surface instead (the navigation category's privilege, as Phone
- * Server's Afterglow does) and puts the very same page on it: a private
+ * bare drawing surface instead (the navigation category's privilege) and puts the very same page on it: a private
  * virtual display drawn into that surface, a Presentation on the display, and a
  * WebView in it loading the app's built web assets (assets/public, what
  * Capacitor serves on the phone), from the same https://localhost origin.
@@ -64,7 +72,7 @@ import java.util.Locale;
  * That WebView has no Capacitor, so it gets one JavaScript object instead,
  * {@code window.AmbianceCar} ({@link Bridge}): the app's saved settings (the
  * SharedPreferences store Capacitor Preferences writes), the controller (the
- * car's own link, {@link LightsController}), and Music Sync. The page side is
+ * app's one link, {@link LightsLink}), and Music Sync. The page side is
  * web/src/services/carShell.js and carTransport.js.
  *
  * Touch: the car reports taps with a position, and drags only as distances.
@@ -73,7 +81,7 @@ import java.util.Locale;
  * scrolls, and flings, as it does under a finger.
  *
  * Show Afterglow puts Afterglow over the page, in whatever part of the car screen Ambiance has
- * ({@link AfterglowEmbed}: Phone Server paints it), with the theme chosen on the Saved screen and
+ * ({@link AfterglowEmbed}), with the theme chosen on the Saved screen and
  * the trip so far ({@link TripMeter}). The car's touches go to it until it is closed again.
  *
  * Personal use only: a navigation app that is not one is not allowed on Play.
@@ -130,7 +138,7 @@ final class CarWebHost implements SurfaceCallback {
     private int densityDpi;
     private Rect visible = new Rect();
     private Rect stable = new Rect();
-    /** The car's own scale (Afterglow is drawn at it, as on its own car screen). */
+    /** The car's own scale (Afterglow is drawn at it). */
     private int carDpi = 160;
 
     private TripMeter trip;
@@ -144,6 +152,39 @@ final class CarWebHost implements SurfaceCallback {
     private boolean visibleKnown;
     private boolean shown;
 
+    /**
+     * Samsung phones stop an app's screen updates a few seconds after its phone screen is left, and
+     * do not see that it is on the car screen too: a page that starts after that is loaded, answers,
+     * and is never drawn (20 s of black on the Galaxy A73, One UI 8, 2026-12-26). So the car screen
+     * asks for a frame now and then; while none comes, the page is redrawn by the clock instead.
+     */
+    private static final long FRAME_LATE_MS = 250L;
+    private static final long REDRAW_MS = 33L;
+    private boolean frameAsked;
+    private long frameAskedAt;
+    private boolean framesStopped;
+    private final Choreographer.FrameCallback onFrame = t -> frameAsked = false;
+    private final Runnable keepDrawing = new Runnable() {
+        @Override
+        public void run() {
+            if (web == null || !shown) return; // resume() or the next page starts it again
+            long now = SystemClock.uptimeMillis();
+            if (!frameAsked) {
+                frameAsked = true;
+                frameAskedAt = now;
+                Choreographer.getInstance().postFrameCallback(onFrame);
+            }
+            boolean stopped = now - frameAskedAt > FRAME_LATE_MS;
+            if (stopped != framesStopped) {
+                framesStopped = stopped;
+                Log.i(TAG, stopped ? "the phone stopped this screen's updates: drawing by the clock"
+                        : "the phone's screen updates are back");
+            }
+            if (stopped) web.invalidate();
+            main.postDelayed(this, stopped ? REDRAW_MS : FRAME_LATE_MS);
+        }
+    };
+
     // A drag in progress
     private long dragDown = -1L;
     private float dragX;
@@ -156,8 +197,9 @@ final class CarWebHost implements SurfaceCallback {
         emit("musicSync", "{\"on\":" + on + ",\"by\":" + JSONObject.quote(by) + "}");
     };
 
-    private final LightsController.Listener onLights = (state, detail) ->
-            emit("lights", lightsJson(state, detail));
+    private final LightsLink.Listener onLights = now -> emit("lights", lightsJson(now));
+    /** The page asked for the lights and has not let them go (Music Sync has them otherwise). */
+    private boolean pageWantsLights;
 
     CarWebHost(@NonNull CarContext car) {
         this.car = car;
@@ -182,8 +224,8 @@ final class CarWebHost implements SurfaceCallback {
             Log.w(TAG, "setSurfaceCallback failed", e);
         }
         MusicSyncBridge.addListener(onMusicSync);
-        CarLights.get(car);
-        CarLights.watch(onLights);
+        saved().registerOnSharedPreferenceChangeListener(onSaved);
+        LightsLink.addListener(onLights);
         trip = new TripMeter(car);
         trip.setListener(t -> {
             if (afterglow != null) afterglow.trip(t.toBundle());
@@ -198,17 +240,19 @@ final class CarWebHost implements SurfaceCallback {
     /** The car screen is up: keep the link, and let the page know it is in front. */
     void resume() {
         shown = true;
-        CarLights.get(car).setHold(true);
+        if (pageWantsLights) LightsLink.want(car, LightsLink.Who.CAR, true);
         if (web != null) web.onResume();
+        watchFrames();
         if (afterglow != null) afterglow.resume();
         emit("screen", "{\"shown\":true}");
     }
 
-    /** Another app is on the car screen: the link may idle out, so the phone app can have it back. */
+    /** Another app is on the car screen: the lights stay as they are, and the link closes after a moment. */
     void pause() {
         shown = false;
         emit("screen", "{\"shown\":false}");
-        CarLights.get(car).setHold(false);
+        LightsLink.want(car, LightsLink.Who.CAR, false);
+        Ears.stop(Ears.CAR);
         if (web != null) web.onPause();
         if (afterglow != null) afterglow.pause();
         cancelDrag();
@@ -217,8 +261,8 @@ final class CarWebHost implements SurfaceCallback {
     void stop() {
         pause();
         MusicSyncBridge.removeListener(onMusicSync);
-        CarLights.watch(null);
-        CarLights.letGo();
+        saved().unregisterOnSharedPreferenceChangeListener(onSaved);
+        LightsLink.removeListener(onLights);
         if (trip != null) trip.stop();
         closeAfterglow("the car screen closed");
         try {
@@ -390,6 +434,12 @@ final class CarWebHost implements SurfaceCallback {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         place();
         web.loadUrl(START_URL);
+        watchFrames();
+    }
+
+    private void watchFrames() {
+        main.removeCallbacks(keepDrawing);
+        main.post(keepDrawing);
     }
 
     /**
@@ -448,11 +498,11 @@ final class CarWebHost implements SurfaceCallback {
 
     /** Afterglow's controls are up (someone touched it lately); idle, the car's buttons go too. */
     boolean afterglowAwake() {
-        return afterglow != null && afterglow.awake;
+        return afterglow != null && afterglow.awake();
     }
 
     boolean afterglowCapsule() {
-        return afterglow == null || afterglow.capsule;
+        return afterglow == null || afterglow.capsule();
     }
 
     /** What of [area] Android Auto leaves clear, in the area's own coordinates. */
@@ -463,34 +513,14 @@ final class CarWebHost implements SurfaceCallback {
         return v;
     }
 
-    /**
-     * Show Afterglow: over the page, in the part of the screen the page has. A Phone Server too
-     * old to paint it here brings its own car screen up instead, as before.
-     */
+    /** Show Afterglow: over the page, in the part of the screen the page has. */
     void showAfterglow() {
-        if (afterglow != null) return;
-        if (frame == null || web == null || width <= 0 || !AfterglowEmbed.available(car)) {
-            if (MusicSyncBridge.isOn(car)) MusicSyncBridge.showFromCar(car);
-            return;
-        }
+        if (afterglow != null || frame == null || web == null || width <= 0) return;
         cancelDrag();
-        AfterglowEmbed a = new AfterglowEmbed(car, frame, new AfterglowEmbed.Listener() {
-            @Override
-            public void onAfterglowState(boolean awake, boolean capsule) {
-                changed();
-            }
-
-            @Override
-            public void onAfterglowLost() {
-                closeAfterglow("Phone Server let it go");
-            }
-        });
         Rect area = pageArea();
         String theme = savedTheme();
-        if (!a.open(area, visibleIn(area), carDpi, theme, trip != null ? trip.toBundle() : null)) {
-            if (MusicSyncBridge.isOn(car)) MusicSyncBridge.showFromCar(car);
-            return;
-        }
+        AfterglowEmbed a = new AfterglowEmbed(car, frame, this::changed);
+        a.open(area, visibleIn(area), carDpi, theme, trip != null ? trip.toBundle() : null);
         afterglow = a;
         web.setVisibility(View.INVISIBLE);
         if (!shown) a.pause();
@@ -523,7 +553,31 @@ final class CarWebHost implements SurfaceCallback {
         }
     }
 
-    /** The word capsule on Afterglow's sung word, on or off (Phone Server remembers it). */
+    /** The car's design button: the next of {@link AfterglowDesigns}, on the phone too. An Afterglow showing follows. */
+    void nextDesign() {
+        String name = AfterglowDesigns.next(car);
+        if (afterglow != null) afterglow.wake();
+        try {
+            CarToast.makeText(car, name, CarToast.LENGTH_SHORT).show();
+        } catch (RuntimeException ignored) {
+            // no toast on this car
+        }
+    }
+
+    /** Chosen here or on the phone, the page's Saved screen shows it. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener onSaved = this::savedElsewhere;
+
+    private void savedElsewhere(SharedPreferences prefs, String key) {
+        if (key == null) return;
+        if (AfterglowDesigns.KEY.equals(key)) tellDesign();
+        if (!PageStore.isFromCar(car, key)) emit("saved", "{\"key\":" + JSONObject.quote(key) + "}");
+    }
+
+    private void tellDesign() {
+        emit("afterglowDesign", "{\"design\":" + JSONObject.quote(AfterglowDesigns.chosen(car)) + "}");
+    }
+
+    /** The word capsule on Afterglow's sung word, on or off (remembered). */
     void toggleCapsule() {
         if (afterglow != null) afterglow.toggleCapsule();
     }
@@ -564,7 +618,7 @@ final class CarWebHost implements SurfaceCallback {
     }
 
     private SharedPreferences saved() {
-        return car.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
+        return PageStore.of(car);
     }
 
     /**
@@ -717,14 +771,15 @@ final class CarWebHost implements SurfaceCallback {
     }
 
     /**
-     * On Android Auto's own buttons for Afterglow (Back, Theme, the word capsule), at the top right
+     * On Android Auto's own buttons for Afterglow (Back, Theme, Design, the word capsule), at the top right
      * above the stable area. Their taps reach the surface too; given to Afterglow they put its
      * panels to sleep, the buttons go with them, and the car drops the button's own click (seen on
      * the DHU, 2026-12-26).
      */
     private boolean onCarButtons(float x, float y) {
+        if (!afterglowAwake()) return false; // out of sight: a touch there wakes them, as anywhere
         int top = Math.max(visibleKnown ? visible.top : 0, stable.isEmpty() ? 0 : stable.top);
-        float strip = 240f * carDpi / 160f;
+        float strip = 340f * carDpi / 160f;
         return y < top && x > visible.right - strip;
     }
 
@@ -796,15 +851,32 @@ final class CarWebHost implements SurfaceCallback {
 
     // ---- what the page can ask for ----------------------------------------
 
-    private static String lightsJson(LightsController.State state, String detail) {
+    private void voice(JSONObject event) {
+        emit("voice", event.toString());
+    }
+
+    /** The car's microphone button, in Android Auto's own row: the page listens, as for its own button. */
+    void talk() {
+        emit("talk", "{}");
+    }
+
+    private static String lightsJson(LightsLink.Now now) {
         JSONObject o = new JSONObject();
         try {
-            o.put("state", state.name());
-            if (detail != null) o.put("detail", detail);
+            o.put("state", now.state.name());
+            if (now.detail != null) o.put("detail", now.detail);
+            if (now.trouble != null) o.put("trouble", now.trouble);
         } catch (JSONException ignored) {
             // cannot happen for strings
         }
         return o.toString();
+    }
+
+    private void pageWants(boolean on) {
+        main.post(() -> {
+            pageWantsLights = on;
+            if (shown || !on) LightsLink.want(car, LightsLink.Who.CAR, on);
+        });
     }
 
     /**
@@ -813,11 +885,6 @@ final class CarWebHost implements SurfaceCallback {
      */
     private final class Bridge {
 
-        private SharedPreferences saved() {
-            // Capacitor Preferences' store: the phone app's settings, looks and favourites
-            return car.getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE);
-        }
-
         @JavascriptInterface
         public String prefsGet(String key) {
             return saved().getString(key, null);
@@ -825,47 +892,67 @@ final class CarWebHost implements SurfaceCallback {
 
         @JavascriptInterface
         public void prefsSet(String key, String value) {
-            saved().edit().putString(key, value).apply();
+            PageStore.saveFromCar(car, key, value);
         }
 
         @JavascriptInterface
         public void prefsRemove(String key) {
-            saved().edit().remove(key).apply();
+            PageStore.saveFromCar(car, key, null);
         }
 
         @JavascriptInterface
         public String lightsState() {
-            LightsController lights = CarLights.get(car);
-            return lightsJson(lights.state(), lights.detail());
+            return lightsJson(LightsLink.state());
         }
 
         @JavascriptInterface
         public void lightsConnect() {
-            main.post(() -> CarLights.get(car).open());
+            pageWants(true);
         }
 
         @JavascriptInterface
         public void lightsDisconnect() {
-            main.post(CarLights::letGo);
+            pageWants(false);
         }
 
         @JavascriptInterface
         public void lightsWrite(String hex) {
-            byte[] frame;
             try {
-                frame = CarCatalog.bytes(hex);
+                LightsLink.send(car, LightsLink.Who.CAR, CarCatalog.bytes(hex));
             } catch (RuntimeException e) {
-                Log.w(TAG, "not a frame: " + hex);
-                return;
+                Log.w(TAG, "not a command: " + hex);
             }
-            main.post(() -> CarLights.get(car).write(frame));
+        }
+
+        /** True once a drive, to the first screen that asks: fade the cabin up. */
+        @JavascriptInterface
+        public boolean lightsWelcome() {
+            return LightsLink.claimWelcome();
+        }
+
+        // Test my lights: someone looked at the cabin
+        @JavascriptInterface
+        public void lightsAnotherWay() {
+            LightsLink.anotherWay();
+        }
+
+        @JavascriptInterface
+        public void lightsRememberWay() {
+            LightsLink.rememberWay();
+        }
+
+        @JavascriptInterface
+        public String lightsReport() {
+            return LightsLink.report();
         }
 
         @JavascriptInterface
         public String musicSyncState() {
             JSONObject o = new JSONObject();
             try {
-                o.put("installed", MusicSyncBridge.installed(car));
+                o.put("access", MusicSyncBridge.hasAccess(car));
+                o.put("linked", AfterglowLights.linked());
+                o.put("trouble", AfterglowConductor.quiet() ? "quiet" : AfterglowLights.trouble());
                 o.put("on", MusicSyncBridge.isOn(car));
                 o.put("known", MusicSyncBridge.known(car));
             } catch (JSONException ignored) {
@@ -876,21 +963,62 @@ final class CarWebHost implements SurfaceCallback {
 
         @JavascriptInterface
         public void musicSyncRemember(boolean on) {
-            MusicSyncBridge.setOn(car, on, MusicSyncBridge.BY_CAR);
+            main.post(() -> MusicSyncBridge.remember(car, on, MusicSyncBridge.BY_CAR));
         }
 
-        /** The page has let go of the controller already (musicSync.js): hand it to Afterglow. */
+        /** The page has stopped sending already (musicSync.js): the music leads the lights. */
         @JavascriptInterface
         public void musicSyncStart() {
-            main.post(() -> {
-                CarLights.letGo();
-                MusicSyncBridge.takeFromCar(car);
-            });
+            main.post(() -> MusicSyncBridge.start(car, MusicSyncBridge.BY_CAR));
         }
 
         @JavascriptInterface
         public void musicSyncStop() {
-            main.post(() -> MusicSyncBridge.release(car, MusicSyncBridge.BY_CAR));
+            main.post(() -> MusicSyncBridge.stop(car, MusicSyncBridge.BY_CAR));
+        }
+
+        /** What Ambiance has noticed (smart/Habits). Offers are for the phone; the car screen asks nothing. */
+        @JavascriptInterface
+        public String smartState() {
+            return Habits.state(car).toString();
+        }
+
+        // ---- voice (web/src/services/voice.js) ----
+
+        /** Which languages the phone can hear offline: answered by a 'voice' event {type: can}. */
+        @JavascriptInterface
+        public void voiceState() {
+            main.post(() -> Voice.tellLanguages(car, CarWebHost.this::voice));
+        }
+
+        /** Listen for one wish with the car's microphone. */
+        @JavascriptInterface
+        public void voiceListen(String lang) {
+            main.post(() -> Voice.listen(car, Ears.CAR, new CarMic(car), lang, CarWebHost.this::voice));
+        }
+
+        /** The same recording in the other language. */
+        @JavascriptInterface
+        public void voiceAgain(String lang) {
+            main.post(() -> Voice.again(car, Ears.CAR, lang, CarWebHost.this::voice));
+        }
+
+        @JavascriptInterface
+        public void voiceStop() {
+            main.post(() -> Ears.stop(Ears.CAR));
+        }
+
+        /** One short line on the car screen while Afterglow covers the page. */
+        @JavascriptInterface
+        public void say(String text) {
+            main.post(() -> {
+                if (afterglow == null) return; // the page says it itself
+                try {
+                    CarToast.makeText(car, text, CarToast.LENGTH_SHORT).show();
+                } catch (RuntimeException ignored) {
+                    // no toast on this car
+                }
+            });
         }
 
         /** Show Afterglow: over the page, on this screen (see {@link #showAfterglow}), lights unchanged. */

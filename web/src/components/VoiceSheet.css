@@ -1,0 +1,124 @@
+/* Tell the lights: one round microphone, one line of answer */
+
+.voice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  text-align: center;
+}
+
+.voice-mic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--accent);
+  transition: var(--press-transition), background-color var(--dur) var(--ease);
+}
+
+.voice-mic:active {
+  transform: scale(0.95);
+}
+
+/* The ring is the sound: it follows the voice, and rests when nobody speaks */
+.voice-mic::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  opacity: 0;
+  transform: scale(calc(1 + var(--level, 0) * 0.45));
+  transition: transform var(--dur-fast) var(--ease), opacity var(--dur) var(--ease);
+}
+
+.voice.is-listening .voice-mic::before {
+  opacity: 0.7;
+}
+
+.voice.is-thinking .voice-mic {
+  animation: amb-pulse var(--dur-breathe-fast) var(--ease-loop) infinite;
+}
+
+.voice.is-ready .voice-mic,
+.voice.is-unsure .voice-mic,
+.voice.is-trouble .voice-mic {
+  background: var(--fill-2);
+}
+
+.voice-head {
+  font-size: var(--t-title);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.voice-text {
+  color: var(--text-muted);
+}
+
+.voice-note {
+  font-size: var(--t-label);
+  color: var(--text-muted);
+}
+
+.voice-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s2);
+}
+
+.voice-type {
+  display: flex;
+  gap: var(--s2);
+  width: 100%;
+}
+
+.voice-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--fill-1);
+  color: inherit;
+  font: inherit;
+}
+
+.voice-teach {
+  position: fixed;
+  left: max(var(--s4), var(--sal));
+  right: max(var(--s4), var(--sar));
+  bottom: calc(var(--nav-h) + var(--sab) + var(--s4));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  max-width: 460px;
+  margin: 0 auto;
+  padding: var(--s4);
+  border-radius: var(--r-lg);
+  animation: amb-rise var(--dur) var(--ease) backwards;
+}
+
+.voice-teach-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+/* Settings: the languages, what can be fetched, and the buttons under them */
+.voicecard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.voicecard > * {
+  margin: 0;
+}

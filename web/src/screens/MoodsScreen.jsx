@@ -1,7 +1,7 @@
 import MoodCard from '../components/MoodCard'
 import { MOODS } from '../data/moods'
 import { useLightStore } from '../state/lightStore'
-import { useConnectionStore, isConnected } from '../state/connectionStore'
+import { useCanLight } from '../hooks/useCanLight'
 import { useUiStore } from '../state/uiStore'
 import { controller } from '../services/controller'
 import { haptics } from '../services/haptics'
@@ -9,7 +9,7 @@ import './screens.css'
 
 export default function MoodsScreen() {
   const activeMoodId = useLightStore((s) => s.activeMoodId)
-  const connected = useConnectionStore(isConnected)
+  const canLight = useCanLight()
   const showToast = useUiStore((s) => s.showToast)
 
   return (
@@ -20,7 +20,7 @@ export default function MoodsScreen() {
         feet. If you have a single zone selected, only that half is applied.
       </p>
 
-      {!connected ? (
+      {!canLight ? (
         <p className="screen-note">
           Connect your controller on the Home screen to apply a mood.
         </p>
@@ -32,7 +32,7 @@ export default function MoodsScreen() {
             <MoodCard
               mood={m}
               active={activeMoodId === m.id}
-              disabled={!connected}
+              disabled={!canLight}
               onPress={(mood) => {
                 haptics.tap()
                 controller.applyMood(mood)

@@ -5,8 +5,8 @@ import './Toast.css'
 
 const ICON = { ok: 'check', error: 'alert', info: 'info' }
 
-/** How long the toast takes to leave. Matches --dur in the stylesheet. */
-const EXIT_MS = 240
+/** How long the toast takes to leave. Matches --dur-fast in the stylesheet. */
+const EXIT_MS = 140
 
 export default function Toast() {
   const toast = useUiStore((s) => s.toast)
@@ -50,12 +50,16 @@ export default function Toast() {
   return (
     <div className="toast-layer" role="status" aria-live="polite">
       {shown ? (
-        <div
-          key={shown.id}
-          className={`toast tone-${shown.tone}${leaving ? ' is-leaving' : ''}`}
-        >
-          <Icon name={ICON[shown.tone] ?? 'info'} size={18} />
-          <span>{shown.text}</span>
+        // The pill is NOT keyed on the toast. Tapping through moods raises a
+        // toast per tap, and a pill that re-mounted each time was cut and
+        // dropped in again on every one. It stays; only its words change. The
+        // exit is a transition (Toast.css), so a toast that arrives while the
+        // last is still leaving brings the pill back from wherever it had got to.
+        <div className={`toast tone-${shown.tone}${leaving ? ' is-leaving' : ''}`}>
+          <span key={shown.id} className="toast-body">
+            <Icon name={ICON[shown.tone] ?? 'info'} size={18} />
+            <span>{shown.text}</span>
+          </span>
         </div>
       ) : null}
     </div>

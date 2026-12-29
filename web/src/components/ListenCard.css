@@ -1,0 +1,24 @@
+.listen {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  margin-bottom: var(--s4);
+  animation: amb-rise var(--dur) var(--ease) backwards;
+}
+
+.listen-icon {
+  color: var(--accent);
+}
+
+.listen-title {
+  font-size: var(--t-head);
+  font-weight: 600;
+}
+
+.listen-text {
+  margin-top: 2px;
+  font-size: var(--t-label);
+  color: var(--text-muted);
+}

@@ -1,7 +1,7 @@
 /* Music Sync — sits with the connect card above the car, in the same raised glass */
 
 .music-sync {
-  animation: amb-rise var(--dur) var(--ease) both;
+  animation: amb-rise var(--dur) var(--ease) backwards;
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: var(--s3) var(--s4);
@@ -37,6 +37,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--s2);
+  /* It arrives when Music Sync turns on, in a row of its own: fade in, not pop */
+  animation: amb-fade var(--dur) var(--ease) backwards;
 }
 
 /* The car screen (HomeScreen's car layouts): one row, with Show Afterglow

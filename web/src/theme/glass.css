@@ -166,7 +166,30 @@ html[data-platform='ios'] .glass-sheet {
   transition:
     transform var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+    background-color var(--dur-fast) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+
+/* Keeps the tint layer below, and the sheen's z-index, inside the card */
+.card-interactive,
+.card-active {
+  isolation: isolate;
+}
+
+/* The selected tint, as a layer that fades. It used to be a gradient on the
+   card itself, and an image cannot transition: the border eased while the
+   fill snapped on one card and off another. */
+.card-interactive::before,
+.card-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
 .card-interactive:active {
@@ -175,11 +198,20 @@ html[data-platform='ios'] .glass-sheet {
   background: var(--surface-2);
 }
 
+/* Not connected: the card is kept, but cannot be applied */
+.card-interactive:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* One-shot light sweep across a card when its setting is applied.
    Remount with a changing key to replay. */
 .card-sheen {
   position: absolute;
   inset: 0;
+  /* Over the artwork and its badges. Without it the swatch and the strip,
+     positioned and later in the card, painted over the sweep. */
+  z-index: 2;
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
@@ -203,7 +235,10 @@ html[data-platform='ios'] .glass-sheet {
 
 .card-active {
   border-color: var(--accent);
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+}
+
+.card-active::before {
+  opacity: 1;
 }
 
 .hairline {
@@ -215,10 +250,7 @@ html[data-platform='ios'] .glass-sheet {
 /* ---------------- primitives ---------------- */
 
 .pressable {
-  transition:
-    transform var(--dur-fast) var(--ease),
-    opacity var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+  transition: var(--press-transition), background-color var(--dur-fast) var(--ease);
 }
 
 .pressable:active {
@@ -271,7 +303,8 @@ html[data-platform='ios'] .glass-sheet {
   transition:
     background-color var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
+    color var(--dur-fast) var(--ease),
+    var(--press-transition);
 }
 
 .chip[aria-pressed="true"],
@@ -280,6 +313,11 @@ html[data-platform='ios'] .glass-sheet {
   background-image: none;
   border-color: var(--accent);
   color: var(--text);
+}
+
+/* A chip is pressed like any other control: the zone chips, and Drift */
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 /* A frosted fill rather than a dark block — reads correctly whether it sits
@@ -298,7 +336,8 @@ html[data-platform='ios'] .glass-sheet {
   font-weight: 500;
   transition:
     transform var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+    background-color var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
 }
 
 .btn:active:not(:disabled) {
@@ -312,6 +351,12 @@ html[data-platform='ios'] .glass-sheet {
   border-color: transparent;
   color: var(--on-accent);
   font-weight: 600;
+}
+
+/* The primary action presses deeper into its own colour, not out of it. The
+   press rule above is the more specific one, and was fading it to grey. */
+.btn-primary:active:not(:disabled) {
+  background: var(--accent-press);
 }
 
 .btn-danger {
@@ -398,6 +443,14 @@ html[data-platform='ios'] .glass-sheet {
   to { opacity: 1; }
 }
 
+/* Its mirror, for a scrim on the way out. Not amb-fade played in reverse:
+   reversing an animation reverses its easing too, and an ease-out run
+   backwards holds the dim for most of the exit and then drops it. */
+@keyframes amb-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @keyframes amb-breathe {
   0% { opacity: 0.75; }
   50% { opacity: 1; }
@@ -427,17 +480,35 @@ html[data-platform='ios'] .glass-sheet {
   to { opacity: 1; transform: none; }
 }
 
+/* Backwards, not both, for every entrance whose last keyframe is simply how
+   the element looks: once it has arrived the animation lets go. One that stays
+   in force keeps hold of transform and opacity, so a press cannot show and the
+   element stays a stacking context for good (see the note in App.css). */
 .anim-rise {
-  animation: amb-rise var(--dur-slow) var(--ease-spring) both;
+  animation: amb-rise var(--dur-slow) var(--ease-spring) backwards;
 }
 
 .anim-fade {
-  animation: amb-fade var(--dur) var(--ease) both;
+  animation: amb-fade var(--dur) var(--ease) backwards;
 }
 
 .tick-swap {
   display: inline-block;
-  animation: amb-tick 180ms var(--ease);
+  animation: amb-tick var(--dur-fast) var(--ease);
+}
+
+/* ---------------- gliding blocks (services/glide.js) ---------------- */
+
+/* The box a fading copy of a removed child is placed against */
+[data-glide] {
+  position: relative;
+}
+
+/* That copy is a picture: nothing in it may start an entrance of its own */
+.is-ghost,
+.is-ghost * {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* ---------------- fallbacks ---------------- */
@@ -553,6 +624,13 @@ body[data-reduce-motion="1"] *::after {
     background: Highlight;
     color: HighlightText;
     border-color: HighlightText;
+  }
+
+  /* The tint layers are colour only; the border already says "selected" */
+  .card-interactive::before,
+  .card-active::before,
+  .ag-theme::before {
+    display: none;
   }
 
   :where(button, a, input, [tabindex]):focus-visible {

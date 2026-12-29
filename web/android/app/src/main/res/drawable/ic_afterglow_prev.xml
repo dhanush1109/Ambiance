@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Afterglow on the phone: the song before -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.5,6.5v11a0.8,0.8 0,0 1,-1.24 0.67l-8.4,-5.5a0.8,0.8 0,0 1,0 -1.34l8.4,-5.5a0.8,0.8 0,0 1,1.24 0.67z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.2,5.8h0.6a0.8,0.8 0,0 1,0.8 0.8v10.8a0.8,0.8 0,0 1,-0.8 0.8h-0.6a0.8,0.8 0,0 1,-0.8 -0.8v-10.8a0.8,0.8 0,0 1,0.8 -0.8z" />
+</vector>

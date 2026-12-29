@@ -17,7 +17,15 @@
   pointer-events: none;
   background: var(--accent-soft);
   border-radius: var(--r-sm);
-  transition: transform 320ms var(--ease-spring);
+  transition:
+    transform var(--dur-slide) var(--ease-spring-soft),
+    opacity var(--dur-fast) var(--ease);
+}
+
+/* Settings is the gear, not a tab, so no slot is selected. The pad stays where
+   it was and fades, rather than sliding under Home as if Home were chosen. */
+.nav-list[data-none] .nav-pill {
+  opacity: 0;
 }
 
 .nav-item {
@@ -28,7 +36,8 @@
   color: var(--text-muted);
   transition:
     color var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+    background-color var(--dur-fast) var(--ease),
+    var(--press-transition);
 }
 
 .nav-item.is-active {

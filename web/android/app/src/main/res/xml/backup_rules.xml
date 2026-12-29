@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. What Ambiance has learned about its owner stays on the phone. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="ambiance_habits.xml" />
+    <exclude domain="sharedpref" path="ambiance_player_sounds.xml" />
+    <exclude domain="sharedpref" path="ambiance_lights.xml" />
+</full-backup-content>

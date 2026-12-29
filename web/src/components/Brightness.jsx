@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { haptics, createDetent } from '../services/haptics'
 import './Brightness.css'
 
@@ -26,8 +26,20 @@ export default function Brightness({
   onCommit,
   disabled = false,
 }) {
+  const root = useRef(null)
   const ref = useRef(null)
   const dragging = useRef(false)
+
+  // The level on screen before this render. A change that arrives on its own
+  // (a mood, a zone switch, a key held down) fills as a cascade counted from
+  // here, not from the left end of the bar: one step up lights at once, and a
+  // jump from 2 to 9 runs 0, 30, 60ms... instead of making the top bar wait
+  // for nine. See Brightness.css.
+  const shown = useRef(value)
+  const edge = shown.current - min // the last bar that was already lit
+  useEffect(() => {
+    shown.current = value
+  }, [value])
 
   const levelFrom = (e) => {
     const el = ref.current
@@ -41,6 +53,10 @@ export default function Brightness({
     if (disabled) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
     dragging.current = true
+    // Under a thumb the bar has no delay at all and the readout does not tick
+    // (Brightness.css). A class set here rather than state: it must be on
+    // before the change below is drawn, and this path runs on every drag.
+    root.current?.classList.add('is-dragging')
     const l = levelFrom(e)
     if (l !== null && l !== value) {
       detentTick()
@@ -61,6 +77,7 @@ export default function Brightness({
     if (!dragging.current) return
     e.currentTarget.releasePointerCapture?.(e.pointerId)
     dragging.current = false
+    root.current?.classList.remove('is-dragging')
     onCommit?.(value)
   }
 
@@ -78,7 +95,7 @@ export default function Brightness({
   }
 
   return (
-    <div className="brightness">
+    <div ref={root} className="brightness">
       <div className="brightness-head">
         <span className="brightness-label caps-label">{label}</span>
         {/* keyed so the number ticks over rather than snapping */}
@@ -108,7 +125,8 @@ export default function Brightness({
           <span
             key={i}
             className={`brightness-seg${i <= value - min ? ' is-lit' : ''}`}
-            style={{ '--i': i }}
+            // How many bars this one is past the level the bar was at
+            style={{ '--i': Math.max(0, i - edge - 1) }}
             aria-hidden="true"
           />
         ))}

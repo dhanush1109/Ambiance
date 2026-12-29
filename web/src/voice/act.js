@@ -1,0 +1,84 @@
+import { controller } from '../services/controller'
+import { adopt, choose, lookBefore } from '../services/chosenLook'
+import { startDrift } from '../services/cabin'
+import { openAfterglow, startMusicSync, stopMusicSync } from '../services/musicSync'
+import { ambient } from '../engine/ambientEngine'
+import { MOODS } from '../data/moods'
+import { useLightStore } from '../state/lightStore'
+import { useSettingsStore } from '../state/settingsStore'
+import { useFavoritesStore } from '../state/favoritesStore'
+import { useAfterglowDesignStore } from '../state/afterglowDesignStore'
+import { useAfterglowThemeStore } from '../state/afterglowThemeStore'
+
+/**
+ * Doing what was understood (understand.js), through the same calls a finger makes, so a spoken wish
+ * behaves like a touch: it takes the lights back from Music Sync, waits for the controller if it has
+ * to, and becomes the chosen look.
+ */
+
+const clamp = (n) => Math.max(0, Math.min(9, Math.round(n)))
+
+function brightness(d) {
+  // The music has the lights: it is the music's light that is too bright, not a reason to end it
+  if (useSettingsStore.getState().musicSync) {
+    const { musicLevel, set } = useSettingsStore.getState()
+    set('musicLevel', Math.max(2, Math.min(9, d.to ?? (musicLevel ?? 9) + d.by)))
+    return
+  }
+  const { zones } = useLightStore.getState()
+  for (const z of d.zone === 3 ? [1, 2] : [d.zone]) {
+    // "dimmer" is never "off"
+    const to = d.to ?? Math.max(1, zones[z].brightness + d.by)
+    controller.setBrightness(z, clamp(to))
+  }
+}
+
+const ACTIONS = {
+  colour: (d) => {
+    controller.setColor(d.zone, d.hex)
+    if (d.brightness != null) controller.setBrightness(d.zone, d.brightness)
+  },
+  bright: brightness,
+  power: (d) => controller.setPower(d.on),
+  mood: (d) => {
+    const m = MOODS.find((x) => x.id === d.id)
+    if (m) controller.applyMood(m, { zone: d.zone ?? 3 })
+  },
+  saved: (d) => {
+    const f = useFavoritesStore.getState().items.find((x) => x.id === d.id)
+    if (f) controller.applyFavorite(f)
+  },
+  look: (d) => show(d.look),
+  effect: (d) => (d.family === 'rgb' ? controller.setRgbMode(d.index, d.name) : controller.setSymphony(d.family, d.index, d.name)),
+  listen: () => controller.setListening(),
+  music: (d) => (d.on ? startMusicSync() : stopMusicSync()),
+  afterglow: () => openAfterglow(),
+  drift: (d) => (d.on ? startDrift() : ambient.stop('user')),
+  still: async () => {
+    ambient.stop('user')
+    if (useSettingsStore.getState().musicSync) await stopMusicSync()
+    else if (useLightStore.getState().activeMode) controller.returnToStatic()
+  },
+  speed: (d) => controller.setSpeed(useLightStore.getState().speed + d.by),
+  design: (d) => useAfterglowDesignStore.getState().setDesign(d.id),
+  theme: (d) => useAfterglowThemeStore.getState().setTheme(d.id),
+  undo: () => {
+    const look = lookBefore()
+    if (!look) throw new Error('There is no earlier look to go back to')
+    show(look)
+  },
+  nothing: () => {},
+  help: () => {},
+}
+
+/** A whole look at once, as if chosen by hand. */
+function show(look) {
+  if (!adopt(look)) return
+  controller.takeAsChosen()
+  choose()
+}
+
+export async function act(did) {
+  // a colour for one part must not be repainted by a sheet of others: in the order they were said
+  for (const d of did) await ACTIONS[d.do]?.(d)
+}

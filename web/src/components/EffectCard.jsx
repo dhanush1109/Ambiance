@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import Icon from './Icon'
+import { useSheen } from '../hooks/useSheen'
 import { colorsFor, gradientFor, motionFor } from '../data/effectGradients'
 import './cards.css'
 
@@ -10,7 +10,7 @@ import './cards.css'
 export default function EffectCard({ index, name, active = false, disabled = false, onPress }) {
   const motion = motionFor(name)
   const colors = colorsFor(name)
-  const [flash, setFlash] = useState(0)
+  const [sheen, fireSheen] = useSheen()
 
   return (
     <button
@@ -19,23 +19,25 @@ export default function EffectCard({ index, name, active = false, disabled = fal
       aria-pressed={active}
       disabled={disabled}
       onClick={() => {
-        setFlash((n) => n + 1)
+        fireSheen()
         onPress?.({ index, name })
       }}
     >
-      {flash > 0 ? <span key={flash} className="card-sheen" aria-hidden="true" /> : null}
+      {sheen ? <span key={sheen} className="card-sheen" aria-hidden="true" /> : null}
 
       {/* The gradient, its badges, and a scrim that lets the strip meet the
           label row instead of colliding with it. */}
       <span className="effectcard-art">
+        {/* The strip is the window; the gradient is a wider child that slides
+            behind it on transform (cards.css). --n spreads neighbouring cards
+            across the loop, so a screenful does not move in step. */}
         <span
           className={`effectcard-strip motion-${motion}`}
           aria-hidden="true"
-          style={{
-            backgroundColor: colors[0],
-            backgroundImage: gradientFor(name),
-          }}
-        />
+          style={{ backgroundColor: colors[0], '--n': index % 7 }}
+        >
+          <span className="effectcard-paint" style={{ backgroundImage: gradientFor(name) }} />
+        </span>
         {/* Plain translucent fill, not glass — this sits on content */}
         <span className="effectcard-index tnum" aria-hidden="true">
           {index}

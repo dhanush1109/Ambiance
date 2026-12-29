@@ -14,8 +14,17 @@ export const useSettingsStore = create()(
       haptics: true,
       reduceGlass: false,
       reduceMotion: false,
-      // Afterglow (Phone Server) has the controller: see services/musicSync.js
+      // Music Sync has the controller: see services/musicSync.js
       musicSync: false,
+      // What the lights do by themselves (android/.../smart, components/SmartCard.jsx)
+      startByItself: true,
+      nightDim: true,
+      nightLevel: { 1: 5, 2: 3 }, // the most automatic light may be after dark, front and handles & feet
+      learn: true,
+      // The brightest the music may make the lights, 2–9 ("dimmer" said while it plays; AfterglowLights.kt)
+      musicLevel: 9,
+      // What is spoken to the lights: 'both' | 'en-IN' | 'hi-IN' (services/voice.js)
+      voiceLanguage: 'both',
 
       set: (key, value) => set({ [key]: value }),
       toggle: (key) => set((s) => ({ [key]: !s[key] })),

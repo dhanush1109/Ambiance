@@ -210,7 +210,7 @@ final class TripMeter {
         l.onTrip(this);
     }
 
-    /** The trip so far, for Afterglow (AfterglowEmbedService reads these keys). */
+    /** The trip so far, for Afterglow (AfterglowPainter.Trip reads these keys). */
     @NonNull
     Bundle toBundle() {
         Bundle b = new Bundle();

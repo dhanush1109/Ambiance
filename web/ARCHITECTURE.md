@@ -85,7 +85,15 @@ Sourced from `apple-skills/design/liquid-glass` (quoted below) and `apple-skills
 --s1 4 --s2 8 --s3 12 --s4 16 --s5 24 --s6 32 --s7 48 --s8 64   (px)
 --font-display 'Inter'   --font-body 'Inter'   (one family, varied by weight — like SF Pro, not a display/body pair)
 --dur-fast 140ms --dur 240ms --dur-slow 420ms --dur-accent 400ms (now transitions --light, not --accent)
+--dur-slide 320ms (a pad or a block crossing the screen)
+--dur-breathe-fast 1.3s  --dur-breathe 2.4s  --dur-breathe-slow 3.6s   (every loop uses one of these)
 --ease cubic-bezier(.22,1,.36,1)    --ease-spring cubic-bezier(.34,1.56,.64,1)
+--ease-spring-soft cubic-bezier(.34,1.2,.64,1)   (a pad crossing several slots: about 1% overshoot)
+--ease-in-out cubic-bezier(.77,0,.175,1)         (one-shot travel on screen: the connect sweep)
+--ease-drawer cubic-bezier(.32,.72,0,1)          (the sheet's rise; a block gliding into place)
+--ease-exit cubic-bezier(.3,0,1,1)               (only for what leaves the screen)
+--ease-loop cubic-bezier(.37,0,.63,1)            (anything that breathes or drifts; never --ease)
+--press-transition  transform + opacity over --dur-fast   (see §9g: named in every list that replaces .pressable's)
 --sat/--sab/--sal/--sar env(safe-area-inset-*,0px)
 --nav-h 72px  --rail-w 108px
 ```
@@ -103,8 +111,8 @@ their own glass treatment inline. Vibrancy: `.vibrant-fill-1/2/3`, `.vibrant-lab
 Solid content layer, unchanged: `.card`, `.card-raise`, `.hairline`, `.pressable`, `.focus-ring`, `.sr-only`,
 `.btn` (now a `--fill-2` vibrancy button — reads correctly on both cards and glass), `.btn-primary`,
 `.screen`, `.screen-title`, `.section`. Shape utilities: `.shape-capsule`, `.shape-concentric`.
-Shared keyframes: `amb-pulse`, `amb-shimmer`, `amb-rise`, `amb-fade`, `amb-breathe`, `amb-sheen`, `amb-tick`,
-`amb-screen-in`.
+Shared keyframes: `amb-pulse`, `amb-rise`, `amb-fade`, `amb-fade-out`, `amb-breathe`, `amb-sheen`, `amb-tick`,
+`amb-pop`, `amb-screen-in`.
 
 `.screen` and `.home` inset their horizontal padding with `max(var(--s4), var(--sal)/--sar)` so a
 landscape notch never clips content; `.nav-bottom` does the same. A
@@ -150,14 +158,20 @@ steering wheel, infotainment screen.
 
 `<CarHero zones selectedZone power activeMode onSelectZone onSelectDoor />`:
 - Renders the car large and centred. The four doors read as four separate panels at a glance.
-- Lit pieces in **exactly two `<g>` groups** (one per zone), each with **one shared glow filter** — never one
-  filter per piece. Two filter applications for the entire hero.
-- One radial-gradient wash behind the car, tinted by the dominant colour, so the whole car sits in its own light.
-- Brightness → opacity `0.15 + 0.85 * (brightness/9)`. Power off → faint outlines only, no glow.
+- Lit pieces in **two zones, each with one shared glow filter** — never one filter per piece. **Two filter
+  applications** for the entire hero. Each zone is two nested `<g>`: the inner `.carhero-glow` carries the
+  SVG `filter` and the brightness as attributes, the outer `.carhero-zone` carries the classes. No stylesheet
+  rule may set `filter` on the group that holds the SVG filter: a CSS `filter` replaces it (§9g).
+- One radial-gradient wash behind the car, in the colour and brightness of the zone it shows, so the car sits
+  in its own light. `--wash` always carries a colour; opacity alone turns it off, so power-off is a fade.
+- Brightness → opacity `0.15 + 0.85 * (brightness/9)`. Power off → faint outlines only (`0.08`; the filter
+  stays on, invisible at that level, so glow and strips go out together).
 - Each door is a labelled, focusable hit region: tapping the door **line or pocket** selects Zone 1, the
   **handle** selects Zone 2, and door labels (FL/FR/RL/RR) sit beside each panel.
-- Selected zone's group gets a brighter stroke + one 250 ms pulse. No layout shift.
-- `activeMode` set → slow shimmer over both groups + the mode name; never fake per-piece colours.
+- The zone that is **not** selected steps back to 85%; choosing a zone, or tapping a piece of the one already
+  chosen, dips it once (90 ms, an event: `hooks/useHeroMoments.js`). No layout shift: the caption under the
+  car is a box two lines tall whatever it holds.
+- `activeMode` set → both zone groups breathe + the mode name in the caption's box; never fake per-piece colours.
 - Every interactive region is a real focusable control with an `aria-label` naming the part and its zone.
 - Colour transitions 240 ms, disabled under reduced motion.
 
@@ -178,7 +192,10 @@ export function transportKind(): 'native'|'bridge'|'mock'
 `send` gets both the frame and the intent: native/mock write `bytes`; bridge ignores bytes and calls the
 matching `server.py` endpoint from `intent`.
 
-- `nativeBleTransport.js` — `@capacitor-community/bluetooth-le`. Lazy
+- `linkTransport.js` — **Android, phone and car screen.** The link itself is native, one for the whole app
+  (§9j); this only says when the page wants the lights, hands over commands and follows the link's state.
+  `phoneTransport.js` and `carTransport.js` are its two ends. `selfHealing: true`: never retry from the page.
+- `nativeBleTransport.js` — the **iPhone's** link, and the scan in Settings. `@capacitor-community/bluetooth-le`. Lazy
   `BleClient.initialize({ androidNeverForLocation: true })`. Scan **unfiltered**, filter in JS by `classifyName`
   (never filter by service UUID — the ATW advert may omit FFE0). Connect by MAC. Write fallback exactly like
   `CardiController.send`: `(writeUuidFor(hw), other) × (write, writeWithoutResponse)`, cache the winner per
@@ -607,6 +624,209 @@ elements inside them. The reasoning is in `App.css` so it does not get
 Dead `@keyframes amb-shimmer` removed; a test now fails on any keyframe nothing
 references.
 
+## 9f. Music Sync — `android/.../afterglow/`, `src/services/musicSync.js`
+
+The cabin follows the music the phone plays. All of it runs inside Ambiance; it used to need the
+Phone Server app, and no longer does.
+
+| Part | Job |
+|------|-----|
+| `MusicListener`, `NowPlaying` | The song, its position and its cover, from Android's media sessions. Android gives these only to an app with **notification access**; no notification is read, and the manifest filters every kind out |
+| `LrclibClient`, `LyricTiming` | Timed lyrics from lrclib.net, and which word is being sung |
+| `SoundLevels`, `AfterglowMusic` | Beats in the sound the phone plays (`RECORD_AUDIO`, never the microphone); without it, the mood's tempo |
+| `AfterglowPainter` | Afterglow itself: on the phone (`AfterglowActivity`) and on the car screen (`car/AfterglowEmbed`) |
+| `AfterglowConductor` | The same colours and beats with no Afterglow on screen, or the phone locked |
+| `AfterglowLights` | What the lights show: colours, beats, brightness. Sends through `lights/LightsLink` |
+| `MusicSyncBridge` | The switch, shared by the phone and the car. The native side is the truth |
+
+- **It leads, it does not own.** Music Sync sends through the app's one link (§9j). The page stops sending
+  while it is on; there is no hand-over to wait for.
+- **It listens to the player's own sound** (`PlayerSounds`). Android's Visualizer on session 0 hears the
+  phone's output, which is silent while Android Auto has the music, so in the car no beat was ever heard.
+  Players announce their audio session for equalizers; that one is heard wherever the sound goes. While
+  beats are heard, only they lift the lights; the sung words and the mood's tempo are for when none are.
+- **Switched on with nothing playing, it waits**: the lights stay the driver's until a song plays (`waiting`).
+- While the lights are not linked, `AfterglowConductor` only looks now and then: no beats, no lyrics, little battery.
+- **Known limit:** it reaches for the lights wherever music plays while it is on, not only with Android Auto.
+- **Never more than three rises a second** (`RISE_MS`), and lower after dark (`SmartSettings.ceiling`).
+- The lights move through the song's colours with its lines and beats (`AfterglowLights.FEELS` says
+  how fast in each mood), and the card says whether they are linked, or why not.
+- **Touching any light control turns Music Sync off** and sends what was chosen (`controller.handsOn`,
+  `tookOver`, `replay`; `useCanLight` keeps the controls usable). They used to be disabled while it
+  was on, without a word. A colour, mood or effect chosen with the lights off turns them on.
+- **A cover still loading is not a song without one** (`Track.artPending`): the lights keep the last
+  song's colours until it arrives, rather than flash others first.
+- The car paints on a software canvas on purpose: a hardware one aborts the process when Android
+  Auto swaps the surface.
+- **Designs** (`AfterglowDesigns`, `src/state/afterglowDesignStore.js`): what moves behind the lyrics,
+  one choice for the phone and the car, saved under `ambiance.afterglowDesign`. Their soft parts are
+  drawn into the small background bitmap, or the car's software canvas could not keep up. The cabin's
+  lights are the same in every design.
+- Lyrics and covers that fail (no signal) are tried again while the song plays.
+- **Samsung stops an app's screen updates** once its phone screen is left, though it may be on the car
+  screen: a page that starts then is never drawn. `CarWebHost.keepDrawing` notices and redraws it.
+- Not on iPhone: iOS does not tell an app what another one is playing.
+- **In a real car Android Auto shows only apps recorded as installed from Google Play.**
+  A plain `adb install`, or opening the APK, makes Ambiance vanish from the car (not from the Desktop
+  Head Unit, which skips the check). Android 17's installer takes the name only from an app:
+  `CarInstallPlugin`, Settings → *Show Ambiance in the car*. 14 to 16 take it only from the shell:
+  `tools/install-for-car.ps1`.
+- `AfterglowEmbedTest` (androidTest) paints the car screen on a virtual display, no car needed.
+
+## 9g. Motion pass two — motion that misfired, nothing jumps, the car as light
+
+§9e gave the app its moves. This pass is about moves that fired at the wrong time or not at all, and
+about the places where the page still jumped. Same rules as §9e (transform and opacity only, tokens
+only, dead under both reduced-motion switches), plus: no new dependency, nothing load-bearing on a
+new browser feature (the iOS target is 14), and **no React state waits on an animation**. Two stated
+exceptions to transform/opacity: `--wash` (a registered colour) and the tracer's `stroke-dashoffset`.
+
+**Vocabulary.** The tokens added in §1. Every loop runs on `--ease-loop` and one of the three
+`--dur-breathe*` (an ease-out lurches at each turn of a loop). Pads slide on `--dur-slide` /
+`--ease-spring-soft`; the sheet rises on `--ease-drawer` and leaves on `--ease-exit`. A JS timer that
+stands in for an animation (`EXIT_MS`, `DRAW_MS`, `SHEEN_MS`, `SWEEP_MS`, glide's fallbacks) equals
+its token, and `motionFixes.test.jsx` fails when the two drift.
+
+**`services/motion.js`** answers for anything moved by script, which the stylesheet's kill switch
+cannot reach: `motionAllowed()` (both switches), `calm()` (the car screen), `motionToken()` /
+`motionMs()` (a token as the stylesheet defines it), `settleReplays()`, `scrollInstant()`,
+`scrollToTop()`.
+
+**One-shots play once.** Screens are hidden with `display: none`, and coming back from it restarts
+every CSS animation in the subtree, not only the screen's own entrance: each return to a tab replayed
+the connect sweep, old sheens, check pops and the whole card cascade. `App.jsx` (a layout effect on
+`tab`): a first visit plays; a return visit calls `settleReplays(screen)`, which finishes every finite
+CSS animation inside it except the screen's own `amb-screen-in`. Loops, transitions and script
+animations are left alone. The same effect restores each tab's own scroll position, instantly.
+Things that are events are no longer hung off a state: `hooks/useHeroMoments.js` (the selection
+pulse, the connect sweep), `hooks/useSheen.js` (the sheen span unmounts after `--dur-sheen`),
+`hooks/useSettled.js` (a cascade's classes are dropped after its first showing: the effects grid per
+family, the saved list once, so a search match or a reordered row never replays it).
+
+**`backwards`, not `both`.** An entrance whose last keyframe is the element's natural state fills
+`backwards`. `both` kept the finished animation in charge of `transform` and `opacity`, so the element
+could never transition either again. Where the end state is *not* a constant, the keyframes have no
+`to` at all (`amb-light-up`: the car's lights come up to the level they are really at).
+
+**The press.** `.pressable` sets `transition`; any later rule that sets `transition` replaces the
+whole list and the press then snaps. `--press-transition` is named in each such list (`.chip`,
+`.nav-item`, `.seg-btn`, `.colorbtn`, `.ag-theme`, `.dc-refresh`, `.app-settings`). A new list on a
+pressable control must carry it too.
+
+**Sheet** (extends §9e). On `leaving`, a layout effect hands back the inline styles a drag, or a mere
+touch on the handle, parked on the panel and the dim; left there they outranked the exit keyframes
+and the sheet froze, then cut. The dim leaves on `amb-fade-out` (a reversed ease-out is an ease-in:
+it lingered, then went at once) and `sheet-down` travels the panel's full height. A flick puts
+`--sheet-exit` / `--sheet-exit-ease` on the layer (`exitEasing()` in `sheetDrag.js` carries the
+flick's speed into the curve), the dim follows with `.is-following` and takes no taps on the way out.
+A leaving sheet renders the title, children and footer it last had while open. At ≥900px the dialog
+opens on `--dur` and leaves on `--dur-fast`.
+
+**Toast** (supersedes §9e's `toast-lift`). The pill is not keyed on the toast: it stays, and
+`.toast-body`, keyed on the id, ticks over. The exit is a transition under `.is-leaving`, so a toast
+arriving mid-exit brings the same pill back. `EXIT_MS` is 140.
+
+**Brightness.** `--i` is counted from the level the bar was at, not from the left end. `.is-dragging`
+is set by the pointer handlers themselves (a class, not state: it must be on before the change is
+drawn): no delay, thicker bars, and the readout does not tick under a moving thumb. The dock takes
+`.is-off` with the power off and the gauge dims with the cabin.
+
+**Tab pad.** With Settings open no tab is selected: `data-none` on `.nav-list` fades the pad in the
+slot it last had. Tapping the tab you are on scrolls to the top.
+
+**Glide — `services/glide.js`.** `watchGlide(container)` (and `glideRef`, a module-level React 19 ref
+callback that returns its cleanup) remembers where each direct child sits. When one has moved it
+plays the move as an additive transform (`--dur-slide`, `--ease-drawer`); when one has gone it leaves
+a fading copy (`.is-ghost`, `aria-hidden`, `inert`, ids stripped) where it was. Positions come from
+`offsetTop`/`offsetLeft`, so a glide in flight never skews a reading. It compares places on the
+glass, not on the page: when the browser holds the view still by scrolling (a card above the
+viewport went), nothing glides and the copy stays out of sight with the card's old place. Sites:
+`.home`, `.fav-list`, Settings' `.screen`. It marks its container with `data-glide`
+(`position: relative`) and never touches `className`, which `carHome.test.jsx` pins. It never moves
+a child that has `data-glide-skip` (the tablet's `.home-panes`: a sticky pane inside), is sticky or
+fixed, or holds a `.sheet-layer`. It does nothing at all without `ResizeObserver` or
+`Element.animate` (jsdom), under either reduced-motion switch, or on the car. Not nested. If it ever
+misbehaves: `[data-glide] { overflow-anchor: none }` for a double shift, `GHOSTS = false` for the
+copies, or remove a site's `ref={glideRef}`; each is one line.
+
+**Jumps designed away rather than animated.** The caption under the car is one box, two lines tall;
+a running effect is named inside it (`.is-mode` keeps it showing where the caption is hidden for
+room: the car screen, a phone on its side). The effects "Running" bar is always mounted *after* the
+grid and floats (`.effects-active.glass-dock`, sticky above the tab bar, shown by `.is-on`), so
+starting an effect no longer drops the grid under the finger. The family blurb reserves two lines on
+a phone. A look just saved gets `.is-new` and is scrolled into view.
+
+**The car as light** (§2). A CSS `filter` on the group holding the SVG glow filter *replaces* it: the
+selected zone lost its glow to a `brightness()` rule, and in All cabin, the default, nothing glowed.
+The two nested groups are what prevents that. The connect sweep waits for the launch and the draw,
+runs nose to tail, and unmounts. The outline fades over its last `--dur` instead of blinking off.
+
+**Rare moments.** When the link comes up, disabled controls ease awake and the six quick moods
+ripple 30ms apart (`--i`); the status dot pings one ring. While connecting, the connect card's icon,
+Settings' pinned card and Music Sync's knob pulse. Colour handles ride a rail by `transform`
+(`data-grab` turns the glide off under a finger). A saved look sweeps the same sheen as a mood.
+Effect previews pan a wider child (`.effectcard-paint`) by `transform`, out of step with each other.
+
+**The car screen.** Its existing motion is unchanged, the launch video included. New decorative
+motion is off there: glides (`calm()`), the ripple and the ping (`html[data-shell='car']`).
+
+**Deliberately left alone.** The cut on a tab change, the power glyph's pop, the check-badge pops and
+the launch timeline's numbers (all settled). The outline still draws on `--ease`: its hand-off from
+the video has to be judged on a device before that curve changes.
+
+Tests: `motionFixes.test.jsx`, `continuity.test.jsx` (glide as arithmetic, and against a stand-in
+for the three browser pieces it leans on), `heroLight.test.jsx`.
+
+## 9j. The light link — `android/.../lights/`
+
+One link to the controller for everything on Android: the phone page, the car page, the car's menus, Music
+Sync and the greeting. There were three, which handed the controller to each other and failed separately.
+
+| Part | Job |
+|------|-----|
+| `LightsLink` | Opens while anyone `want`s it, closes 20 s after the last leaves, comes back by itself after a drop and says again what the lights showed. One command at a time, 40 ms apart |
+| `LightRules` | The rules, free of Android: which commands exist, what a newer one replaces, when to retry, when a drive is a new one |
+| `car/WriteRoutes` | Which channel and write type this controller takes. A write without an answer proves nothing: only *Test my lights* (`services/lightsCheck.js`) can confirm a way, and then it is remembered |
+
+- **The microphone's off goes before the first colour of every link** (PROTOCOL.md, `<040500>`).
+- **`ambiance.chosen` is what the driver picked** (`services/chosenLook.js`), apart from `ambiance.light`, which
+  follows whatever is sent. It is what comes back, and what the greeting shows.
+- **Two pages, one truth.** Phone and car run two copies of the page. Each hears what the other saved
+  (`savedElsewhere.js`, `PageStore.java`) and shows it; neither paints an old look over a new one.
+- **The welcome fade is once a drive** (`LightsLink.claimWelcome`), to whoever asks first. A drive lasts as
+  long as Android Auto stays connected (`Drive`), however long the link was let go for meanwhile; without
+  Android Auto, 20 minutes with no link begin a new one. After dark every fade stops at the night limit, the
+  page's own too (`autoCeiling()` in `services/smart.js`, `SmartSettings.ceiling`).
+- **The greeting never has the last word.** It re-reads the chosen look when the lights answer (something may
+  have been tapped before that), and its commands are dropped once a screen has sent anything (`untouchedSince`).
+- **A stop with Ambiance closed by Android:** on the next link in the same drive the saved look is sent
+  (`savedLook()`), as the controller may have lost its power and nothing in memory says what it showed.
+- A command with nobody holding the link opens it, and it closes again 20 s later.
+- Controls are never dead on Android: what is touched before the controller answers goes out when it does.
+
+## 9h. Voice — `android/.../voice/`, `src/voice/`, `src/services/voice.js`
+
+Tap, speak, done, in English or Hindi, on the phone, without internet.
+
+- `Ears.kt` records (the car's microphone through Android Auto, `car/CarMic`; the phone's, `PhoneMic`) and pipes the
+  sound to the **on-device** recogniser. The other one refuses an app that is not in front on the phone
+  (error 9), as in the car. It is woken only when speech begins: it takes a pause before it for the end.
+- `understand.js` is pure: words in `words.js` (English, Hindi script, Hinglish), rules for "not", "a bit more",
+  "the back too". It takes all the recogniser's guesses and uses the one that makes sense. When one language
+  makes none, the same recording is read in the other. `test/voice.test.js` is a table of 300 phrases:
+  add yours there first.
+- `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect.
+
+## 9i. Smart — `android/.../smart/`
+
+- `CarArrival`: Android Auto connecting starts the cabin, with Ambiance closed. Not nearness: the controller may
+  have power in the driveway.
+- `Daylight`, `Sun`: dark by the car's day/night signal near dusk and dawn, else worked out from the date; no
+  location. Automatic light and Music Sync then keep to `nightLevel`; what is set by hand always wins.
+- `Habits`: counts what is chosen by hand and kept, on this phone only, left out of backups. Offers once.
+- `SongMemory`: each song's colours, for when its cover will not load.
+- Tests without a car: `tools/car-sim/README.md`.
+
 ## 10. Conventions
 
 - The app is called **Ambiance** in every user-visible string.
@@ -615,3 +835,7 @@ references.
 - `VITE_TRANSPORT=mock` selects the mock transport for UI work without hardware.
 - Files under ~300 lines; split rather than sprawl.
 - Never claim a light state the firmware cannot deliver.
+- Motion (§9e, §9g): transform and opacity only, tokens only, and it stops under both reduced-motion
+  switches. An entrance plays on a first showing and fills `backwards`. A transition list on a
+  pressable control names `var(--press-transition)`. Nothing in React waits on an animation, and a
+  timer that stands in for one equals its token. New decorative motion stays off the car screen.

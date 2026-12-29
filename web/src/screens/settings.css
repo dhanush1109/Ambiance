@@ -40,6 +40,14 @@
 .fav-row {
   display: flex;
   flex-direction: column;
+  /* When a new look is brought into view it clears the tab bar */
+  scroll-margin-bottom: calc(var(--nav-h) + var(--sab) + var(--s4));
+}
+
+/* A look just saved arrives at once. The list's stagger is for the list
+   settling; the answer to a tap must not wait its turn in it. */
+.fav-row.is-new {
+  animation: amb-rise var(--dur) var(--ease) backwards;
 }
 
 .empty {
@@ -49,6 +57,8 @@
   text-align: center;
   gap: var(--s2);
   padding: var(--s7) var(--s5);
+  /* It comes back when the last look is deleted: arrive, do not cut in */
+  animation: amb-rise var(--dur) var(--ease) backwards;
 }
 
 .empty-icon {
@@ -69,6 +79,10 @@
 
 /* ---------------- pinned device ---------------- */
 
+.carinstall {
+  padding: var(--s4);
+}
+
 .pinned {
   padding: var(--s4);
   margin-bottom: var(--s6);
@@ -84,6 +98,11 @@
 .pinned-icon {
   color: var(--accent);
   flex: none;
+}
+
+/* Connecting or disconnecting takes seconds: the card says it is working */
+.pinned.is-busy .pinned-icon {
+  animation: amb-pulse var(--dur-breathe-fast) var(--ease-loop) infinite;
 }
 
 .pinned-name {
@@ -107,6 +126,9 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   flex: none;
+  transition:
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
 }
 
 .pinned-status.is-on {
@@ -181,7 +203,9 @@
   border-radius: var(--r-pill);
   background: var(--fill-2);
   border: 1px solid var(--hairline);
-  transition: background-color var(--dur) var(--ease);
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
 }
 
 .switch::after {
@@ -211,6 +235,12 @@
   transform: translateX(20px);
 }
 
+/* A switch that takes seconds to act (Music Sync handing the lights over)
+   shows it is working, rather than sitting still and looking ignored */
+.switch.is-busy .switch-knob {
+  animation: amb-pulse var(--dur-breathe-fast) var(--ease-loop) infinite;
+}
+
 /* ---------------- advanced ---------------- */
 
 .disclosure {
@@ -235,7 +265,7 @@
 /* A revealed diagnostic panel — floats above the section rather than being
    permanent content, so it earns glass rather than a solid card. */
 .advanced {
-  animation: amb-rise var(--dur) var(--ease) both;
+  animation: amb-rise var(--dur) var(--ease) backwards;
   padding: var(--s4);
   margin-top: var(--s2);
   border-radius: var(--r-lg);
@@ -265,7 +295,7 @@
 /* Vibrancy fill, not another solid block — this row sits on the glass
    advanced panel above ("never glass on glass") */
 .devrow {
-  animation: amb-rise var(--dur) var(--ease) both;
+  animation: amb-rise var(--dur) var(--ease) backwards;
   display: flex;
   align-items: center;
   justify-content: space-between;

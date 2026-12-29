@@ -1,4 +1,4 @@
-import { controller } from './controller'
+import { controller, onDrop, onReach } from './controller'
 import { getTransport, transportKind } from './transport'
 import { useConnectionStore } from '../state/connectionStore'
 import { useSettingsStore } from '../state/settingsStore'
@@ -33,14 +33,28 @@ export function startAutoReconnect() {
     return
   }
   if (!useSettingsStore.getState().autoReconnect) return
-  // Afterglow (Phone Server) has the controller while Music Sync is on
+  // Music Sync has the controller while it is on
   if (useSettingsStore.getState().musicSync) return
   // Web Bluetooth needs a tap; Safari has no Bluetooth at all.
   const kind = transportKind()
   if (kind === 'web' || kind === 'unavailable') return
+  if (getTransport().selfHealing) {
+    reachForLights()
+    return
+  }
   stopped = false
   attempt = 0
   attemptConnect()
+}
+
+/** Ask the native link for the lights. It keeps trying by itself for as long as this page wants them. */
+export function reachForLights() {
+  if (getTransport().isConnected()) return
+  if (useConnectionStore.getState().status !== 'reconnecting') useConnectionStore.getState().setStatus('connecting')
+  controller.connectPinned().catch(() => {
+    // said by the link itself (controller.init, onLink), which goes on trying
+    if (useConnectionStore.getState().status === 'error') useConnectionStore.getState().setStatus('reconnecting')
+  })
 }
 
 export function stopAutoReconnect() {
@@ -85,7 +99,7 @@ async function attemptConnect() {
 /**
  * The car screen keeps the link only while it is showing. When another app
  * takes the car screen, stop trying, and the car's link idles out
- * (car/LightsController.java), so the phone app can have the controller. When
+ * (lights/LightsLink.kt), so the phone app can have the controller. When
  * Ambiance is back on the car screen, connect again.
  */
 export function followCarScreen() {
@@ -96,7 +110,7 @@ export function followCarScreen() {
   })
 }
 
-/** Called by the transport's disconnect callback. */
+/** The link dropped, unasked: get it back. (Android's own link does so by itself.) */
 export function handleDrop() {
   if (!useSettingsStore.getState().autoReconnect) return
   if (useSettingsStore.getState().musicSync) return
@@ -107,3 +121,6 @@ export function handleDrop() {
   if (timer) clearTimeout(timer)
   timer = setTimeout(attemptConnect, BACKOFF_MS[0])
 }
+
+onDrop(handleDrop)
+onReach(reachForLights)

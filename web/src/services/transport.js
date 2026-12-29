@@ -2,11 +2,13 @@ import { bridgeTransport } from './bridgeTransport'
 import { carTransport } from './carTransport'
 import { isCarShell } from './carShell'
 import { mockTransport } from './mockTransport'
+import { phoneTransport } from './phoneTransport'
+import { isIOS } from './platform'
 import { webBleTransport } from './webBleTransport'
 
 /**
  * Picks the right way to reach the controller:
- *   native       — Android APK, BLE straight from the device
+ *   native       — the packaged app, BLE straight from the device
  *   car          — the same page on the Android Auto screen, through the car's native link
  *   web          — browser Web Bluetooth (Chrome, Bluefy)
  *   bridge       — local `npm run dev`, through server.py
@@ -37,8 +39,9 @@ export function getTransport() {
   if (isCarShell()) {
     cached = carTransport
   } else if (isNative()) {
-    // Loaded lazily so the plugin import never runs in a browser
-    cached = createNativeProxy()
+    // An iPhone goes through the Bluetooth plugin, loaded lazily so its import never runs in a
+    // browser. Android has a link of its own, shared with the car screen and Music Sync.
+    cached = isIOS() ? createNativeProxy() : phoneTransport()
   } else if (import.meta.env?.VITE_TRANSPORT === 'mock') {
     cached = mockTransport
   } else if (typeof navigator !== 'undefined' && navigator.bluetooth) {

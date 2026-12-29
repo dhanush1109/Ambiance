@@ -180,8 +180,10 @@ describe('commands reach the controller', () => {
       controller.setBrightness(2, 7)
     })
 
-    await waitFor(() => expect(sentLog.length).toBeGreaterThanOrEqual(2), { timeout: 2000 })
+    await waitFor(() => expect(sentLog.some((s) => s.intent?.op === 'brightness')).toBe(true), { timeout: 2000 })
 
+    // the lights were off: choosing a colour brings them on first
+    expect(sentLog[0].intent).toMatchObject({ op: 'power', on: true })
     const color = sentLog.find((s) => s.intent?.op === 'color')
     expect(color.intent).toMatchObject({ zone: 1, r: 0, g: 255, b: 0 })
     // Front-cabin colour frame: '<10' + rrggbb + '>'

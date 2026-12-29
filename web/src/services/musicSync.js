@@ -1,44 +1,39 @@
 import { registerPlugin } from '@capacitor/core'
-import { controller } from './controller'
-import { startAutoReconnect, stopAutoReconnect } from './reconnect'
-import { transportKind } from './transport'
+import { controller, onHandsOn } from './controller'
+import { reachForLights, startAutoReconnect, stopAutoReconnect } from './reconnect'
+import { isIOS } from './platform'
 import { carCall, carJson, isCarShell, onCarEvent } from './carShell'
 import { ambient } from '../engine/ambientEngine'
+import { repaintWhenLinked } from './cabin'
+import { getTransport, transportKind } from './transport'
+import { useLightStore } from '../state/lightStore'
 import { useSettingsStore } from '../state/settingsStore'
-import { PINNED_DEVICE } from '../config/device'
+import { useUiStore } from '../state/uiStore'
 
 /**
  * Music Sync: the cabin follows the music.
  *
- * Afterglow — the lyrics and ambience in the Phone Server app, on the phone and
- * on the car screen — already knows everything about the song: its cover's
- * colours cast in the song's mood, and every beat it shows. So Music Sync does
- * not try to work any of that out here. It hands Afterglow the controller:
- * the front cabin and the handles & feet take the song's colours, and the
- * brightness lifts with each beat and settles again, the way the glow on
- * screen does. Night songs stay still.
+ * The native side does the work (android/.../afterglow): it sees which song the
+ * phone plays, casts its cover's colours in the song's mood, and lifts the
+ * brightness with every beat, with Afterglow on screen or without. Night songs
+ * stay still. All of it is inside Ambiance; no other app is needed.
  *
- * The controller accepts ONE connection at a time. So the order matters:
- * Ambiance lets go first, then asks Phone Server to open Afterglow and take the
- * lights. Turning it off asks Phone Server to let go (a broadcast, so it works
- * even when Phone Server is not running), waits a moment, and connects again.
- * While it is on, Ambiance never reconnects by itself — that would snatch the
- * link back mid-song.
+ * All of it goes through one native link (android/.../lights/LightsLink.kt), which this page uses too.
+ * While Music Sync is on, the music leads and the page sends nothing; the moment a control is
+ * touched here, Music Sync ends and the choice goes out.
  *
- * Android only: Phone Server is an Android app, and the hand-over is an
- * Android intent (android/.../MusicSyncPlugin.java).
+ * Android shows what is playing only to an app with notification access, so
+ * that is asked for once (`musicAccess`, `askMusicAccess`).
+ *
+ * Android only: an iPhone does not tell an app what another one is playing.
  */
 
 /**
  * On the car screen there is no Capacitor: the same calls go to the car's
- * native side (android/.../car/CarWebHost.java), which hands Phone Server the
- * controller with the car flag, so Afterglow is offered on the car screen
- * rather than opened on the phone.
+ * native side (android/.../car/CarWebHost.java), where Afterglow opens over
+ * the page rather than on the phone.
  */
 const CarMusicSync = {
-  async available() {
-    return carJson('musicSyncState', {})
-  },
   async state() {
     return carJson('musicSyncState', {})
   },
@@ -61,50 +56,99 @@ const CarMusicSync = {
 
 const MusicSync = isCarShell() ? CarMusicSync : registerPlugin('MusicSync')
 
-/** Long enough for Phone Server to close its link before Ambiance opens one. */
-const HANDOVER_MS = 900
-
 export function musicSyncSupported() {
   const kind = transportKind()
-  return kind === 'native' || kind === 'car'
+  return kind === 'car' || (kind === 'native' && !isIOS())
 }
 
-/** Whether Phone Server (which has Afterglow) is on this phone. */
-export async function phoneServerReady() {
-  if (!musicSyncSupported()) return false
+/** Whether Android lets Ambiance see what the phone is playing; null if it did not say. */
+export async function musicAccess() {
+  return (await musicSyncNow()).access
+}
+
+/**
+ * {access, linked, trouble}: as above, and whether the car's lights are taking the music's colours,
+ * or why not: 'quiet' (no music), 'away' (out of reach, or something else has them), 'bluetooth'
+ * (off), 'permission'. null: not known.
+ */
+export async function musicSyncNow() {
+  if (!musicSyncSupported()) return { access: false, linked: null, trouble: null }
   try {
-    const r = await MusicSync.available()
-    return !!r?.installed
+    const s = await MusicSync.state()
+    return { access: s?.access ?? null, linked: s?.linked ?? null, trouble: s?.trouble ?? null }
   } catch {
-    return false
+    return { access: null, linked: null, trouble: null }
   }
 }
+
+/** Open Android's screen for that. On the phone only: never while driving. */
+export async function askMusicAccess() {
+  await MusicSync.askAccess()
+}
+
+/**
+ * Counts what this page switched itself. The native side's answer to "is it on?" can be older than a
+ * tap here: coming back from Afterglow and switching Music Sync off at once, the old "yes" arrived
+ * after the tap, was taken for the car's doing, and turned the page's switch on again.
+ */
+let turns = 0
+let turning = 0 // startMusicSync() is on its way: native does not know yet
 
 export async function startMusicSync() {
-  if (!(await phoneServerReady())) {
-    throw new Error('Music Sync needs the Phone Server app (Afterglow) on this phone')
+  if ((await musicAccess()) === false) {
+    throw new Error('Allow Ambiance to see what is playing first')
   }
+  turns += 1
+  turning += 1
+  try {
+    await takeForMusic()
+  } finally {
+    turns += 1
+    turning -= 1
+  }
+}
+
+async function takeForMusic() {
   ambient.stop('music-sync')
   stopAutoReconnect()
-  // Set before letting go, so the drop is read as the hand-over it is, not a fault
-  useSettingsStore.getState().set('musicSync', true)
+  controller.handsOff()
+  leadByMusic()
   try {
     await controller.disconnect()
   } catch {
     /* already apart */
   }
-  await MusicSync.start({ mac: PINNED_DEVICE.mac, hw: PINNED_DEVICE.hw, name: PINNED_DEVICE.name })
+  try {
+    await MusicSync.start()
+  } catch (err) {
+    // it did not take the lights: they are the page's again
+    useSettingsStore.getState().set('musicSync', false)
+    repaintWhenLinked()
+    startAutoReconnect()
+    throw err
+  }
 }
 
-export async function stopMusicSync() {
+/** The music has the lights: they are on, and whatever effect ran is over. The driver's look stays kept (chosenLook.js). */
+function leadByMusic() {
+  useSettingsStore.getState().set('musicSync', true)
+  useLightStore.getState().setPower(true)
+  useLightStore.getState().clearMode()
+}
+
+/** @param {{touched?: boolean}} [how] touched: something was just chosen by hand, and is what goes out */
+export async function stopMusicSync({ touched = false } = {}) {
+  turns += 1
+  if (!touched) repaintWhenLinked()
   useSettingsStore.getState().set('musicSync', false)
   try {
     await MusicSync.stop()
   } catch {
-    /* Phone Server gone: nothing holds the controller */
+    /* nothing holds the controller */
   }
-  await new Promise((r) => setTimeout(r, HANDOVER_MS))
-  if (useSettingsStore.getState().autoReconnect) {
+  if (getTransport().selfHealing) {
+    reachForLights()
+  } else if (useSettingsStore.getState().autoReconnect) {
     startAutoReconnect()
   } else {
     try {
@@ -115,6 +159,13 @@ export async function stopMusicSync() {
   }
 }
 
+// A colour, a mood, an effect, the power: reaching for any of them takes the lights back
+onHandsOn(async () => {
+  const off = stopMusicSync({ touched: true })
+  useUiStore.getState().showToast('Music Sync off', 'info')
+  await off
+})
+
 /** Bring Afterglow up again without changing who has the lights. */
 export async function openAfterglow() {
   await MusicSync.open()
@@ -123,11 +174,10 @@ export async function openAfterglow() {
 // The car screen (Android Auto) turns Music Sync on and off too, natively, with no page running
 // (android/.../MusicSyncBridge.java). The native side is the truth; the page keeps in step with it.
 let following = null
-let reconnectOwed = false
 
 /**
  * Keep the page in step with the car screen: once at start (resolving when done, so the app
- * reconnects only after knowing whether Afterglow has the lights), whenever the app comes back to
+ * reconnects only after knowing whether Music Sync has the lights), whenever the app comes back to
  * the front, and as the car changes it while the page runs.
  */
 export function followMusicSyncElsewhere() {
@@ -143,11 +193,8 @@ export function followMusicSyncElsewhere() {
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return
-    check().then(() => {
-      if (!reconnectOwed || useSettingsStore.getState().musicSync) return
-      reconnectOwed = false
-      startAutoReconnect()
-    })
+    // back in front: in step with the car again, and linked again if it was let go or lost meanwhile
+    check().then(startAutoReconnect)
   })
   following = hydrated().then(check)
   return following
@@ -165,8 +212,14 @@ function hydrated() {
 }
 
 async function check() {
+  if (turning) return // it is being switched on right here
+  const asked = turns
   try {
     const r = await MusicSync.state()
+    if (asked !== turns) {
+      await check() // switched here meanwhile: that answer is from before
+      return
+    }
     if (r?.known === false) {
       // nothing written down natively yet (just updated): the page's setting is the truth; share it
       await MusicSync.remember({ on: !!useSettingsStore.getState().musicSync })
@@ -181,33 +234,18 @@ async function check() {
 async function align(on, by) {
   const settings = useSettingsStore.getState()
   if (on && !settings.musicSync) {
-    // the car handed Afterglow the lights: let go, and don't take them back
+    // the car turned Music Sync on: let go, and don't take the lights back
     ambient.stop('music-sync')
     stopAutoReconnect()
-    settings.set('musicSync', true)
+    leadByMusic()
     try {
       await controller.disconnect()
     } catch {
       /* already apart */
     }
   } else if (!on && settings.musicSync) {
+    // the other screen turned it off, and paints what comes next: this one only follows
     settings.set('musicSync', false)
-    // Turned off in the car, which is setting the lights itself: reconnecting now would snatch the
-    // controller from it. The phone takes them back once the car has let go (it does after 20 s
-    // idle), and only while the phone is in front; otherwise when it is next.
-    if (by === 'car') {
-      reconnectOwed = true
-      setTimeout(() => {
-        if (!reconnectOwed || document.visibilityState !== 'visible') return
-        if (useSettingsStore.getState().musicSync) return
-        reconnectOwed = false
-        startAutoReconnect()
-      }, CAR_LETS_GO_MS)
-    } else if (settings.autoReconnect) {
-      startAutoReconnect()
-    }
+    startAutoReconnect()
   }
 }
-
-/** The car screen's link closes after 20 s with nothing to send (car/LightsController.java). */
-const CAR_LETS_GO_MS = 25_000

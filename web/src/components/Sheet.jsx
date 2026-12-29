@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { useUiStore } from '../state/uiStore'
 import { useBreakpoint } from '../hooks/useBreakpoint'
 import {
   armDrag,
   exitDuration,
+  exitEasing,
   rubberBand,
   sheetDragOutcome,
   velocityFrom,
@@ -57,6 +58,14 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
   useEffect(() => {
     closeRef.current = onClose
   }, [onClose])
+
+  // A leaving sheet is a picture of a sheet, so it goes on showing what it
+  // showed when it was dismissed. Callers often clear the very state a sheet
+  // reads as they close it: "Delete this look?" lost the look's name from
+  // between its quotation marks for the whole of its exit.
+  const last = useRef({ title, children, footer })
+  if (open) last.current = { title, children, footer }
+  const shown = open ? { title, children, footer } : last.current
 
   // Stop the page behind the sheet scrolling. Save and restore rather than
   // blanking, so stacked sheets and any pre-existing value survive.
@@ -167,9 +176,15 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
       if (!inHandle) return
 
       // The entrance animation fills forwards, which pins transform and would
-      // silently defeat every inline value we set below.
+      // silently defeat every inline value we set below. (Handed back when the
+      // sheet leaves: see the layout effect on `leaving`.)
       node.style.animation = 'none'
-      if (scrim.current) scrim.current.style.animation = 'none'
+      if (scrim.current) {
+        scrim.current.style.animation = 'none'
+        // Under a finger the dim tracks the drag exactly, and takes taps again
+        scrim.current.classList.remove('is-following')
+        scrim.current.style.pointerEvents = ''
+      }
 
       // Catch a sheet that is still settling or leaving.
       if (closeTimer.current) {
@@ -235,6 +250,9 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
       const offset = d.samples[d.samples.length - 1]?.y ?? 0
       const velocity = velocityFrom(d.samples)
       const outcome = sheetDragOutcome({ offset, velocity, sheetHeight: d.height })
+      // The exit's timing lives on the layer, so the panel and the dim behind
+      // it read the same values and move as one.
+      const layer = node.parentElement
 
       if (outcome === 'settle') {
         if (reduceMotion()) {
@@ -242,11 +260,23 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
           if (scrim.current) scrim.current.style.opacity = ''
           return
         }
+        layer?.style.removeProperty('--sheet-exit')
+        layer?.style.removeProperty('--sheet-exit-ease')
         node.classList.add('is-settling')
         node.style.transform = ''
-        if (scrim.current) scrim.current.style.opacity = ''
-        const done = () => node.classList.remove('is-settling')
-        node.addEventListener('transitionend', done, { once: true })
+        if (scrim.current) {
+          // Back to full with the panel, not in one frame
+          scrim.current.classList.add('is-following')
+          scrim.current.style.opacity = ''
+        }
+        // The panel's own transition only: one from a child (the colour
+        // handles glide on transform too) bubbles up here as well.
+        const done = (ev) => {
+          if (ev.target !== node) return
+          node.removeEventListener('transitionend', done)
+          node.classList.remove('is-settling')
+        }
+        node.addEventListener('transitionend', done)
         return
       }
 
@@ -256,33 +286,60 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
       }
 
       const ms = exitDuration(offset, velocity, d.height)
-      node.style.setProperty('--sheet-exit', `${Math.round(ms)}ms`)
+      const travel = d.height + 40 - offset
+      layer?.style.setProperty('--sheet-exit', `${Math.round(ms)}ms`)
+      layer?.style.setProperty('--sheet-exit-ease', exitEasing(travel, velocity, ms))
       node.classList.add('is-dismissing')
       node.style.transform = `translateY(${d.height + 40}px)`
-      if (scrim.current) scrim.current.style.opacity = '0'
+      if (scrim.current) {
+        scrim.current.classList.add('is-following')
+        scrim.current.style.opacity = '0'
+        // See-through from here on, so it must not take the tap meant for the
+        // page behind it. The panel itself can still be caught mid-flight.
+        scrim.current.style.pointerEvents = 'none'
+      }
 
       let fired = false
+      const onEnd = (ev) => {
+        if (ev.target === node && ev.propertyName === 'transform') finish()
+      }
       const finish = () => {
         if (fired) return
         fired = true
+        node.removeEventListener('transitionend', onEnd)
         closeTimer.current = null
         // The panel is already off screen; the unmount must not animate again.
         draggedOut.current = true
         closeRef.current?.()
       }
-      node.addEventListener(
-        'transitionend',
-        (ev) => {
-          if (ev.propertyName === 'transform') finish()
-        },
-        { once: true },
-      )
+      node.addEventListener('transitionend', onEnd)
       // transitionend can be dropped (and never fires in jsdom) — the sheet
       // must still close.
       closeTimer.current = setTimeout(finish, ms + 80)
     },
     [paint],
   )
+
+  // A drag, or only a touch on the handle, parks inline styles on the panel
+  // and the dim: animation: none, a transform, an opacity. Inline style
+  // outranks the stylesheet, so left there they silently defeat the exit. The
+  // sheet stood frozen and untappable for the length of its timer, then cut.
+  // Hand both back before the first frame of the exit. A flick is the
+  // exception: it is already carrying the panel out.
+  useLayoutEffect(() => {
+    if (!leaving) return
+    const node = panel.current
+    if (!node || node.classList.contains('is-dismissing')) return
+    node.style.animation = ''
+    node.style.transform = ''
+    node.classList.remove('is-settling')
+    const dim = scrim.current
+    if (!dim) return
+    dim.style.animation = ''
+    dim.style.opacity = ''
+    dim.style.pointerEvents = ''
+    dim.classList.remove('is-following')
+  }, [leaving])
 
   // Hold the sheet on screen for the length of its exit, then drop it.
   useEffect(() => {
@@ -291,6 +348,10 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
         clearTimeout(exitTimer.current)
         exitTimer.current = null
       }
+      // A flick whose close was overtaken (Escape pressed mid-flight) can leave
+      // this set, and the next ordinary close would then be cut. Opening is
+      // always a clean start.
+      draggedOut.current = false
       setVisible(true)
       setLeaving(false)
       return undefined
@@ -340,7 +401,7 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
         ref={panel}
         className="sheet glass-sheet"
         {...(leaving ? null : { role: 'dialog', 'aria-modal': 'true' })}
-        aria-label={title}
+        aria-label={shown.title}
         tabIndex={-1}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -349,13 +410,13 @@ export default function Sheet({ open, title, onClose, children, footer, anchor =
       >
         <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
-          <h2 className="sheet-title">{title}</h2>
+          <h2 className="sheet-title">{shown.title}</h2>
           <button type="button" className="sheet-close pressable" onClick={onClose} aria-label="Close">
             <Icon name="close" size={20} />
           </button>
         </div>
-        <div className="sheet-body">{children}</div>
-        {footer ? <div className="sheet-foot">{footer}</div> : null}
+        <div className="sheet-body">{shown.children}</div>
+        {shown.footer ? <div className="sheet-foot">{shown.footer}</div> : null}
       </div>
     </div>
   )

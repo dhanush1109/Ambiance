@@ -201,16 +201,40 @@ Mic off Type A: `<040500>` = `3C 30 34 30 35 30 30 3E`
 
 ---
 
-## Custom palette (Type B only)
+## Custom palette
 
-`zidingyiFragment` writes a longer frame:
+Type B (`zidingyiFragment`):
 
 ```
 3E  35|36  0M  RRGGBB × 8 colors  E3
 hdr  RGB|atm  mode                 tail
 ```
 
-Not required for static color / power / brightness.
+Type A has them too, in two steps: a short frame picks the kind, a long one (56 bytes, so the link needs
+an MTU of at least 59) carries eight colours, empty slots `000000`.
+
+| Page | Kind, `<52 0M>` / `<51 0M>` | Palette |
+|---|---|---|
+| Magic (should be zone 1) | `<5200>` Magic, `01` Trails, `02` Flow, `03` Chasing, `04` Stack, `05` Curtain, `06` Fade, `07` Gradient | `<2e0a0M` + 8 × `rrggbb` + `>` |
+| RGB (should be zone 2) | `<5102>` Breath, `03` Gradient, `06` Flash, `01` Rhythm (sound, by its name) | `<370a0M` + 8 × `rrggbb` + `>` |
+
+Ambiance does not send these yet; `tools/car-check.py` tries Rhythm once, to see what it does.
+
+---
+
+## Other Type A frames
+
+- **Speed** `<3e0N>` (RGB) and `<0b0N>` (Symphony): the vendor's sliders run 1–10 (`a` for 10), never 0.
+- **Direction** (Symphony): forward `<0c00>`, reverse `<0c01>`. Welcome colours `<3800>`–`<3809>`.
+- **The microphone's off, `<040500>`, is never sent by itself.** The vendor's button only flips a number on
+  the phone, so a dark icon there does not prove the mode is off. Ambiance sends it before the first colour
+  or effect on every new link.
+- **Never send the installer's page.** Enter `<2101>`, leave `<2100>`; model switches `<20…>` (16 bits); LED
+  counts `<0F0ddd>`, `<130ddd>`, `<1D0ddd>`; wiring side `<2f0x>`, `<230x>`, `<2d0x>`; factory reset `<4200>`.
+  The values the vendor's app shows there are the phone's own, not the controller's, so one tap can overwrite
+  the installer's setup. `lights/LightRules.kt` lets only everyday commands through, and a test holds it to that.
+- The app writes FFE2 without asking for an answer where the channel offers that, one frame per tap, with no
+  queue. It listens on FFE1 and throws away whatever comes. Nothing about the controller's state can be read.
 
 ---
 

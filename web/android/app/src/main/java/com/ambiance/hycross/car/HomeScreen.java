@@ -15,18 +15,21 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.ambiance.hycross.MusicSyncBridge;
+import com.ambiance.hycross.lights.LightsLink;
 
 import java.util.ArrayList;
 
 /**
  * The first thing the driver sees: everything the phone app does, one tap away.
  *
- * Music Sync (the cabin following Afterglow, in the Phone Server app), moods,
+ * Music Sync (the cabin following the music, with Afterglow), moods,
  * colours and brightness, the animations, the looks saved on the phone, and
  * the dash cam, with the lights' on and off at the top. Six rows: what a head
  * unit shows in one list.
  */
 final class HomeScreen extends Screen implements DefaultLifecycleObserver {
+
+    private static final String NEEDS_ACCESS = "When parked, open Ambiance on your phone to allow it to see your music";
 
     /** The phone changed Music Sync: show it. */
     private final MusicSyncBridge.Listener onMusicSync = (on, by) -> invalidate();
@@ -39,6 +42,7 @@ final class HomeScreen extends Screen implements DefaultLifecycleObserver {
     @Override
     public void onStart(@NonNull LifecycleOwner owner) {
         MusicSyncBridge.addListener(onMusicSync);
+        CarLights.show(getCarContext());
         invalidate(); // saved looks and Music Sync may have changed on the phone
     }
 
@@ -49,15 +53,14 @@ final class HomeScreen extends Screen implements DefaultLifecycleObserver {
 
     @Override
     public void onDestroy(@NonNull LifecycleOwner owner) {
-        // the car app is closing: hand the controller back to the phone
-        CarLights.letGo();
+        CarLights.leave(getCarContext()); // the car app is closing
     }
 
     @NonNull
     @Override
     public Template onGetTemplate() {
         CarContext ctx = getCarContext();
-        boolean installed = MusicSyncBridge.installed(ctx);
+        boolean access = MusicSyncBridge.hasAccess(ctx);
         boolean syncing = MusicSyncBridge.isOn(ctx);
         int saved = SavedLooks.read(ctx).size();
         CarCatalog catalog = CarCatalog.get(ctx);
@@ -67,8 +70,8 @@ final class HomeScreen extends Screen implements DefaultLifecycleObserver {
         Row musicSync = new Row.Builder()
                 .setTitle("Music Sync")
                 .addText(syncing ? "On: the cabin takes each song's colours and moves with its beats"
-                        : installed ? "Let the cabin follow the music, with Afterglow"
-                        : "Needs the Phone Server app (Afterglow) on your phone")
+                        : access ? "Let the cabin follow the music"
+                        : NEEDS_ACCESS)
                 .setToggle(new Toggle.Builder(this::musicSync).setChecked(syncing).build())
                 .build();
 
@@ -126,17 +129,16 @@ final class HomeScreen extends Screen implements DefaultLifecycleObserver {
     private void musicSync(boolean on) {
         CarContext ctx = getCarContext();
         if (on) {
-            if (!MusicSyncBridge.installed(ctx)) {
-                CarToast.makeText(ctx, "Music Sync needs the Phone Server app on your phone", CarToast.LENGTH_LONG).show();
+            if (!MusicSyncBridge.hasAccess(ctx)) {
+                CarToast.makeText(ctx, NEEDS_ACCESS, CarToast.LENGTH_LONG).show();
                 invalidate();
                 return;
             }
-            // the controller takes one link: the car's own goes first
-            CarLights.letGo();
-            MusicSyncBridge.takeFromCar(ctx);
-            CarToast.makeText(ctx, "Music Sync on · open Afterglow to see it", CarToast.LENGTH_LONG).show();
+            MusicSyncBridge.start(ctx, MusicSyncBridge.BY_CAR);
+            CarToast.makeText(ctx, "Music Sync on · the cabin follows the music", CarToast.LENGTH_SHORT).show();
         } else {
-            MusicSyncBridge.release(ctx, MusicSyncBridge.BY_CAR);
+            MusicSyncBridge.stop(ctx, MusicSyncBridge.BY_CAR);
+            LightsLink.showAgain(); // the look from before the music
             CarToast.makeText(ctx, "Music Sync off · the lights are yours", CarToast.LENGTH_SHORT).show();
         }
         invalidate();

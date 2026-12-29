@@ -24,7 +24,7 @@
   display: flex;
   flex-direction: column;
   /* iOS sheet curve — decelerates into place, then settles */
-  animation: sheet-up 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: sheet-up var(--dur-slow) var(--ease-drawer) both;
 }
 
 @keyframes sheet-up {
@@ -32,30 +32,38 @@
   to { transform: none; opacity: 1; }
 }
 
-html[data-platform='ios'] .sheet {
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+/* A full-height slide earns the longer run on iOS. Scoped to the phone: at
+   900px and up the sheet is a dialog that only scales by 3%, and unscoped this
+   rule outranked the dialog's own timing. */
+@media (max-width: 899px) {
+  html[data-platform='ios'] .sheet {
+    animation-duration: 480ms;
+  }
 }
 
 /* Closing. Every way out of a sheet except the flick used to unmount on the
    spot; this is that missing half. It leaves accelerating, the way the
-   flick-dismiss does, rather than mirroring the soft entrance. */
+   flick-dismiss does, rather than mirroring the soft entrance, and by the same
+   road: all the way down. (It used to sink 14% and fade, so the accelerating
+   curve was really shaping a fade: almost nothing for the first 100ms, then
+   everything at once.) */
 /* A sheet on its way out must not swallow the tap meant for what is behind it */
 .sheet-layer.is-leaving {
   pointer-events: none;
 }
 
 .sheet-layer.is-leaving .sheet {
-  animation: sheet-down var(--dur) cubic-bezier(0.3, 0, 1, 1) both;
+  animation: sheet-down var(--dur) var(--ease-exit) both;
 }
 
+/* The dim clears from the first frame: that is what answers the tap */
 .sheet-layer.is-leaving .sheet-scrim {
-  animation: amb-fade var(--dur) var(--ease) reverse both;
+  animation: amb-fade-out var(--dur) var(--ease) both;
 }
 
 @keyframes sheet-down {
-  from { transform: none; opacity: 1; }
-  to { transform: translateY(14%); opacity: 0; }
+  from { transform: none; }
+  to { transform: translateY(100%); }
 }
 
 /* The drag zone. Claiming the gesture here keeps the WebView from turning a
@@ -88,9 +96,15 @@ html[data-platform='ios'] .sheet {
   transition: transform var(--dur) var(--ease-spring);
 }
 
-/* Leaves accelerating, over a duration matched to the flick that sent it */
+/* Leaves over a duration matched to the flick that sent it, on a curve that
+   starts at the finger's own speed (sheetDrag.js exitEasing) */
 .sheet.is-dismissing {
-  transition: transform var(--sheet-exit, 240ms) cubic-bezier(0.3, 0, 1, 1);
+  transition: transform var(--sheet-exit, var(--dur)) var(--sheet-exit-ease, var(--ease-exit));
+}
+
+/* On release the dim follows the panel, instead of jumping to where it ends */
+.sheet-scrim.is-following {
+  transition: opacity var(--sheet-exit, var(--dur)) var(--sheet-exit-ease, var(--ease));
 }
 
 /* A sheet's own scrolling must not chain out to the page behind it */
@@ -144,6 +158,16 @@ html[data-platform='ios'] .sheet {
     width: min(520px, 92vw);
     border-radius: var(--r-xl);
     padding-bottom: var(--s5);
+    /* A dialog that only scales by 3% does not need the drawer's long run */
+    animation-duration: var(--dur);
+    animation-timing-function: var(--ease);
+  }
+
+  /* Nothing leaves the screen here: the dialog fades in place, so it goes on
+     the ordinary curve, and quicker than it came */
+  .sheet-layer.is-leaving .sheet {
+    animation-duration: var(--dur-fast);
+    animation-timing-function: var(--ease);
   }
 
   /* No drag on the tablet dialog, so no handle promising one */
@@ -183,7 +207,7 @@ html[data-platform='ios'] .sheet {
 
   /* Back toward the control that opened it */
   .sheet-layer.is-anchored.is-leaving .sheet {
-    animation: sheet-unpop var(--dur) var(--ease) both;
+    animation: sheet-unpop var(--dur-fast) var(--ease) both;
   }
 
   @keyframes sheet-unpop {

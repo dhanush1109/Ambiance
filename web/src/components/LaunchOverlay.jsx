@@ -167,6 +167,19 @@ export default function LaunchOverlay() {
     el.addEventListener('error', onError)
 
     const attemptPlay = () => {
+      // The saved Reduce motion setting reaches the store after first paint on
+      // a device (its storage answers asynchronously), so `skip`, decided at
+      // mount, cannot see it, and someone who had switched motion off still
+      // got the whole video. This is the last moment to honour it: only the
+      // flat black plate has been shown so far, so leaving here cuts no fade.
+      // Once playback has been asked for, the rule above stands: a change
+      // mid-flight never removes the overlay.
+      if (!cancelled && useSettingsStore.getState().reduceMotion) {
+        useLaunchStore.getState().release()
+        setGone(true)
+        return
+      }
+
       // No autoPlay attribute — this explicit call is the only thing that
       // starts playback, which is what makes HOLD_MS an actual hold rather
       // than a delay racing a decode the WebView already began on its own.

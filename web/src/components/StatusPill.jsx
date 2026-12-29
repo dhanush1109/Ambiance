@@ -1,6 +1,7 @@
 import Icon from './Icon'
 import { useConnectionStore } from '../state/connectionStore'
 import { useUiStore } from '../state/uiStore'
+import { useSettingsStore } from '../state/settingsStore'
 import { controller } from '../services/controller'
 import { PINNED_DEVICE } from '../config/device'
 import './StatusPill.css'
@@ -13,23 +14,29 @@ const LOOK = {
   connected: { text: 'Connected', tone: 'ok', icon: 'check' },
   reconnecting: { text: 'Reconnecting…', tone: 'busy', icon: 'refresh' },
   error: { text: 'Connection failed', tone: 'bad', icon: 'alert' },
+  // Music Sync has the lights: not a fault, and nothing to connect
+  music: { text: 'Following the music', tone: 'ok', icon: 'music' },
 }
 
 export default function StatusPill({ micro = false }) {
-  const status = useConnectionStore((s) => s.status)
+  const link = useConnectionStore((s) => s.status)
+  const musicSync = useSettingsStore((s) => s.musicSync)
+  const status = musicSync ? 'music' : link
   const device = useConnectionStore((s) => s.device)
   const showToast = useUiStore((s) => s.showToast)
 
   const look = LOOK[status] ?? LOOK.idle
-  const connected = status === 'connected'
+  const connected = status === 'connected' || musicSync
   const busy = status === 'connecting' || status === 'scanning' || status === 'reconnecting'
   const label = micro
     ? connected
-      ? 'On'
+      ? musicSync
+        ? 'Music'
+        : 'On'
       : busy
         ? '…'
         : 'Off'
-    : connected
+    : link === 'connected' && !musicSync
       ? device?.name || PINNED_DEVICE.name
       : look.text
 
@@ -56,7 +63,7 @@ export default function StatusPill({ micro = false }) {
               ? `Connected to ${PINNED_DEVICE.name}`
               : `Not connected. Connect to ${PINNED_DEVICE.name}`,
           }
-        : { role: 'status', 'aria-label': connected ? `Connected to ${device?.name || PINNED_DEVICE.name}` : look.text })}
+        : { role: 'status', 'aria-label': connected && !musicSync ? `Connected to ${device?.name || PINNED_DEVICE.name}` : look.text })}
     >
       {/* Keyed on tone so the dot pops when the link state actually changes */}
       <span key={look.tone} className="statuspill-dot" aria-hidden="true" />

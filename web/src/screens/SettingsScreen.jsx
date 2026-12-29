@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import Icon from '../components/Icon'
 import Card from '../components/Card'
+import CarInstallCard from '../components/CarInstallCard'
+import LightsCheckCard from '../components/LightsCheckCard'
+import VoiceCard from '../components/VoiceCard'
+import SmartCard from '../components/SmartCard'
+import { BUILD } from '../services/build'
 import { useSettingsStore, SETTING_META } from '../state/settingsStore'
 import { useConnectionStore, isConnected } from '../state/connectionStore'
 import { useUiStore } from '../state/uiStore'
 import { controller } from '../services/controller'
+import { glideRef } from '../services/glide'
 import { haptics } from '../services/haptics'
 import { transportKind } from '../services/transport'
 import { PINNED_DEVICE, ENFORCE_PIN } from '../config/device'
@@ -33,6 +39,11 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false)
 
   const connect = async () => {
+    // Music Sync has the lights: connecting means wanting them back
+    if (settings.musicSync) {
+      controller.handsOn()
+      return
+    }
     setBusy(true)
     try {
       await controller.connectPinned()
@@ -68,13 +79,15 @@ export default function SettingsScreen() {
     }
   }
 
+  // glideRef: when Advanced opens or closes, or the Android Auto card arrives,
+  // the sections below glide to their new place (services/glide.js).
   return (
-    <div className="screen">
+    <div className="screen" ref={glideRef}>
       <h1 className="screen-title">Settings</h1>
       <p className="screen-sub">Your controller, and how Ambiance behaves.</p>
 
       {/* ---------------- pinned device ---------------- */}
-      <Card raise className="pinned">
+      <Card raise className={`pinned${busy ? ' is-busy' : ''}`}>
         <div className="pinned-head">
           <Icon name="car" size={22} className="pinned-icon" />
           <div>
@@ -82,7 +95,7 @@ export default function SettingsScreen() {
             <p className="pinned-mac tnum">{PINNED_DEVICE.mac}</p>
           </div>
           <span className={`pinned-status${connected ? ' is-on' : ''}`}>
-            {connected ? 'Connected' : status === 'reconnecting' ? 'Reconnecting' : 'Offline'}
+            {connected ? 'Connected' : settings.musicSync ? 'Music Sync' : status === 'reconnecting' ? 'Reconnecting' : 'Offline'}
           </span>
         </div>
 
@@ -98,13 +111,23 @@ export default function SettingsScreen() {
             onClick={connect}
             disabled={busy || connected}
           >
-            {busy ? 'Working…' : 'Connect by MAC'}
+            {busy ? 'Working…' : settings.musicSync ? 'Take the lights back' : 'Connect by MAC'}
           </button>
           <button type="button" className="btn" onClick={disconnect} disabled={busy || !connected}>
             Disconnect
           </button>
         </div>
       </Card>
+
+      <section className="section">
+        <VoiceCard />
+      </section>
+      <section className="section">
+        <LightsCheckCard />
+      </section>
+      <CarInstallCard />
+
+      <SmartCard />
 
       {/* ---------------- preferences ---------------- */}
       <section className="section">
@@ -215,6 +238,7 @@ export default function SettingsScreen() {
           <p>
             <b>Ambiance</b> controls the 19-piece ambient LED kit in your Innova Hycross.
           </p>
+          <p className="tnum">Version of {BUILD}</p>
           <p>
             The controller groups those pieces into three zones and cannot address them
             individually: <b>Front cabin</b> covers the dash strips, vent rings and all four door

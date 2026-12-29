@@ -24,3 +24,8 @@ ambient_light.json
 *.log
 .DS_Store
 Thumbs.db
+Car check report.txt
+tools/car-sim/*.log
+tools/car-sim/*.txt
+tools/car-sim/*.err
+tools/car-sim/lights.json

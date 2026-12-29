@@ -1,0 +1,22 @@
+.offer {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  animation: amb-rise var(--dur) var(--ease) backwards;
+}
+
+.offer-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--c1) 50%, var(--c2) 50%);
+}
+
+.offer-row {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}

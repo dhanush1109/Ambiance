@@ -201,17 +201,30 @@ export function payloadRgbMode(hw, select) {
   return hexToBytes(prefix + dec2(extra) + '3E');
 }
 
-/** UI speed is 1 (slowest) … 6 (fastest). Firmware is still 0..10. */
+/**
+ * The controller's own microphone (Type A `<040501>` / `<040500>`): on, the lights move with any
+ * sound in the cabin. The vendor's app never sends "off" by itself. Type B has no "off": another
+ * scene or colour ends it.
+ *
+ * @param {'A'|'B'|string} hw
+ * @param {boolean} on
+ */
+export function payloadMic(hw, on) {
+  if (hw === 'B') return on ? payloadScene('B', 'music') : payloadPower('B', true);
+  return asciiFrame(on ? SCENES_A.music : '040500');
+}
+
+/** UI speed is 1 (slowest) … 6 (fastest). The firmware takes 0..10. */
 export const SPEED_UI_MIN = 1
 export const SPEED_UI_MAX = 6
 
 /**
- * Spread 1–6 across the box's full 0–10 range so each step is a real jump:
- * 1 → 0 (crawl), 6 → 10 (sprint).
+ * Spread 1–6 across 1–10, so each step is a real jump. Not from 0: the vendor's
+ * slider starts at 1, so what the box does with 0 (stand still?) is anyone's guess.
  */
 export function uiSpeedToFirmware(ui) {
   const n = Math.max(SPEED_UI_MIN, Math.min(SPEED_UI_MAX, toInt(ui) || SPEED_UI_MIN))
-  return Math.round(((n - SPEED_UI_MIN) * 10) / (SPEED_UI_MAX - SPEED_UI_MIN))
+  return Math.round(1 + ((n - SPEED_UI_MIN) * 9) / (SPEED_UI_MAX - SPEED_UI_MIN))
 }
 
 /**
