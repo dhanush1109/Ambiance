@@ -451,7 +451,7 @@ describe('applying a card sweeps one sheen, then clears it', () => {
 
 describe('effect previews pan without a seam', () => {
   it('moves a wider child behind a window, each card at its own point of the loop', () => {
-    const { container } = render(<EffectCard index={9} name="Red-Blue Flowing" />)
+    const { container } = render(<EffectCard effect={{ index: 9, name: 'Red-Blue Flowing' }} />)
     const strip = container.querySelector('.effectcard-strip')
     const paint = strip.querySelector('.effectcard-paint')
     expect(paint).toBeTruthy()

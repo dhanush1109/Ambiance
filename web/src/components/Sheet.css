@@ -5,17 +5,34 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  /* Only what is drawn takes taps: the dim and the panel do, below. The layer
+     itself covers the whole screen, and while a flicked sheet was still flying
+     out it went on swallowing the tap meant for the page behind it. */
+  pointer-events: none;
 }
 
+/* A sheet has two poses, closed and open, and a transition between them. It was
+   keyframes, and those always start from their first frame: closed while it was
+   still rising, a sheet jumped to fully open and then left. A transition turns
+   round from wherever it is.
+
+   It is put in the page closed; data-mounted is added before the first frame
+   (arrive(), services/motion.js) and opens it. is-leaving closes it again. */
 .sheet-scrim {
   position: absolute;
   inset: 0;
   /* Measured against true black content beneath — needs to be this dense */
   background: rgba(0, 0, 0, 0.66);
-  animation: amb-fade var(--dur) var(--ease) both;
+  pointer-events: auto;
+  /* A drag on the dim moves nothing behind it */
+  touch-action: none;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
 }
 
 .sheet {
+  /* The closed pose. The tablet dialog has its own, further down. */
+  --closed: translateY(100%);
   position: relative;
   width: 100%;
   max-height: 86dvh;
@@ -23,68 +40,101 @@
   border-radius: var(--r-xl) var(--r-xl) 0 0;
   display: flex;
   flex-direction: column;
+  pointer-events: auto;
+  transform: var(--closed);
   /* iOS sheet curve — decelerates into place, then settles */
-  animation: sheet-up var(--dur-slow) var(--ease-drawer) both;
+  transition: transform var(--sheet-in, var(--dur-slow)) var(--ease-drawer);
 }
 
-@keyframes sheet-up {
-  from { transform: translateY(100%); opacity: 1; }
-  to { transform: none; opacity: 1; }
+/* The colour sheet lives inside the dock, and on a phone that is glass already.
+   Glass on glass has nothing left to blur, so the page showed through it, sharp.
+   This one is solid, in the same tones. */
+.is-anchored .sheet {
+  background-color: #0e1015;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.sheet-layer[data-mounted] .sheet-scrim {
+  opacity: 1;
+}
+
+.sheet-layer[data-mounted] .sheet {
+  transform: none;
+}
+
+/* It holds the focus when it opens (Sheet.jsx), and is no control to point at */
+.sheet:focus {
+  outline: none;
 }
 
 /* A full-height slide earns the longer run on iOS. Scoped to the phone: at
-   900px and up the sheet is a dialog that only scales by 3%, and unscoped this
-   rule outranked the dialog's own timing. */
+   900px and up the sheet is a dialog that only scales by 3%. A variable rather
+   than a duration, which would stretch the spring home and the flick as well. */
 @media (max-width: 899px) {
   html[data-platform='ios'] .sheet {
-    animation-duration: 480ms;
+    --sheet-in: 480ms;
   }
 }
 
-/* Closing. Every way out of a sheet except the flick used to unmount on the
-   spot; this is that missing half. It leaves accelerating, the way the
-   flick-dismiss does, rather than mirroring the soft entrance, and by the same
-   road: all the way down. (It used to sink 14% and fade, so the accelerating
-   curve was really shaping a fade: almost nothing for the first 100ms, then
-   everything at once.) */
 /* A sheet on its way out must not swallow the tap meant for what is behind it */
 .sheet-layer.is-leaving {
   pointer-events: none;
 }
 
+/* Closing. It leaves accelerating, the way the flick-dismiss does, rather than
+   mirroring the soft entrance, and by the same road: all the way down. */
 .sheet-layer.is-leaving .sheet {
-  animation: sheet-down var(--dur) var(--ease-exit) both;
+  transform: var(--closed);
+  transition: transform var(--dur) var(--ease-exit);
+  pointer-events: none;
 }
 
 /* The dim clears from the first frame: that is what answers the tap */
 .sheet-layer.is-leaving .sheet-scrim {
-  animation: amb-fade-out var(--dur) var(--ease) both;
-}
-
-@keyframes sheet-down {
-  from { transform: none; }
-  to { transform: translateY(100%); }
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* The drag zone. Claiming the gesture here keeps the WebView from turning a
-   downward pull into a page scroll. */
+   downward pull into a page scroll, and a held title from being selected. */
 .sheet-grab,
 .sheet-head {
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
+/* The whole strip above the header is the handle, edge to edge, up to the
+   panel's own padding. The bar is only the picture of it: 40 by 4px, it was a
+   target nobody could hit, with dead space all round. */
 .sheet-grab {
+  position: relative;
+  flex: none;
+  height: calc(var(--s3) + 4px + var(--s3));
+  margin: calc(var(--s3) * -1) calc(var(--s5) * -1) 0;
+  cursor: grab;
+}
+
+.sheet-grab::before {
+  content: '';
+  position: absolute;
+  top: var(--s3);
+  left: calc(50% - 20px);
   width: 40px;
   height: 4px;
   border-radius: 2px;
   background: var(--hairline-strong);
-  margin: 0 auto var(--s3);
-  cursor: grab;
 }
 
 .sheet.is-dragging {
   transition: none;
   will-change: transform;
+}
+
+/* Under a finger the dim tracks the drag exactly */
+.sheet-scrim.is-tracking {
+  transition: none;
 }
 
 .sheet.is-dragging .sheet-grab {
@@ -107,9 +157,20 @@
   transition: opacity var(--sheet-exit, var(--dur)) var(--sheet-exit-ease, var(--ease));
 }
 
-/* A sheet's own scrolling must not chain out to the page behind it */
-.sheet-body {
-  overscroll-behavior-y: contain;
+/* Pulled up past its place, or springing back over it, the panel lifts off the
+   bottom of the screen. This is what shows in the gap. Not under the colour
+   sheet, which stands on the dock and not on the screen's edge. */
+@media (max-width: 899px) {
+  .sheet-layer:not(.is-anchored) .sheet::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: var(--s8);
+    background: var(--glass-firm);
+    pointer-events: none;
+  }
 }
 
 .sheet-head {
@@ -134,9 +195,16 @@
   color: var(--text-muted);
 }
 
+/* It scrolls, so it clips: out to the panel's own edges, not to its padding.
+   There it cut the ring round a preset and round the name field, took the top off
+   the zone's name, and let the body slide sideways under a grey scroll bar. */
 .sheet-body {
   overflow-y: auto;
+  /* and never chains out to the page behind it */
+  overscroll-behavior-y: contain;
   flex: 1;
+  margin: calc(var(--s3) * -1) calc(var(--s5) * -1) calc(var(--s2) * -1);
+  padding: var(--s3) var(--s5) var(--s2);
 }
 
 .sheet-foot {
@@ -154,20 +222,30 @@
     align-items: center;
   }
 
+  /* A dialog fades in place, 3% smaller. Only scaling, it does not need the
+     drawer's long run. */
   .sheet {
+    --closed: scale(0.97);
     width: min(520px, 92vw);
     border-radius: var(--r-xl);
     padding-bottom: var(--s5);
-    /* A dialog that only scales by 3% does not need the drawer's long run */
-    animation-duration: var(--dur);
-    animation-timing-function: var(--ease);
+    opacity: 0;
+    transition:
+      transform var(--dur) var(--ease),
+      opacity var(--dur) var(--ease);
   }
 
-  /* Nothing leaves the screen here: the dialog fades in place, so it goes on
-     the ordinary curve, and quicker than it came */
+  .sheet-layer[data-mounted] .sheet {
+    opacity: 1;
+  }
+
+  /* Nothing leaves the screen here: the dialog recedes on the ordinary curve,
+     and quicker than it came */
   .sheet-layer.is-leaving .sheet {
-    animation-duration: var(--dur-fast);
-    animation-timing-function: var(--ease);
+    opacity: 0;
+    transition:
+      transform var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
   }
 
   /* No drag on the tablet dialog, so no handle promising one */
@@ -175,19 +253,8 @@
     display: none;
   }
 
-  @keyframes sheet-up {
-    from { transform: scale(0.97); opacity: 0; }
-    to { transform: none; opacity: 1; }
-  }
-
-  /* A centred dialog recedes rather than dropping */
-  @keyframes sheet-down {
-    from { transform: none; opacity: 1; }
-    to { transform: scale(0.97); opacity: 0; }
-  }
-
-  /* Springs from the control pane on the right, where its trigger lives,
-     instead of taking over the whole screen from the centre. */
+  /* Beside the control pane on the right, where its trigger lives, instead of
+     taking over the whole screen from the centre. */
   .sheet-layer.is-anchored {
     align-items: flex-start;
     justify-content: flex-end;
@@ -195,23 +262,27 @@
   }
 
   .sheet-layer.is-anchored .sheet {
+    /* Grows from the side its button is on, a quarter of the way down, and goes
+       back there */
+    --closed: scale(0.94);
+    transform-origin: 0 25%;
     width: min(380px, 34vw);
     margin-top: var(--s7);
-    animation: sheet-pop var(--dur) var(--ease) both;
+    /* Always whole on the screen, the car's short one too */
+    max-height: calc(100dvh - var(--s6) * 2 - var(--s7));
   }
 
-  @keyframes sheet-pop {
-    from { transform: scale(0.94) translateY(-8px); opacity: 0; }
-    to { transform: none; opacity: 1; }
+  /* No dim: it is a popover beside the car, and the car is what you are watching.
+     The layer is still there, so a tap anywhere else closes it. */
+  .sheet-layer.is-anchored .sheet-scrim {
+    background: none;
   }
+}
 
-  /* Back toward the control that opened it */
-  .sheet-layer.is-anchored.is-leaving .sheet {
-    animation: sheet-unpop var(--dur-fast) var(--ease) both;
-  }
-
-  @keyframes sheet-unpop {
-    from { transform: none; opacity: 1; }
-    to { transform: scale(0.94) translateY(-8px); opacity: 0; }
+/* A phone on its side is wide enough for the dialog and has no height to spare */
+@media (min-width: 900px) and (max-height: 500px) {
+  .sheet-layer.is-anchored .sheet {
+    margin-top: 0;
+    max-height: calc(100dvh - var(--s6) * 2);
   }
 }

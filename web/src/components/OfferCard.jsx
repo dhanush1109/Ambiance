@@ -1,4 +1,5 @@
 import { answerOffer, useSmartStore } from '../services/smart'
+import { labelFor } from '../data/effectGroups'
 import { useUiStore } from '../state/uiStore'
 import { haptics } from '../services/haptics'
 import { MOODS } from '../data/moods'
@@ -12,7 +13,7 @@ export default function OfferCard() {
   const showToast = useUiStore((s) => s.showToast)
   if (!offer) return null
   const { look } = offer
-  const name = MOODS.find((m) => m.id === look.moodId)?.name ?? look.mode?.name ?? 'this look'
+  const name = MOODS.find((m) => m.id === look.moodId)?.name ?? (labelFor(look.mode) || 'this look')
 
   const reply = (yes) => {
     haptics.tap()

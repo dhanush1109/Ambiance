@@ -65,6 +65,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- "Play blue on Car Lights", said to the steering wheel's voice button: the Car Lights app
+             (../carvoice) passes it on. Only an app signed with the same key may. -->
+        <receiver
+            android:name=".car.WishReceiver"
+            android:exported="true"
+            android:permission="com.ambiance.hycross.permission.WISH">
+            <intent-filter>
+                <action android:name="com.ambiance.hycross.WISH" />
+            </intent-filter>
+        </receiver>
+
         <!-- Afterglow on the phone, full screen -->
         <activity
             android:name=".afterglow.AfterglowActivity"
@@ -115,6 +126,10 @@
     </application>
 
     <!-- Permissions -->
+
+    <permission
+        android:name="com.ambiance.hycross.permission.WISH"
+        android:protectionLevel="signature" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 

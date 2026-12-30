@@ -216,10 +216,10 @@ const SCENARIOS = {
   async effect() {
     await controller('nr'); await app(); await until('linked', async () => (await pill()) === 'On')
     await click(byText('Effects')); await wait(700)
-    await click(`document.querySelectorAll('.effectcard')[4]`); await until('an effect runs', () => lights().effect === '040004', 3000)
+    await click(`document.querySelectorAll('.effectcard')[0]`); await until('an effect runs', () => lights().effect === '040000', 3000)
     ctl('blink'); await until('it lost its power', () => lights().dark, 4000)
-    await until('the effect comes back', () => lights().effect === '040004', 20000)
-    await click(`[...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.startsWith('Music Rhythm'))`); await wait(700)
+    await until('the effect comes back', () => lights().effect === '040000', 20000)
+    await click(`[...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === 'Music')`); await wait(700)
     await click(byText('Listen')); await until('the lights listen', () => lights().listening, 3000)
     await click(byText('Home')); await wait(400); ctl('+mic'); await wait(300)
     await mood('Ember Drift'); await until_shows('Ember Drift', 3000)

@@ -34,8 +34,7 @@
 }
 
 /* The cascade belongs to the first showing of a family. After that
-   (is-settled, EffectsScreen.jsx) a card that mounts because a search matched
-   again simply appears, instead of rising in late beside cards that never
+   (is-settled, EffectsScreen.jsx) a card that mounts again simply appears, instead of rising in late beside cards that never
    moved. And nothing below the first screenful cascades at all: it would play
    where nobody is looking. */
 .grid-effects.is-settled > .anim-rise,
@@ -43,37 +42,23 @@
   animation: none;
 }
 
-/* The line under the family switcher changes with it: the new one fades in.
-   Two lines are held on a phone, where the four blurbs do not all wrap alike
-   and everything below would otherwise shift by a line on each switch. */
-.effects-blurb {
-  animation: amb-fade var(--dur-fast) var(--ease) backwards;
+/* "Show all": the new cards rise in under the eight that were there, once */
+.grid-effects.is-settled.is-growing > .anim-rise:nth-child(n + 9):nth-child(-n + 16) {
+  animation: amb-rise var(--dur-slow) var(--ease) backwards;
 }
 
-@media (max-width: 559px) {
-  .effects-blurb {
-    min-height: calc(2 * 1.55em);
-  }
-}
-
-/* ---------------- segmented family switcher ---------------- */
-
-/* A floating segmented switcher — navigation-layer glass.
-   Two-by-two on a phone. As one nowrap row these four labels need ~470px
-   against 358px of phone, so the fourth family sat off-screen behind a hidden
-   scrollbar with nothing to suggest it existed. A grid shows all four. */
+/* A segmented switcher, in the page: the thin fill, no blur. Four short words in one row, of equal
+   width, on every phone. */
 .seg {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 3px;
   padding: 3px;
-  margin-bottom: var(--s2);
+  margin-top: var(--s4);
   border-radius: var(--r-md);
   border: 1px solid var(--lens-edge);
   background: var(--glass-thin);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
   box-shadow: inset 0 1px 0 0 var(--lens-top);
 }
 
@@ -84,15 +69,12 @@
   position: absolute;
   top: 3px;
   left: 3px;
-  width: calc(50% - 4.5px);
-  height: calc(50% - 4.5px);
+  width: calc(25% - 3.75px);
+  height: calc(100% - 6px);
   pointer-events: none;
   border-radius: 15px;
   background: var(--accent-soft);
-  transform: translate(
-    calc(var(--seg-x, 0) * (100% + 3px)),
-    calc(var(--seg-y, 0) * (100% + 3px))
-  );
+  transform: translateX(calc(var(--seg-i, 0) * (100% + 3px)));
   transition: transform var(--dur-slide) var(--ease-spring-soft);
 }
 
@@ -104,7 +86,7 @@
   gap: var(--s2);
   min-width: 0;
   min-height: 44px;
-  padding: 0 var(--s3);
+  padding: 0 var(--s1);
   /* concentric with the 18px parent minus 3px padding */
   border-radius: 15px;
   color: var(--text-muted);
@@ -124,83 +106,76 @@
   color: var(--text);
 }
 
-.seg-count {
-  font-family: var(--font-display);
-  font-size: var(--t-caps);
-  opacity: 0.7;
+/* One quiet line: what this kind feels like. It changes with the switcher, and fades in. */
+.effects-about {
+  margin: var(--s3) 0 var(--s2);
+  font-size: var(--t-label);
+  color: var(--text-muted);
+  animation: amb-fade var(--dur-fast) var(--ease) backwards;
 }
 
-/* ---------------- search ---------------- */
+/* ---------------- colours ---------------- */
 
-.search {
-  position: relative;
+/* Which colour, answered by pointing at it. Eight across on the narrowest phone, so each takes a
+   full eighth of the row and 44px of height; the dot inside is smaller. */
+.shades {
   display: flex;
-  align-items: center;
-  margin-bottom: var(--s4);
+  /* the first dot lines up with the edge of everything else */
+  margin: 0 -8px var(--s4);
 }
 
-.search-icon {
-  position: absolute;
-  left: var(--s3);
-  color: var(--text-muted);
-  pointer-events: none;
-  transition: color var(--dur-fast) var(--ease);
-}
-
-/* The field answers focus with more than its outline */
-.search:focus-within .search-icon {
-  color: var(--text);
-}
-
-.search-input {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 var(--s7) 0 calc(var(--s6) + var(--s1));
-  border-radius: var(--r-pill);
-  border: 1px solid var(--lens-edge);
-  background: var(--glass-thin);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: inset 0 1px 0 0 var(--lens-top);
-  color: var(--text);
-  font-size: var(--t-body);
-}
-
-.search-input::placeholder {
-  color: var(--text-muted);
-}
-
-.search-input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.search-clear {
-  position: absolute;
-  right: var(--s2);
+.shade {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
+  flex: 1;
+  max-width: 56px;
   height: 44px;
+  border-radius: var(--r-pill);
+}
+
+.shade-dot {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  color: var(--text-muted);
-  /* backwards: an entrance that stayed in force pinned transform, and the
-     button's press scale never showed */
-  animation: amb-pop var(--dur-fast) var(--ease) backwards;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.shade-dot.is-any {
+  background: conic-gradient(#ff2d2d, #ffd426, #26e06b, #22e0e8, #2e6bff, #a855f7, #ff5fa2, #ff2d2d);
+}
+
+/* Chosen: a ring round it, the way the colour panel marks a preset. Never the colour alone. */
+.shade::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  border: 2px solid var(--text);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.shade.is-active::after {
+  opacity: 1;
+  transform: none;
+}
+
+.shade:disabled {
+  opacity: 0.25;
+}
+
+.effects-more {
+  width: 100%;
+  margin-top: var(--s4);
 }
 
 /* ---------------- active-mode strip ---------------- */
-
-/* Section rhythm on Effects: switcher → blurb → speed group + its footer →
-   search → grid, breathing on a 16/24 beat instead of one uniform gap. */
-.effects-speed {
-  padding: var(--s4);
-  margin-bottom: 0;
-}
-
-.effects-speed-note {
-  margin-bottom: var(--s5);
-}
 
 /* The running effect, and the way back: a bar that floats above the tab bar,
    as the dock does on Home. Its slot is the end of the list, so showing and
@@ -212,14 +187,8 @@
   position: sticky;
   bottom: calc(var(--nav-h) + var(--sab) + var(--s3));
   z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
   margin-top: var(--s4);
-  padding: var(--s3) var(--s3) var(--s3) var(--s4);
-  font-size: var(--t-label);
-  color: var(--vibrant-secondary);
+  padding: var(--s3) var(--s3) var(--s1) var(--s4);
   opacity: 0;
   transform: translateY(100%);
   visibility: hidden;
@@ -242,6 +211,77 @@
     visibility 0s;
 }
 
+.effects-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 44px;
+}
+
+.effects-name {
+  min-width: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.effects-active .brightness {
+  padding-right: var(--s1);
+}
+
+/* The controller's microphone has no speed: the bar is the one row */
+.effects-active > .effects-now:last-child {
+  margin-bottom: var(--s2);
+}
+
+/* Room for one row: the name, its speed, Stop */
+@media (min-width: 700px) {
+  .effects-active {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s5);
+    padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  }
+
+  .effects-now {
+    display: contents;
+  }
+
+  .effects-now .btn {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .effects-active .brightness {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* The car's half screen is short: the cards get the room */
+@media (max-width: 699px) {
+  html[data-shell='car'] .effects-about {
+    display: none;
+  }
+
+  html[data-shell='car'] .shades {
+    margin-top: var(--s2);
+    margin-bottom: var(--s2);
+  }
+
+  html[data-shell='car'] .effectcard-strip {
+    height: 60px;
+    min-height: 60px;
+  }
+
+  html[data-shell='car'] .effects-active {
+    padding-top: var(--s1);
+    padding-bottom: 0;
+  }
+}
+
 /* Beside the rail there is no tab bar underneath to clear */
 .app-rail .effects-active {
   bottom: var(--s5);
@@ -256,7 +296,7 @@
 
 .effects-active .btn {
   min-height: 44px;
-  padding: 0 var(--s3);
+  padding: 0 var(--s4);
   font-size: var(--t-label);
   flex: none;
 }
@@ -280,17 +320,4 @@
     gap: var(--s4);
   }
 
-}
-
-/* Wide enough for one row of four: flatten the grid and the pill with it. */
-@media (min-width: 560px) {
-  .seg {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .seg-pill {
-    width: calc(25% - 3.75px);
-    height: calc(100% - 6px);
-    transform: translateX(calc(var(--seg-i, 0) * (100% + 3px)));
-  }
 }

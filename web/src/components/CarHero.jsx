@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect, useId } from 'react'
+import { memo, useMemo, useState, useEffect, useId } from 'react'
+import { labelFor } from '../data/effectGroups'
 import {
   BODY_D,
   CAR_VIEWBOX,
@@ -307,9 +308,9 @@ export default function CarHero({
           phone on its side) the running effect still shows, as it always did. */}
       <p className={`carhero-caption${activeMode ? ' is-mode' : ''}`}>
         {activeMode ? (
-          <span key={`mode-${activeMode.name}`} className="carhero-mode tick-swap" role="status">
+          <span key={`mode-${labelFor(activeMode)}`} className="carhero-mode tick-swap" role="status">
             <span className="carhero-mode-dot" aria-hidden="true" />
-            Running {activeMode.name}
+            Running {labelFor(activeMode)}
           </span>
         ) : (
           <span key="zone" className="tick-swap">
@@ -323,7 +324,7 @@ export default function CarHero({
 
 /* ------------------------------------------------------------------ */
 
-function Chrome({ shape, glassFill }) {
+const Chrome = memo(function Chrome({ shape, glassFill }) {
   const cls = `chrome-${shape.role}`
   const fill = shape.role === 'glass' ? glassFill : undefined
 
@@ -343,7 +344,7 @@ function Chrome({ shape, glassFill }) {
     return <ellipse className={cls} cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} />
   }
   return <path className={cls} d={shape.d} fill={fill} />
-}
+})
 
 function Lit({ piece, color }) {
   if (piece.kind === 'ring') {

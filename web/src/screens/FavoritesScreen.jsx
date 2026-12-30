@@ -66,6 +66,14 @@ export default function FavoritesScreen() {
     freshTimer.current = setTimeout(() => setFreshId(null), NEW_MS)
   }
 
+  // The Save button, and Enter on the keyboard
+  const saveName = () => {
+    haptics.tap()
+    rename(renaming.id, draft)
+    setRenaming(null)
+    showToast('Renamed', 'ok')
+  }
+
   // Re-inserting the row that holds the focused arrow drops keyboard focus on
   // the floor, and these arrows are the keyboard's way to reorder. Put it back.
   const refocus = useRef(null)
@@ -160,16 +168,7 @@ export default function FavoritesScreen() {
             <button type="button" className="btn" onClick={() => setRenaming(null)}>
               Cancel
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                haptics.tap()
-                rename(renaming.id, draft)
-                setRenaming(null)
-                showToast('Renamed', 'ok')
-              }}
-            >
+            <button type="button" className="btn btn-primary" onClick={saveName}>
               Save
             </button>
           </>
@@ -183,6 +182,13 @@ export default function FavoritesScreen() {
             onChange={(e) => setDraft(e.target.value)}
             maxLength={40}
             autoFocus
+            // The keyboard's own key says Done, and does what Save does
+            enterKeyHint="done"
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              saveName()
+            }}
           />
         </label>
       </Sheet>

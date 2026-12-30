@@ -1,0 +1,14 @@
+// "Car Lights": the steering wheel's voice button for Ambiance (README in the manifest)
+apply plugin: 'com.android.application'
+
+android {
+    namespace "com.ambiance.voicekey"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.ambiance.voicekey"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode ((new Date().format("yyMMddHHmm") as long).intdiv(10) as int)
+        versionName "1.0 (" + new Date().format("d MMM yyyy, HH:mm") + ")"
+    }
+}

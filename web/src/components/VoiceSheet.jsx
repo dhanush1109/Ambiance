@@ -5,7 +5,11 @@ import { answerTeach, fetchLanguage, openVoice, pick, stopTalking, talk, type, u
 import { useUiStore } from '../state/uiStore'
 import { isCarShell } from '../services/carShell'
 import { haptics } from '../services/haptics'
+import { arrive, motionAllowed } from '../services/motion'
 import './VoiceSheet.css'
+
+/** How long the "Remember a phrase" question takes to leave. Matches --dur-fast in the stylesheet. */
+const TEACH_EXIT_MS = 140
 
 const EXAMPLES = ['Make it blue', 'Aage laal, peeche neela', 'Thoda kam karo', 'Something romantic', 'Sunset by the sea', 'Follow the music', 'Not green', 'Go back']
 
@@ -20,13 +24,16 @@ const TROUBLE = {
 
 /** What is said to the lights, and what they made of it. */
 export default function VoiceSheet() {
-  const { open, phase, level, text, reply, choices, why, can, teach } = useVoiceStore()
+  const { open, phase, level, text, reply, failed, choices, why, can, teach } = useVoiceStore()
   const inCar = isCarShell()
+  // The microphone has the floor: nothing to type or choose yet
+  const listening = phase === 'listening' || phase === 'thinking'
+  const sorry = phase === 'done' && failed
 
   return (
     <>
       <Sheet open={open} title="Tell the lights" onClose={stopTalking}>
-        <div className={`voice is-${phase}`} aria-live="polite">
+        <div className={`voice is-${phase}${sorry ? ' is-sorry' : ''}`} aria-live="polite">
           <button
             type="button"
             className="voice-mic"
@@ -34,11 +41,15 @@ export default function VoiceSheet() {
             aria-label={phase === 'listening' ? 'Stop listening' : 'Speak'}
             onClick={talk}
           >
-            <Icon name={phase === 'done' ? 'check' : 'mic'} size={30} />
+            {/* A check only for what was done */}
+            <Icon name={sorry ? 'alert' : phase === 'done' ? 'check' : 'mic'} size={30} />
           </button>
 
           <p key={headline(phase, reply, why)} className="voice-head tick-swap">{headline(phase, reply, why)}</p>
-          {text ? <p className="voice-text">“{text}”</p> : null}
+          {/* The line is there from the start, empty, and the row to type in keeps
+              its place: the sheet stands on the bottom of the screen, so each of
+              them coming or going moved the microphone and the answer. */}
+          {text || listening ? <p className="voice-text">{text ? `“${text}”` : '\u00a0'}</p> : null}
 
           {phase === 'trouble' ? <p className="voice-note">{TROUBLE[why]?.[1] ?? TROUBLE.failed[1]}</p> : null}
           {phase === 'trouble' && why === 'language' && !inCar ? <Languages can={can} /> : null}
@@ -59,7 +70,7 @@ export default function VoiceSheet() {
             </div>
           ) : null}
 
-          {!inCar && phase !== 'listening' && phase !== 'thinking' ? <TypeIt /> : null}
+          {inCar ? null : <TypeIt />}
         </div>
       </Sheet>
       <Teach teach={teach} />
@@ -150,9 +161,27 @@ function Teach({ teach }) {
     const t = setTimeout(() => answerTeach(false), 9000)
     return () => clearTimeout(t)
   }, [teach])
-  if (!teach) return null
+
+  // Held for its exit, the way a toast is (Toast.jsx)
+  const [shown, setShown] = useState(!!teach)
+  useEffect(() => {
+    if (teach) {
+      setShown(true)
+      return undefined
+    }
+    const t = setTimeout(() => setShown(false), motionAllowed() ? TEACH_EXIT_MS : 0)
+    return () => clearTimeout(t)
+  }, [teach])
+
+  if (!teach && !shown) return null
   return (
-    <div className="voice-teach glass-dock" role="dialog" aria-label="Remember a phrase">
+    <div
+      ref={arrive}
+      className={`voice-teach glass-dock${teach ? '' : ' is-leaving'}`}
+      // on its way out it is a picture of a question, not one
+      {...(teach ? { role: 'dialog' } : { 'aria-hidden': 'true' })}
+      aria-label="Remember a phrase"
+    >
       <p>Show this look when you say “{last.current.text}”?</p>
       <div className="voice-teach-row">
         <button type="button" className="btn" onClick={() => { haptics.tap(); answerTeach(false) }}>No</button>

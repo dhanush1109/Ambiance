@@ -46,7 +46,8 @@
 
 .voice.is-ready .voice-mic,
 .voice.is-unsure .voice-mic,
-.voice.is-trouble .voice-mic {
+.voice.is-trouble .voice-mic,
+.voice.is-sorry .voice-mic {
   background: var(--fill-2);
 }
 
@@ -78,6 +79,12 @@
   width: 100%;
 }
 
+/* Out of sight and out of reach while the microphone has the floor, in its place */
+.voice.is-listening .voice-type,
+.voice.is-thinking .voice-type {
+  visibility: hidden;
+}
+
 .voice-input {
   flex: 1;
   min-width: 0;
@@ -103,7 +110,26 @@
   margin: 0 auto;
   padding: var(--s4);
   border-radius: var(--r-lg);
-  animation: amb-rise var(--dur) var(--ease) backwards;
+  /* Rises into place, and goes back down the way it came, quicker. Two poses,
+     so an answer given while it is still rising turns it round. */
+  --closed: translateY(14px) scale(0.97);
+  opacity: 0;
+  transform: var(--closed);
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+.voice-teach[data-mounted] {
+  opacity: 1;
+  transform: none;
+}
+
+.voice-teach.is-leaving {
+  opacity: 0;
+  transform: var(--closed);
+  transition-duration: var(--dur-fast);
+  pointer-events: none;
 }
 
 .voice-teach-row {

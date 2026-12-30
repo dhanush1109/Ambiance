@@ -114,6 +114,7 @@ describe('one vocabulary for motion', () => {
       ['services/glide.js', 'SLIDE_MS', '--dur-slide'],
       ['services/glide.js', 'FADE_MS', '--dur-fast'],
       ['screens/FavoritesScreen.jsx', 'NEW_MS', '--dur'],
+      ['screens/DashcamScreen.jsx', 'PLAYER_EXIT_MS', '--dur-fast'],
     ]
     for (const [file, name, tok] of pairs) {
       expect(constant(file, name), `${name} in ${file} against ${tok}`).toBe(ms(token(tok)))
@@ -541,7 +542,7 @@ describe('the toast keeps its pill', () => {
 /* ------------------------------------------------------------------ */
 
 describe('the sheet leaves properly', () => {
-  it('hands back what a touch on its header parked, before the exit', () => {
+  it('parks nothing on a sheet that is only touched', () => {
     vi.useFakeTimers()
     const { container, rerender } = render(
       <Sheet open title="Colour" onClose={() => {}}>body</Sheet>,
@@ -549,21 +550,18 @@ describe('the sheet leaves properly', () => {
     const panel = container.querySelector('.sheet')
     const dim = container.querySelector('.sheet-scrim')
 
-    // just a touch: down and up on the header, no drag
+    // just a touch: down and up on the header, no drag. Inline style outranks
+    // the stylesheet: whatever is left here defeats the exit, and the sheet once
+    // stood frozen until its timer because of it
     pointer(container.querySelector('.sheet-head'), 'pointerdown', 100, 20)
     pointer(panel, 'pointerup', 100, 20, 30)
-    // the entrance is switched off inline so a drag can move the panel...
-    expect(panel.style.animation).toBe('none')
-    expect(dim.style.animation).toBe('none')
+    expect(panel.getAttribute('style') ?? '').toBe('')
+    expect(dim.getAttribute('style') ?? '').toBe('')
 
     rerender(<Sheet open={false} title="Colour" onClose={() => {}}>body</Sheet>)
 
-    // ...and inline style outranks the stylesheet: left there, the exit
-    // keyframes never ran and the sheet stood frozen until its timer
     expect(container.querySelector('.sheet-layer').className).toMatch(/is-leaving/)
-    expect(panel.style.animation).toBe('')
     expect(panel.style.transform).toBe('')
-    expect(dim.style.animation).toBe('')
     expect(dim.style.opacity).toBe('')
   })
 
@@ -628,15 +626,16 @@ describe('the sheet leaves properly', () => {
     expect(container.querySelector('.sheet-body').textContent).toBe('second')
   })
 
-  it('clears the dim from the first frame, on keyframes of its own', () => {
+  it('clears the dim from the first frame, and travels its whole height', () => {
     const css = src('components/Sheet.css')
-    const dim = block(css, '.sheet-layer.is-leaving .sheet-scrim')
-    expect(dim).toMatch(/animation:\s*amb-fade-out var\(--dur\) var\(--ease\)/)
-    // a reversed ease-out is an ease-in: the dim lingered, then went all at once
+    // the ordinary arrival curve, out as well as in: a reversed ease-out is an
+    // ease-in, and the dim lingered, then went all at once
+    expect(block(css, '.sheet-scrim')).toMatch(/transition:\s*opacity var\(--dur\) var\(--ease\)/)
+    expect(block(css, '.sheet-layer.is-leaving .sheet-scrim')).toMatch(/opacity:\s*0/)
     expect(css).not.toMatch(/\breverse\b/)
-    expect(src('theme/glass.css')).toMatch(/@keyframes amb-fade-out\s*\{[^}]*opacity:\s*1[^}]*\}[^}]*opacity:\s*0/)
-    // and the panel travels its whole height, so it is gone when it ends
-    expect(css).toMatch(/@keyframes sheet-down\s*\{[^@]*translateY\(100%\)/)
+    // and the panel goes all the way, so it is gone when it ends
+    expect(block(css, '.sheet')).toMatch(/--closed:\s*translateY\(100%\)/)
+    expect(block(css, '.sheet-layer.is-leaving .sheet')).toMatch(/transform:\s*var\(--closed\)/)
   })
 
   it('lets the dim follow a released panel, and carries a flick into the exit', () => {
@@ -664,7 +663,7 @@ describe('the sheet leaves properly', () => {
   it('makes the tablet dialog quicker out than in', () => {
     const css = src('components/Sheet.css')
     const wide = css.slice(css.indexOf('@media (min-width: 900px)'))
-    expect(wide).toMatch(/animation-duration:\s*var\(--dur\)/)
+    expect(block(wide, '.sheet')).toMatch(/transform var\(--dur\) var\(--ease\)/)
     expect(wide).toMatch(/\.sheet-layer\.is-leaving \.sheet\s*\{[^}]*var\(--dur-fast\)/)
   })
 })
@@ -709,7 +708,7 @@ describe('the effects grid settles once', () => {
     act(() => { vi.advanceTimersByTime(700) })
     expect(settledGrid(container)).toBeTruthy()
 
-    act(() => { fireEvent.click(screen.getByRole('tab', { name: /magic shadow/i })) })
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Flowing' })) })
     expect(settledGrid(container), 'a new family cascades in').toBeNull()
 
     act(() => { vi.advanceTimersByTime(700) })

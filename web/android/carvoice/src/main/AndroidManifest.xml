@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- CAR LIGHTS
+
+     The voice button on the steering wheel belongs to Google: Android Auto lets no app have it. But
+     Google passes "Play <something> on <a music app>" on to that music app. So this is a music app
+     that plays no music: what is asked of it is a wish for the lights ("Play blue on Car Lights"),
+     and it hands that to Ambiance (hycross/voice/WishReceiver).
+
+     An app of its own, and not a part of Ambiance, because being a music app changes how Android Auto
+     shows an app, and Ambiance's car screen works. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only apps signed with the same key may give Ambiance a wish. Ambiance declares the same one. -->
+    <permission
+        android:name="com.ambiance.hycross.permission.WISH"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.ambiance.hycross.permission.WISH" />
+
+    <queries>
+        <package android:name="com.ambiance.hycross" />
+        <package android:name="com.ambiance.hycross.desk" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/car_lights"
+        android:label="@string/name"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar">
+
+        <service
+            android:name=".LightsPlayer"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- The same wish asked on the phone, and how Google knows this app can be searched -->
+        <activity
+            android:name=".AskActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+    </application>
+</manifest>

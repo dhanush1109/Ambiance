@@ -1,15 +1,62 @@
 .brightness {
   width: 100%;
+  container-type: inline-size;
 }
 
 .brightness-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: var(--s2);
   margin-bottom: var(--s2);
 }
 
+/* A word at each end instead of a heading and a number (the speed of an effect) */
+.brightness.has-ends {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.brightness.has-ends .brightness-track {
+  flex: 1;
+}
+
+.brightness-end {
+  flex: none;
+  font-size: var(--t-caption);
+  color: var(--text-muted);
+}
+
+/* Where the two do not fit side by side, the word gives way and the reading never
+   does. First it gives up its wide tracking, which is enough on the car's half
+   screen and on a phone held sideways. */
+.brightness-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (max-width: 140px) {
+  .brightness-label {
+    letter-spacing: 0.02em;
+  }
+}
+
+@container (max-width: 116px) {
+  .brightness-head {
+    gap: var(--s1);
+  }
+
+  .brightness-label {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
 .brightness-value {
+  flex: none;
   font-family: var(--font-display);
   font-size: var(--t-label);
   color: var(--text-muted);
@@ -24,7 +71,9 @@
   height: 48px;
   padding: 15px 0;
   cursor: pointer;
-  touch-action: none;
+  /* Along the bar is the bar's, up and down is the page's: a thumb that lands
+     here on its way past scrolls, and the level stays (Brightness.jsx) */
+  touch-action: pan-y;
   /* The control wakes, and goes dark, with the link rather than snapping */
   transition: opacity var(--dur) var(--ease);
 }
@@ -71,6 +120,11 @@
 
 .brightness.is-dragging .brightness-value {
   animation: none;
+}
+
+/* Nothing scrolls past it on the car screen, where a touch sets it at once */
+html[data-shell='car'] .brightness-track {
+  touch-action: none;
 }
 
 .brightness-track.is-disabled {

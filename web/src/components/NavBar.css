@@ -40,8 +40,10 @@
     var(--press-transition);
 }
 
+/* The lighter indigo: on its pad the fixed one is 3.3:1, so choosing a tab made
+   its own name harder to read than the ones not chosen */
 .nav-item.is-active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .nav-label {
@@ -106,8 +108,9 @@
 .nav-bottom .nav-pill::after {
   content: '';
   position: absolute;
-  /* Narrower than half the pad, so six tabs stay inside their own slot */
-  inset: 0 max(4px, calc(50% - 26px));
+  /* Wide enough for the longest name, "Dash Cam", which stuck out of it at both
+     ends; and never wider than its own slot, however many tabs there are */
+  inset: 0 max(4px, calc(50% - 31px));
   border-radius: var(--r-sm);
   background: var(--accent-soft);
 }
@@ -126,7 +129,7 @@
    transitions under the control layer (HIG — Layout > Visual hierarchy). */
 html[data-platform='ios'] .nav-bottom {
   padding-bottom: max(var(--sab), 8px);
-  background: rgba(10, 11, 14, 0.88);
+  background: var(--glass-firm);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
   border-top: none;

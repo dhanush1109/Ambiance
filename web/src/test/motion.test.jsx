@@ -90,21 +90,16 @@ describe('the selection slides instead of jumping', () => {
     expect(container.querySelector('.zonechips').style.getPropertyValue('--zone-i')).toBe('0')
   })
 
-  it('positions the effects pad as a column and a row', () => {
+  it('positions the effects pad by the selected kind', () => {
     const { container } = render(<EffectsScreen />)
     const seg = container.querySelector('.seg')
 
     expect(container.querySelector('.seg-pill')).toBeTruthy()
-    // 'rgb' is first: column 0, row 0
-    expect(seg.style.getPropertyValue('--seg-x')).toBe('0')
-    expect(seg.style.getPropertyValue('--seg-y')).toBe('0')
+    expect(seg.style.getPropertyValue('--seg-i')).toBe('0')
 
     act(() => {
-      fireEvent.click(screen.getByRole('tab', { name: /magic shadow/i }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Music' }))
     })
-    // fourth family: second column, second row
-    expect(seg.style.getPropertyValue('--seg-x')).toBe('1')
-    expect(seg.style.getPropertyValue('--seg-y')).toBe('1')
     expect(seg.style.getPropertyValue('--seg-i')).toBe('3')
   })
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { carCatalogJson, buildCarCatalog, CAR_CATALOG_PATH } from '../../scripts/car-catalog.mjs'
+import { carCatalogJson, buildCarCatalog, wishesJson, CAR_CATALOG_PATH, WISHES_PATH } from '../../scripts/car-catalog.mjs'
 import golden from './golden_vectors.json'
 
 /**
@@ -11,6 +11,10 @@ import golden from './golden_vectors.json'
 describe('car catalogue', () => {
   it('is up to date with the phone app', () => {
     expect(readFileSync(CAR_CATALOG_PATH, 'utf8').replace(/\r\n/g, '\n')).toBe(carCatalogJson())
+  })
+
+  it('gives the steering wheel’s voice button the page’s own words', () => {
+    expect(readFileSync(WISHES_PATH, 'utf8').replace(/\r\n/g, '\n')).toBe(wishesJson())
   })
 
   it('carries every mood, colour and animation', () => {

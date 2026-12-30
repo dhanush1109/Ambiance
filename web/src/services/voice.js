@@ -34,6 +34,8 @@ export const useVoiceStore = create((set) => ({
   level: 0,
   text: '', // what was heard or typed
   reply: '',
+  /** With 'done': it was understood, and could not be done. The reply says why. */
+  failed: false,
   choices: [],
   why: null,
   /** {here, ready: [lang], possible: [lang]} once the phone has said; null before */
@@ -197,12 +199,12 @@ async function perform(r) {
     await act(r.did)
     last = remember(r.did)
     haptics.success()
-    put({ phase: 'done', reply: r.say })
+    put({ phase: 'done', failed: false, reply: r.say })
     if (isCarShell()) carCall('say', r.say)
     closeSoon(DONE_MS)
   } catch (err) {
     haptics.error()
-    put({ phase: 'done', reply: err?.message || 'That did not work' })
+    put({ phase: 'done', failed: true, reply: err?.message || 'That did not work' })
     closeSoon(MISSED_MS)
   }
 }

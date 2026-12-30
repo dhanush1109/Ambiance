@@ -108,6 +108,22 @@ export function scrollInstant(top) {
   root.style.scrollBehavior = was
 }
 
+/**
+ * A ref for something that opens by a transition. It is put in the page in its
+ * closed pose and opened in the same breath: reading a size makes the browser
+ * take note of where it starts, so the stylesheet's [data-mounted] rule has
+ * somewhere to come from.
+ *
+ * A transition, not keyframes, because it can be told to turn round halfway:
+ * closed while it is still opening, it goes on from where it is.
+ * (@starting-style would do this in CSS alone, but iOS 14 does not know it.)
+ */
+export function arrive(el) {
+  if (!el) return
+  void el.offsetWidth
+  el.dataset.mounted = ''
+}
+
 /** Back to the top of the page: gliding, unless motion is reduced or this is the car. */
 export function scrollToTop() {
   if (typeof window === 'undefined' || (window.scrollY || 0) < 1) return

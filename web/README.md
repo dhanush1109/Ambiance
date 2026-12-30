@@ -96,7 +96,7 @@ Every screen works against a simulated controller that records frames.
 npm test
 ```
 
-**792 tests** in 23 files.
+**1267 tests** in 35 files.
 
 - **381 golden-vector tests** covering every command the box accepts â€” power,
   colour across 3 zones, brightness 0â€“9, all 31 RGB modes, all 168 Symphony

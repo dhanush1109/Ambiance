@@ -34,25 +34,21 @@
   min-width: 0;
 }
 
-/* The pad carries the selection now. The chip drops its own accent block AND
-   its blur — left on, the backdrop filter would smear the pad's crisp border
-   sitting directly behind it. */
+/* The pad carries the selection now, so the chip drops its own accent block */
 .zonechip.is-active,
 .zonechip[aria-pressed='true'] {
   background: transparent;
   background-image: none;
   border-color: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   color: var(--text);
 }
 
+/* Wraps rather than cuts off: "Handles & feet" must read in full, on a 360px
+   phone and at a glance in the car, not as "Handles & …" */
 .zonechip-name {
   font-size: var(--t-label);
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
   max-width: 100%;
 }
 
@@ -63,5 +59,5 @@
 }
 
 .zonechip.is-active .zonechip-count {
-  color: var(--accent);
+  color: var(--accent-text);
 }

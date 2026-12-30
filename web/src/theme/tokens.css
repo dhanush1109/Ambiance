@@ -39,8 +39,11 @@
   --accent-soft: rgba(94, 92, 230, 0.18);
   --accent-glow: rgba(94, 92, 230, 0.55);
   --accent-press: #4a48c4;
-  /* Indigo measures ~4.9:1 on black — enough for large text and UI, not body
-     copy. --on-accent is what sits ON a filled accent surface. */
+  /* Indigo is 4.15:1 on black, less on anything lighter: enough for a fill, a
+     ring or an icon (3:1), never for words. --accent-text is the same hue made
+     lighter, for the few words that are indigo: 4.7:1 or better on every surface
+     it is used on. --on-accent is what sits ON a filled accent surface. */
+  --accent-text: #8b89f5;
   --on-accent: #ffffff;
 
   /* Light — the live cabin colour. Written at runtime by App.jsx from
@@ -48,6 +51,8 @@
   --light: #ff8a3d;
   --light-soft: rgba(255, 138, 61, 0.18);
   --light-glow: rgba(255, 138, 61, 0.55);
+  /* Black or white, whichever reads on --light (theme/ink.js) */
+  --on-light: #000000;
 
   /* Glass — three depths, all meant to sit OVER the ambient backdrop
      (components/AmbientBackdrop) or the car's own glow. Blurring flat black
@@ -56,6 +61,10 @@
   --glass-thin: rgba(20, 22, 28, 0.42);
   --glass: rgba(18, 20, 26, 0.58);
   --glass-thick: rgba(14, 16, 21, 0.74);
+  /* For the small things that stand alone over the page: the gear, the status
+     pill. They paint their fill once, where a bar or a sheet paints it twice, and
+     every bright effect strip passes under them. */
+  --glass-firm: rgba(14, 16, 21, 0.88);
 
   /* Vibrancy — fills and text for anything sitting ON glass. Never blur an
      element that is already on a blurred surface ("never glass on glass");
@@ -103,11 +112,14 @@
   --t-head: 1.0625rem;
   --t-body: 0.9375rem;
   --t-label: 0.8125rem;
-  --t-caption: 0.75rem;
-  /* Floor at 12px-equivalent (0.75rem) — Apple's mobile minimum is 11pt */
-  --t-caps: 0.75rem;
-  /* Tab labels stay readable but must not blow the bar at large text sizes */
-  --t-tab: clamp(0.6875rem, 0.6875rem, 0.75rem);
+  /* 12px, and never under Apple's mobile minimum of 11 when the phone's own
+     text size is set small */
+  --t-caption: max(11px, 0.75rem);
+  --t-caps: max(11px, 0.75rem);
+  /* Tab names follow the phone's text size a little and no further: they must
+     not blow the bar. The bounds are in px on purpose. In rem they grew with
+     the very size they were there to stop. */
+  --t-tab: clamp(11px, 0.6875rem, 12px);
 
   /* Tracking is a hierarchy lever in its own right — wide caps read as
      "instrument label" without needing size or weight. */
@@ -197,6 +209,12 @@
   :root {
     transition: none;
   }
+}
+
+/* A colour handle is held (services/lightVars.js): the colour is where the finger
+   is, and nothing fades to it. The rest of this rule is in glass.css. */
+:root[data-light-held] {
+  transition: none;
 }
 
 /* ---------- reset ---------- */

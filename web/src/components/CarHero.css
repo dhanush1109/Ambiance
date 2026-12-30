@@ -115,7 +115,9 @@
 .carhero-doorlabels text {
   fill: var(--text-muted);
   font-family: var(--font-display);
-  font-size: var(--t-label);
+  /* In the drawing's own units: the car is drawn at two thirds of its size on a
+     360px phone, and this comes out at 11px there. It was under 9. */
+  font-size: 16.5px;
   font-weight: 600;
   letter-spacing: var(--track-caps);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Card from '../components/Card'
 import Icon from '../components/Icon'
 import { useUiStore } from '../state/uiStore'
@@ -9,8 +9,15 @@ import { isPinnedCamera, formatFirmware } from '../services/dashcamProtocol'
 import { DASHCAM_NAME, PINNED_CAMERA, POLL_MS, TELEGRAM_MAX_BYTES } from '../config/dashcam'
 import { resolveClipPlayback } from '../services/dashcamUpload'
 import { haptics } from '../services/haptics'
+import { arrive, motionAllowed } from '../services/motion'
 import './screens.css'
 import './dashcam.css'
+
+/** How long the player takes to fade out. Matches --dur-fast in the stylesheet. */
+const PLAYER_EXIT_MS = 140
+
+/** Clips are being looked for, fetched or sent: the sync button turns. */
+const SYNCING = ['scanning', 'downloading', 'uploading']
 
 function formatBytes(n) {
   if (!Number.isFinite(n) || n <= 0) return ''
@@ -178,8 +185,52 @@ export default function DashcamScreen() {
   const [player, setPlayer] = useState(null) // { name, url } | null
   const [playBusy, setPlayBusy] = useState(null) // clip name while resolving
   const [playError, setPlayError] = useState(null)
+  const [playerLeaving, setPlayerLeaving] = useState(false) // on its way out, still drawn
+  const video = useRef(null)
 
   const open = tab === 'dashcam'
+
+  const closePlayer = useCallback(() => {
+    // The sound stops at the tap, not when the picture has faded
+    video.current?.pause?.()
+    if (motionAllowed()) setPlayerLeaving(true)
+    else setPlayer(null)
+  }, [])
+
+  useEffect(() => {
+    if (!playerLeaving) return undefined
+    const timer = setTimeout(() => {
+      setPlayer(null)
+      setPlayerLeaving(false)
+    }, PLAYER_EXIT_MS)
+    return () => clearTimeout(timer)
+  }, [playerLeaving])
+
+  // It covers the whole screen, tab bar included, so the phone's back button is
+  // the natural way out of it. Registered with the sheets, back closes it like
+  // any of them; before, back went Home and left the clip playing unseen.
+  const playing = !!player && !playerLeaving
+  useEffect(() => {
+    if (!playing) return undefined
+    const { registerSheet, unregisterSheet } = useUiStore.getState()
+    registerSheet('dc-player', closePlayer)
+    const onKey = (e) => {
+      if (e.key === 'Escape') closePlayer()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      unregisterSheet('dc-player')
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [playing, closePlayer])
+
+  // Leaving the tab by any road closes it too: a hidden screen hides a video,
+  // it does not stop one.
+  useEffect(() => {
+    if (open) return
+    setPlayer(null)
+    setPlayerLeaving(false)
+  }, [open])
   const remote = isDirectBlocked()
   const uploadedClips = clipLedger.filter((c) => c.state === 'uploaded')
 
@@ -238,7 +289,11 @@ export default function DashcamScreen() {
     setPlayBusy(clip.name)
     try {
       const result = await resolveClipPlayback(clip)
+      // It can take a while on a slow connection. Left for another tab in the
+      // meantime, it would open, and play, where nobody can see it.
+      if (useUiStore.getState().tab !== 'dashcam') return
       if (result.mode === 'stream' && result.url) {
+        setPlayerLeaving(false)
         setPlayer({ name: clip.name, url: result.url })
       } else if (result.mode === 'telegram' && result.url) {
         // Larger than Telegram's in-app download ceiling — open the same
@@ -347,11 +402,17 @@ export default function DashcamScreen() {
                 ? `${formatSize(sd.freeMb)} free of ${formatSize(sd.totalMb)}`
                 : 'Card size unknown'}
           </span>
-          {sd.usedPct !== undefined ? (
-            <span className="dc-bar" aria-hidden="true">
+          {/* In place from the start and shown once there is a reading. Added
+              with the reading, it pushed the page down, and arrived already
+              full: its fill never had anywhere to come from. */}
+          {sd.present !== false ? (
+            <span
+              className={`dc-bar${sd.usedPct === undefined ? ' is-unknown' : ''}`}
+              aria-hidden="true"
+            >
               <span
                 className="dc-bar-fill"
-                style={{ '--f': Math.max(0, Math.min(1, sd.usedPct / 100)) }}
+                style={{ '--f': Math.max(0, Math.min(1, (sd.usedPct ?? 0) / 100)) }}
               />
             </span>
           ) : null}
@@ -428,7 +489,11 @@ export default function DashcamScreen() {
             }}
             aria-label="Sync dashcam clips now"
           >
-            <Icon name="refresh" size={18} />
+            <Icon
+              name="refresh"
+              size={18}
+              className={SYNCING.includes(clipPhase) ? 'dc-spin' : ''}
+            />
           </button>
         </div>
 
@@ -502,8 +567,10 @@ export default function DashcamScreen() {
 
       {player ? (
         <div
-          className="dc-player"
-          role="dialog"
+          ref={arrive}
+          className={`dc-player${playerLeaving ? ' is-leaving' : ''}`}
+          // On the way out it is a picture of a player, as with a sheet
+          {...(playerLeaving ? { 'aria-hidden': 'true' } : { role: 'dialog' })}
           aria-label={`Playing ${player.name}`}
         >
           <div className="dc-player-bar">
@@ -511,13 +578,14 @@ export default function DashcamScreen() {
             <button
               type="button"
               className="dc-refresh pressable"
-              onClick={() => setPlayer(null)}
+              onClick={closePlayer}
               aria-label="Close player"
             >
               <Icon name="close" size={18} />
             </button>
           </div>
           <video
+            ref={video}
             className="dc-player-video"
             src={player.url}
             controls

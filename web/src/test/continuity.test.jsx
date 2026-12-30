@@ -495,7 +495,7 @@ describe('the Running bar floats instead of pushing the grid down', () => {
     expect(bar.className).toMatch(/is-on/)
     expect(bar.hasAttribute('aria-hidden')).toBe(false)
     expect(bar.querySelector('button').disabled).toBe(false)
-    expect(bar.textContent).toContain('Cyan-Orange Gradient')
+    expect(bar.textContent).toContain('Aqua & orange fade')
   })
 
   it('goes on naming the effect while it slides away', () => {
@@ -505,7 +505,7 @@ describe('the Running bar floats instead of pushing the grid down', () => {
 
     act(() => { useLightStore.setState({ activeMode: null }) })
     expect(bar.className).not.toMatch(/is-on/)
-    expect(bar.textContent).toContain('Cyan-Orange Gradient')
+    expect(bar.textContent).toContain('Aqua & orange fade')
     // out of reach while it is not shown
     expect(bar.getAttribute('aria-hidden')).toBe('true')
     expect(bar.querySelector('button').disabled).toBe(true)
@@ -542,7 +542,7 @@ describe('the line under the car never changes height', () => {
     expect(container.querySelectorAll('.carhero-caption')).toHaveLength(1)
     const chip = container.querySelector('.carhero-mode')
     expect(caption.contains(chip)).toBe(true)
-    expect(chip.textContent).toContain('Running Rainbow Gradient')
+    expect(chip.textContent).toContain('Running Rainbow fade')
     expect(chip.getAttribute('role')).toBe('status')
     expect(caption.className).toMatch(/is-mode/)
   })

@@ -1,4 +1,5 @@
 import Icon from './Icon'
+import { labelFor } from '../data/effectGroups'
 import { useSheen } from '../hooks/useSheen'
 import './cards.css'
 
@@ -44,7 +45,7 @@ export default function FavoriteCard({
         <span className="favcard-body">
           <span className="favcard-name">{fav.name}</span>
           <span className="favcard-meta">
-            {fav.mode ? fav.mode.name : `${fav.z1.hex.toUpperCase()} · ${fav.z2.hex.toUpperCase()}`}
+            {fav.mode ? labelFor(fav.mode) : `${fav.z1.hex.toUpperCase()} · ${fav.z2.hex.toUpperCase()}`}
           </span>
         </span>
       </button>
@@ -74,7 +75,7 @@ export default function FavoriteCard({
           onClick={() => onRename?.(fav)}
           aria-label={`Rename ${fav.name}`}
         >
-          <Icon name="palette" size={18} />
+          <Icon name="edit" size={18} />
         </button>
         <button
           type="button"

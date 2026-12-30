@@ -1,4 +1,5 @@
 import Icon from './Icon'
+import { inkOn } from '../theme/ink'
 import './ColorButton.css'
 
 /**
@@ -10,7 +11,7 @@ export default function ColorButton({ hex, disabled = false, open = false, onPre
     <button
       type="button"
       className={`colorbtn pressable${open ? ' is-open' : ''}`}
-      style={{ '--c': hex }}
+      style={{ '--c': hex, '--on-c': inkOn(hex) }}
       disabled={disabled}
       aria-haspopup="dialog"
       aria-expanded={open}

@@ -8,16 +8,20 @@
      "Tint only primary actions — when every element is tinted, nothing
       stands out."
 
-   Glass now covers every legitimate navigation/floating/transient surface —
-   the nav bar and rail, the control dock, sheets, the colour button, zone
-   chips, the status pill, the effects family switcher and search field,
-   toasts, banners, disclosures. Content rows (mood/effect/favourite cards,
-   settings rows) stay SOLID — that boundary is what keeps this looking like
-   Apple's own apps rather than glass soup.
+   What floats, blurs: the nav bar and rail, the control dock, sheets, toasts,
+   the running-effect bar, the status pill and the gear. The page scrolls under
+   those, so there is something to refract.
 
-   Blurring flat black returns flat black. Every glass surface here is meant
-   to sit over components/AmbientBackdrop or the car's own glow — that is
-   what gives the material something to refract. */
+   Controls that sit IN the page — zone chips, quick moods, the family switcher,
+   the search field, the banner, the advanced panel — wear the same thin fill and
+   top highlight without the blur. Nothing ever passes beneath them but black,
+   and blurring flat black returns flat black: it cost a pass per control on
+   every frame of a scroll and drew nothing. (On the search field it did draw
+   something. It smeared away the field's own icon.)
+
+   Content rows (mood/effect/favourite cards, settings rows) stay SOLID — that
+   boundary is what keeps this looking like Apple's own apps rather than glass
+   soup. */
 
 /* ---------------- glass primitives ---------------- */
 
@@ -117,12 +121,8 @@
 
 /* iOS: blur alone can wash out over OLED black; thicken the fill so the tab
    bar still reads as a distinct control layer (Liquid Glass / materials). */
-html[data-platform='ios'] .glass-nav,
-html[data-platform='ios'] .glass-dock,
-html[data-platform='ios'] .glass-sheet {
-  background: rgba(12, 13, 16, 0.82);
-  background-image: linear-gradient(rgba(12, 13, 16, 0.82), rgba(12, 13, 16, 0.82)),
-    linear-gradient(180deg, var(--lens-top), transparent 40%, var(--lens-inner));
+html[data-platform='ios'] {
+  --glass-thick: rgba(12, 13, 16, 0.82);
 }
 
 .glass-dock {
@@ -280,7 +280,7 @@ html[data-platform='ios'] .glass-sheet {
   border: 0;
 }
 
-/* Chips are small floating controls — navigation-layer glass, per the rule */
+/* Chips are controls in the page: the thin fill of glass, and no blur */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -295,8 +295,6 @@ html[data-platform='ios'] .glass-sheet {
     linear-gradient(180deg, var(--lens-top), transparent 60%, var(--lens-inner));
   background-clip: padding-box, border-box;
   background-origin: border-box;
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
   color: var(--vibrant-secondary);
   font-size: var(--t-label);
   font-weight: 500;
@@ -443,14 +441,6 @@ html[data-platform='ios'] .glass-sheet {
   to { opacity: 1; }
 }
 
-/* Its mirror, for a scrim on the way out. Not amb-fade played in reverse:
-   reversing an animation reverses its easing too, and an ease-out run
-   backwards holds the dim for most of the exit and then drops it. */
-@keyframes amb-fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
 @keyframes amb-breathe {
   0% { opacity: 0.75; }
   50% { opacity: 1; }
@@ -511,18 +501,57 @@ html[data-platform='ios'] .glass-sheet {
   transition: none !important;
 }
 
+/* ---------------- under a finger ---------------- */
+
+/* While a colour handle is held (services/lightVars.js), nothing that shows the
+   light's colour fades to it. Every one of these was restarted by
+   every move: the car trailed the finger, and the page went on restyling for
+   400ms after it stopped. A preset, a mood or an arrow key still glides. */
+:root[data-light-held] .lit,
+:root[data-light-held] .home-swatch,
+:root[data-light-held] .colorbtn-swatch,
+:root[data-light-held] .colorbtn-icon,
+:root[data-light-held] .brightness-seg,
+:root[data-light-held] .power,
+:root[data-light-held] .power-ring {
+  transition: none;
+}
+
+/* The pool under the car still dims with the power, and only that */
+:root[data-light-held] .carhero-wash {
+  transition: opacity var(--dur) var(--ease);
+}
+
 /* ---------------- fallbacks ---------------- */
 
-/* Mid-range tablets, or user preference: drop every blur to a solid surface */
-body[data-reduce-glass="1"] .glass-nav,
-body[data-reduce-glass="1"] .glass-dock,
-body[data-reduce-glass="1"] .glass-sheet,
-body[data-reduce-glass="1"] .glass-thin,
-body[data-reduce-glass="1"] .glass,
-body[data-reduce-glass="1"] .glass-thick,
-body[data-reduce-glass="1"] .chip {
-  background: var(--glass-thick);
-  background-image: none;
+/* Three ways to ask for less glass: the app's own switch (mid-range tablets, or
+   preference), the system's Reduce Transparency, and Increase Contrast.
+
+   Each does two things. The fill becomes solid, by its token, so everything that
+   uses one is solid with it: glass with only its blur taken away is a window. And
+   every surface that blurs is named. The list used to hold only the shared
+   classes, so "Reduce blur" left the toast, the status pill and the gear frosted.
+   test/appleLook.test.jsx fails when a blurred surface is missing from one.
+
+   The long prefixes are there to win: components load after this file, and
+   NavBar.css speaks of iOS by its platform attribute. */
+body[data-reduce-glass='1'] {
+  --glass: var(--surface-2);
+  --glass-thick: var(--surface-2);
+  --glass-firm: var(--surface-2);
+}
+
+html body[data-reduce-glass='1'] .glass-nav,
+html body[data-reduce-glass='1'] .glass-dock,
+html body[data-reduce-glass='1'] .glass-sheet,
+html body[data-reduce-glass='1'] .glass-thin,
+html body[data-reduce-glass='1'] .glass,
+html body[data-reduce-glass='1'] .glass-thick,
+html body[data-reduce-glass='1'] .nav-bottom,
+html body[data-reduce-glass='1'] .dock-panel::before,
+html body[data-reduce-glass='1'] .toast,
+html body[data-reduce-glass='1'] .statuspill,
+html body[data-reduce-glass='1'] .app-settings {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -557,15 +586,24 @@ body[data-reduce-motion="1"] *::after {
    distinct from the app's manual "reduce blur" setting. Every glass surface
    becomes an opaque solid. */
 @media (prefers-reduced-transparency: reduce) {
-  .glass-nav,
-  .glass-dock,
-  .glass-sheet,
-  .glass-thin,
-  .glass,
-  .glass-thick,
-  .chip {
-    background: var(--surface-2);
-    background-image: none;
+  :root:root {
+    --glass-thin: var(--surface-2);
+    --glass: var(--surface-2);
+    --glass-thick: var(--surface-2);
+    --glass-firm: var(--surface-2);
+  }
+
+  :root:root .glass-nav,
+  :root:root .glass-dock,
+  :root:root .glass-sheet,
+  :root:root .glass-thin,
+  :root:root .glass,
+  :root:root .glass-thick,
+  :root:root .nav-bottom,
+  :root:root .dock-panel::before,
+  :root:root .toast,
+  :root:root .statuspill,
+  :root:root .app-settings {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -574,17 +612,53 @@ body[data-reduce-motion="1"] *::after {
 /* Increased contrast: glass becomes opaque black/white with a hard border,
    per the skill ("glass elements black/white with a contrasting border") */
 @media (prefers-contrast: more) {
-  .glass-nav,
-  .glass-dock,
-  .glass-sheet,
-  .glass-thin,
-  .glass,
-  .glass-thick,
-  .chip {
+  :root {
+    /* Apple's own indigo for this setting: 5.9:1 or better everywhere */
+    --accent-text: #a7aaff;
+  }
+
+  :root:root .glass-nav,
+  :root:root .glass-dock,
+  :root:root .glass-sheet,
+  :root:root .glass-thin,
+  :root:root .glass,
+  :root:root .glass-thick,
+  :root:root .nav-bottom,
+  :root:root .dock-panel::before,
+  :root:root .toast,
+  :root:root .statuspill,
+  :root:root .app-settings {
     background: #000;
-    background-image: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    border-color: var(--text);
+  }
+
+  /* Drops its border on iOS (NavBar.css); here the edge is the point */
+  :root:root .nav-bottom {
+    border-top: 1px solid var(--text);
+  }
+
+  /* The panel's edge is its own; only its glass is a layer (ControlDock.css) */
+  :root:root .dock-panel {
+    border-color: var(--text);
+  }
+
+  /* Two edges a pixel apart, where the colour sheet stands on the dock */
+  :root:root .glass-dock:has(.sheet-layer) {
+    border-color: transparent;
+  }
+
+  /* No tab is selected while Settings is open: the gear is what says so */
+  :root:root .app-settings.is-active {
+    background: #1c1e3a;
+    border-color: var(--accent-text);
+    color: var(--accent-text);
+  }
+
+  /* No long prefix: a selected chip keeps its own fill, or shows the pad */
+  .chip {
+    background: #000;
     border-color: var(--text);
   }
 

@@ -12,7 +12,6 @@
   width: 130vmax;
   height: 130vmax;
   border-radius: 50%;
-  will-change: transform;
 }
 
 .ambient-blob-a {
@@ -23,7 +22,6 @@
     color-mix(in srgb, var(--light) 5%, transparent),
     transparent 62%
   );
-  animation: ambient-drift-a 46s var(--ease-loop) infinite alternate;
 }
 
 .ambient-blob-b {
@@ -34,6 +32,22 @@
     color-mix(in srgb, var(--light) 4%, transparent),
     transparent 60%
   );
+}
+
+/* The tint is what the glass refracts, and it stays. Its drift is for the car
+   screen only: about a pixel a second, at a twentieth of full strength, it is
+   nothing anyone can see, but it marked the whole screen as changed on every
+   frame, and every blurred surface was blurred again sixty times a second for as
+   long as the app was open. */
+html[data-shell='car'] .ambient-blob {
+  will-change: transform;
+}
+
+html[data-shell='car'] .ambient-blob-a {
+  animation: ambient-drift-a 46s var(--ease-loop) infinite alternate;
+}
+
+html[data-shell='car'] .ambient-blob-b {
   animation: ambient-drift-b 58s var(--ease-loop) infinite alternate;
 }
 
@@ -49,16 +63,16 @@
 
 /* Frozen, not hidden — the tint stays, it just stops moving */
 @media (prefers-reduced-motion: reduce) {
-  .ambient-blob {
+  html[data-shell='car'] .ambient-blob {
     animation: none;
   }
 }
 
-body[data-reduce-motion="1"] .ambient-blob {
+html[data-shell='car'] body[data-reduce-motion='1'] .ambient-blob {
   animation: none;
 }
 
 /* No glass to refract it, no point spending GPU on it */
-body[data-reduce-glass="1"] .ambient-backdrop {
+body[data-reduce-glass='1'] .ambient-backdrop {
   display: none;
 }

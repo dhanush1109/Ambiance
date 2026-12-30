@@ -17,13 +17,16 @@ import { useEffect, useState } from 'react'
  * @param {string} [key]    a new key (another effects family) is owed a new entrance
  */
 export function useSettled(active, ms, key = 'once') {
-  const [done, setDone] = useState(null)
+  // Every key that has been shown, not only the last one. Remembering just the
+  // last, going back to a family seen a moment ago played its cascade again.
+  const [done, setDone] = useState(() => new Set())
+  const settled = done.has(key)
 
   useEffect(() => {
-    if (!active || done === key) return undefined
-    const timer = setTimeout(() => setDone(key), ms)
+    if (!active || settled) return undefined
+    const timer = setTimeout(() => setDone((seen) => new Set(seen).add(key)), ms)
     return () => clearTimeout(timer)
-  }, [active, ms, key, done])
+  }, [active, ms, key, settled])
 
-  return done === key
+  return settled
 }

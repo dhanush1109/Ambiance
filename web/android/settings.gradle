@@ -1,4 +1,5 @@
 include ':app'
+include ':carvoice' // "Car Lights": the steering wheel's voice button
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 

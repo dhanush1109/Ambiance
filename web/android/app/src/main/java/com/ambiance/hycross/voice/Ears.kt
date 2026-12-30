@@ -107,6 +107,7 @@ object Ears {
     private var soundEnd: ParcelFileDescriptor? = null // the recogniser's end of the pipe, until it has it
     private var recording: Recording? = null
     private var last: ByteArray? = null // the last wish, for [again]
+    private var reread: (() -> Unit)? = null // the recogniser gave up on this wish: once it is all recorded, read it again
     private var turn = 0
     private var hushed = false
 
@@ -127,7 +128,7 @@ object Ears {
         last = null
         hush(ctx, true)
         // The recogniser is only woken when someone speaks: it takes the pause before that for the end.
-        val r = Recording(source, t) { if (t == turn) recognise(ctx, lang, sound = recording!!::feed) }
+        val r = Recording(source, t) { if (t == turn) recognise(ctx, lang, tryAgain = true, sound = recording!!::feed) }
         recording = r
         r.start()
         main.postDelayed({
@@ -163,6 +164,7 @@ object Ears {
 
     private fun end() {
         turn++
+        reread = null
         recording?.end()
         recording = null
         closeRecogniser()
@@ -206,6 +208,9 @@ object Ears {
         private var over = false
         private var from = 0 // where the speech begins, and a little before
         private val asked = AtomicBoolean(true)
+
+        /** That was all of it: keep what there is. */
+        fun enough() = asked.set(false)
 
         fun end() {
             asked.set(false)
@@ -275,6 +280,7 @@ object Ears {
                 hush(null, false)
                 if (why != null) trouble(why)
                 else if (!spoke) trouble(NO_SPEECH)
+                else reread?.let { reread = null; it() }
             }
         }
 
@@ -286,7 +292,7 @@ object Ears {
     // ---------------------------------------------------------- recognising --
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun recognise(ctx: Context, lang: String, atMostMs: Long = LONGEST_MS + ANSWER_MS, sound: (java.io.OutputStream) -> Unit) {
+    private fun recognise(ctx: Context, lang: String, atMostMs: Long = LONGEST_MS + ANSWER_MS, tryAgain: Boolean = false, sound: (java.io.OutputStream) -> Unit) {
         val t = turn
         val pipe = try { ParcelFileDescriptor.createPipe() } catch (e: IOException) { return trouble(FAILED) }
         val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx.applicationContext)
@@ -327,7 +333,22 @@ object Ears {
                 when (e) {
                     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> trouble(NO_LANGUAGE)
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> finish(listOf(partial))
-                    else -> trouble(FAILED)
+                    // With noise around, a room or a road, it may find the wish over while sound still comes: it
+                    // closes the pipe it is reading, and reports that as an error (5, Galaxy A73, 2026-12-30).
+                    // Nothing is lost, the sound is here: read once more, from the start, when all of it is.
+                    else -> if (tryAgain) {
+                        done = true
+                        closeRecogniser()
+                        val whole = {
+                            val s = last
+                            if (s == null) trouble(FAILED) else recognise(ctx, lang, AGAIN_MS) { out -> out.write(s) }
+                        }
+                        if (recording == null) whole()
+                        else {
+                            reread = whole
+                            if (partial.isNotBlank()) recording?.enough() // words were heard, and then quiet
+                        }
+                    } else if (partial.isNotBlank()) finish(listOf(partial)) else trouble(FAILED)
                 }
             }
             override fun onBeginningOfSpeech() {}

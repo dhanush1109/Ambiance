@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { labelFor } from '../data/effectGroups'
 import CarHero from '../components/CarHero'
 import ControlDock from '../components/ControlDock'
 import ZoneChips from '../components/ZoneChips'
@@ -32,11 +33,54 @@ const WHY = {
   permission: 'Allow Nearby devices for Ambiance in your phone’s settings, so it can reach the lights.',
 }
 
-/** The landing page: your car, its four doors, and every primary control. */
-export default function HomeScreen() {
+/**
+ * The car, and the line under it. Each listens to the colours by itself: they
+ * change on every move of a colour drag, and Home would redraw everything it has
+ * for it, the moods and the cards as well.
+ */
+function Hero() {
   const zones = useLightStore((s) => s.zones)
   const selectedZone = useLightStore((s) => s.selectedZone)
   const power = useLightStore((s) => s.power)
+  const activeMode = useLightStore((s) => s.activeMode)
+  const selectZone = useLightStore((s) => s.selectZone)
+  return (
+    <CarHero
+      zones={zones}
+      selectedZone={selectedZone}
+      power={power}
+      activeMode={activeMode}
+      onSelectZone={selectZone}
+    />
+  )
+}
+
+function Readout() {
+  const zones = useLightStore((s) => s.zones)
+  const selectedZone = useLightStore((s) => s.selectedZone)
+  const zone = zones[selectedZone] ?? zones[3]
+  const zoneName = ZONES.find((z) => z.id === selectedZone)?.name ?? 'All cabin'
+  return (
+    <div className="home-readout">
+      <div className="home-readout-line">
+        <span className="home-swatch" style={{ background: zone.hex }} aria-hidden="true" />
+        <span>
+          <b>{zoneName}</b> · {zone.hex.toUpperCase()} · brightness{' '}
+          <span className="tnum">{zone.brightness}</span>/9
+        </span>
+      </div>
+      <p className="home-truth">
+        Front cabin and Handles &amp; feet are the two groups this controller can drive
+        separately. A mood follows the zone you have selected — All cabin applies both
+        colours.
+      </p>
+    </div>
+  )
+}
+
+/** The landing page: your car, its four doors, and every primary control. */
+export default function HomeScreen() {
+  const selectedZone = useLightStore((s) => s.selectedZone)
   const activeMode = useLightStore((s) => s.activeMode)
   const speed = useLightStore((s) => s.speed)
   const activeMoodId = useLightStore((s) => s.activeMoodId)
@@ -59,9 +103,6 @@ export default function HomeScreen() {
 
   const [connecting, setConnecting] = useState(false)
 
-  const zone = zones[selectedZone] ?? zones[3]
-  const zoneName = ZONES.find((z) => z.id === selectedZone)?.name ?? 'All cabin'
-
   const connect = async () => {
     setConnecting(true)
     try {
@@ -74,32 +115,8 @@ export default function HomeScreen() {
     }
   }
 
-  const hero = (
-    <CarHero
-      zones={zones}
-      selectedZone={selectedZone}
-      power={power}
-      activeMode={activeMode}
-      onSelectZone={selectZone}
-    />
-  )
-
-  const readout = (
-    <div className="home-readout">
-      <div className="home-readout-line">
-        <span className="home-swatch" style={{ background: zone.hex }} aria-hidden="true" />
-        <span>
-          <b>{zoneName}</b> · {zone.hex.toUpperCase()} · brightness{' '}
-          <span className="tnum">{zone.brightness}</span>/9
-        </span>
-      </div>
-      <p className="home-truth">
-        Front cabin and Handles &amp; feet are the two groups this controller can drive
-        separately. A mood follows the zone you have selected — All cabin applies both
-        colours.
-      </p>
-    </div>
-  )
+  const hero = <Hero />
+  const readout = <Readout />
 
   const controls = (
     <>
@@ -209,7 +226,7 @@ export default function HomeScreen() {
       <div className="home-banner-row">
         <Icon name="play" size={18} />
         <span className="home-banner-text">
-          <b>{activeMode.name}</b>
+          <b>{labelFor(activeMode)}</b>
         <span className="home-banner-more"> is running across all 19 pieces</span>
         </span>
         <button
@@ -218,10 +235,10 @@ export default function HomeScreen() {
           onClick={() => {
             haptics.tap()
             controller.returnToStatic()
-            showToast('Back to static colour', 'ok')
+            showToast('Back to your colour', 'ok')
           }}
         >
-          Back to colour
+          Stop
         </button>
       </div>
       <Brightness

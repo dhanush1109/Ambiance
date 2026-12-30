@@ -1,5 +1,5 @@
 import { useSettingsStore } from '../state/settingsStore'
-import { isNative } from './platform'
+import { isIOS, isNative } from './platform'
 
 /**
  * A small vibration vocabulary.
@@ -59,13 +59,34 @@ async function nativeBuzz(kind) {
   }
   const { Haptics, ImpactStyle, NotificationType } = mod
   try {
-    if (kind === 'tick') await Haptics.impact({ style: ImpactStyle.Light })
+    if (kind === 'tick') await tick(Haptics)
+    // Android has no impact of its own here: the plugin plays one as a 43ms
+    // buzz, which is not the tap this vocabulary means
+    else if (kind === 'tap' && !isIOS()) await Haptics.vibrate({ duration: TAP })
     else if (kind === 'tap') await Haptics.impact({ style: ImpactStyle.Medium })
     else if (kind === 'success') await Haptics.notification({ type: NotificationType.Success })
     else if (kind === 'error') await Haptics.notification({ type: NotificationType.Error })
   } catch {
     // Plugin refused (simulator, muted, etc.) — silent is fine.
   }
+}
+
+/**
+ * The faintest one, for a value that changes under a finger.
+ *
+ * iOS has a pattern for exactly that, and it is the one its own pickers use. On
+ * Android the plugin's "light impact" is a 50ms buzz: at one per 80ms, a sweep
+ * along the brightness bar vibrated for more than half of its length.
+ */
+let selecting = null
+async function tick(Haptics) {
+  if (!isIOS()) {
+    await Haptics.vibrate({ duration: TICK })
+    return
+  }
+  selecting ??= Haptics.selectionStart()
+  await selecting
+  await Haptics.selectionChanged()
 }
 
 function fire(kind, webPattern) {

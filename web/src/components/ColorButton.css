@@ -29,13 +29,15 @@
   transition: background-color var(--dur-accent) var(--ease);
 }
 
-/* The palette glyph rides on top of the swatch — needs to read on any hue,
-   so it is stroked in near-black with a soft light halo rather than relying
-   on currentColor contrast against an arbitrary background. */
+/* The palette glyph rides on top of the swatch and has to read on any hue: black
+   or white, whichever does (theme/ink.js), a little softer than the word on the
+   power button. Never under 3.2:1. In a fixed near-black with a pale halo it was
+   lost on blue and violet. */
 .colorbtn-icon {
   position: relative;
-  color: rgba(0, 0, 0, 0.55);
-  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.35));
+  color: var(--on-c, #000);
+  opacity: 0.8;
+  transition: color var(--dur) var(--ease);
 }
 
 .colorbtn.is-open {

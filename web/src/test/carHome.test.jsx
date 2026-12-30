@@ -101,7 +101,7 @@ describe('Home on the car screen', () => {
     useLightStore.setState({ activeMode: { family: 'rgb', index: 1, name: 'Rainbow Gradient' } })
     const home = (await renderHome()).querySelector('.home')
     expect(home.querySelector('.home-pane-car .home-banner')).not.toBeNull()
-    expect(home.querySelector('.home-banner').textContent).toContain('Rainbow Gradient')
+    expect(home.querySelector('.home-banner').textContent).toContain('Rainbow fade')
     expect(controls(home.querySelector('.home-pane-controls'))).toEqual(ALL)
   })
 

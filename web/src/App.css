@@ -2,6 +2,33 @@
   min-height: 100dvh;
 }
 
+/* The page runs under the phone's clock and battery. Once something has scrolled
+   there, the top edge darkens behind them: solid through the inset, then gone
+   within 24px. App.jsx sets data-scrolled, so a page at rest is untouched. Below
+   the buttons in the corner (50), above the tab rail (40). The car has no clock
+   over the page. */
+html:not([data-shell='car']) .app::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--sat) + var(--s5));
+  z-index: 45;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg) var(--sat), transparent);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+html:not([data-shell='car']) .app-rail::before {
+  left: var(--rail-w);
+}
+
+html[data-scrolled] .app::before {
+  opacity: 1;
+}
+
 .app-link {
   position: fixed;
   top: calc(var(--sat) + 6px);
@@ -21,7 +48,9 @@
   height: 44px;
   border-radius: var(--r-pill);
   color: var(--text-muted);
-  background: var(--glass-thin);
+  /* The firm one: every screen scrolls under it, bright effect strips too, and
+     on the thin fill the glyph all but vanished over a white one (1.1:1) */
+  background: var(--glass-firm);
   -webkit-backdrop-filter: blur(12px) saturate(180%);
   backdrop-filter: blur(12px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -36,7 +65,9 @@
 
 .app-settings.is-active {
   color: var(--accent);
-  background: var(--accent-soft);
+  /* --accent-soft on the fill above, as one colour: a gradient over it could not
+     ease in with the rest, and see-through it showed the page */
+  background: #1c1e3a;
   border-color: rgba(94, 92, 230, 0.35);
 }
 
@@ -79,8 +110,6 @@
    - Android Auto keeps one required button over the page's top-right corner
      (made see-through, car/CarWebScreen.java). Taps there reach that button,
      not the page, so the status and Settings move out of its way.
-   - Zone names wrap rather than cut off: "Handles & feet" must read in full at
-     a glance, not as "Handles & …".
    - The tab bar of the narrow split-view card is 60px, not 72: still well
      over the 48px touch minimum, and Home needs the room to fit without
      scrolling (HomeScreen.css). */
@@ -92,8 +121,20 @@ html[data-shell='car'] .app-link {
   right: calc(max(8px, var(--sar)) + var(--car-corner, 72px));
 }
 
-html[data-shell='car'] .zonechip-name {
-  white-space: normal;
-  text-overflow: clip;
-  line-height: 1.15;
+/* On a phone the microphone, the status and Settings reach left over the middle of
+   the page: every title starts below them, or "Dash Cam Pro+" runs under the
+   microphone, and on a 360px phone "Ambiance" does too. */
+@media (max-width: 899px) {
+  html:not([data-shell='car']) .screen,
+  html:not([data-shell='car']) .home {
+    padding-top: calc(var(--sat) + 52px);
+  }
+}
+
+/* Beside another app the page is narrow, and those buttons reach over its middle:
+   a screen's title starts below them. (Home has a header of its own.) */
+@media (max-width: 899px) {
+  html[data-shell='car'] .screen {
+    padding-top: calc(var(--sat) + 50px + var(--s2));
+  }
 }

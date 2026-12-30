@@ -4,6 +4,7 @@ import StatusPill from './components/StatusPill'
 import Icon from './components/Icon'
 import Toast from './components/Toast'
 import AmbientBackdrop from './components/AmbientBackdrop'
+import LightVars from './components/LightVars'
 import LaunchOverlay from './components/LaunchOverlay'
 import LightsCheck from './components/LightsCheck'
 import VoiceButton from './components/VoiceButton'
@@ -15,7 +16,6 @@ import FavoritesScreen from './screens/FavoritesScreen'
 import DashcamScreen from './screens/DashcamScreen'
 import SettingsScreen from './screens/SettingsScreen'
 import { useUiStore } from './state/uiStore'
-import { useLightStore, dominantHex } from './state/lightStore'
 import { useSettingsStore } from './state/settingsStore'
 import { useClipStore } from './state/clipStore'
 import { useBreakpoint } from './hooks/useBreakpoint'
@@ -31,7 +31,6 @@ import { isCarShell } from './services/carShell'
 import { scrollInstant, settleReplays } from './services/motion'
 import { initKeepAwake, initStatusBar } from './services/nativeShell'
 import { initTimeOfDayScheduler } from './engine/timeOfDayScheduler'
-import { hexToRgb } from './protocol/hex'
 import './App.css'
 
 const SCREENS = {
@@ -47,22 +46,9 @@ export default function App() {
   const tab = useUiStore((s) => s.tab)
   const setTab = useUiStore((s) => s.setTab)
   const breakpoint = useBreakpoint()
-  const light = useLightStore(dominantHex)
   const reduceGlass = useSettingsStore((s) => s.reduceGlass)
   const reduceMotion = useSettingsStore((s) => s.reduceMotion)
   const booted = useRef(false)
-
-  // --accent is the app's fixed premium colour and never changes. --light is
-  // the live cabin colour — it drives the car, its previews, and the ambient
-  // backdrop, and nothing else. Splitting these is what stops the whole
-  // interface turning orange whenever the cabin is set to orange.
-  useEffect(() => {
-    const { r, g, b } = hexToRgb(light)
-    const root = document.documentElement
-    root.style.setProperty('--light', light)
-    root.style.setProperty('--light-soft', `rgba(${r}, ${g}, ${b}, 0.18)`)
-    root.style.setProperty('--light-glow', `rgba(${r}, ${g}, ${b}, 0.55)`)
-  }, [light])
 
   useEffect(() => {
     document.body.dataset.reduceGlass = reduceGlass ? '1' : '0'
@@ -113,7 +99,10 @@ export default function App() {
 
   useEffect(() => {
     const remember = () => {
-      scrollByTab.current[useUiStore.getState().tab] = window.scrollY
+      const y = window.scrollY
+      scrollByTab.current[useUiStore.getState().tab] = y
+      // Something is under the phone's clock now, or no longer (App.css)
+      document.documentElement.toggleAttribute('data-scrolled', y > 4)
     }
     window.addEventListener('scroll', remember, { passive: true })
     return () => window.removeEventListener('scroll', remember)
@@ -140,6 +129,7 @@ export default function App() {
 
   return (
     <div className={`app${rail ? ' app-rail' : ''}`}>
+      <LightVars />
       <AmbientBackdrop />
       <main className="app-main">
         {Object.entries(SCREENS).map(([id, Screen]) => (

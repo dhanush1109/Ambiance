@@ -92,23 +92,28 @@ describe('hardware back button', () => {
 
 describe('sheet', () => {
   it('stops the page behind it scrolling, and restores after', async () => {
-    document.body.style.overflow = 'auto'
+    // On <html>: html is overflow-x: clip, so a lock on body never reached the
+    // page, and threw it back to the top instead (Sheet.jsx)
+    const page = document.documentElement
+    page.style.overflow = 'auto'
 
     const { rerender } = render(<Sheet open title="T" onClose={() => {}}>x</Sheet>)
-    expect(document.body.style.overflow).toBe('hidden')
+    expect(page.style.overflow).toBe('hidden')
+    expect(document.body.style.overflow).toBe('')
 
     await act(async () => {
       rerender(<Sheet open={false} title="T" onClose={() => {}}>x</Sheet>)
     })
     // restored to what it was before, not blanked
-    expect(document.body.style.overflow).toBe('auto')
+    expect(page.style.overflow).toBe('auto')
+    page.style.overflow = ''
   })
 
   it('releases the scroll lock when unmounted while still open', async () => {
     const { unmount } = render(<Sheet open title="T" onClose={() => {}}>x</Sheet>)
-    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.overflow).toBe('hidden')
     await act(async () => { unmount() })
-    expect(document.body.style.overflow).toBe('')
+    expect(document.documentElement.style.overflow).toBe('')
   })
 
   it('registers itself so back can find it, and deregisters on close', async () => {

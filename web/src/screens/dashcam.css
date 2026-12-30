@@ -1,7 +1,10 @@
 /* Dash Cam Pro+ — a readout screen, so the hierarchy is state first,
    detail second, controls last. */
 
-.dc-hero {
+/* A card has no padding of its own: without this the words ran along its edge */
+.dc-hero,
+.dc-sync {
+  padding: var(--s4);
   margin-bottom: var(--s4);
 }
 
@@ -166,6 +169,11 @@
   overflow: hidden;
 }
 
+/* No reading yet: the room is kept, and nothing claims the card is empty */
+.dc-bar.is-unknown {
+  visibility: hidden;
+}
+
 /* Full width, scaled from the left. Animating the width itself laid the tile
    out again on every frame of the fill. --f is the used share, 0 to 1. */
 .dc-bar-fill {
@@ -282,10 +290,6 @@
   color: var(--danger);
 }
 
-.dc-sync {
-  margin-bottom: var(--s4);
-}
-
 .dc-sync-top {
   display: flex;
   align-items: flex-start;
@@ -393,8 +397,21 @@
   background: #000;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
-  /* The player takes the whole screen: it fades up rather than cutting in */
-  animation: amb-fade var(--dur) var(--ease) backwards;
+  /* The player takes the whole screen: it fades up rather than cutting in, and
+     out again, quicker (DashcamScreen.jsx holds it for that long). Two poses, as
+     the sheet has: closed while it is still fading up, it turns round. */
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.dc-player[data-mounted] {
+  opacity: 1;
+}
+
+.dc-player.is-leaving {
+  opacity: 0;
+  transition-duration: var(--dur-fast);
+  pointer-events: none;
 }
 
 .dc-player-bar {

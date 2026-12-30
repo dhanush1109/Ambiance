@@ -75,7 +75,7 @@
 
 /* ---------------- running-animation banner ---------------- */
 
-/* Transient and floating over the car while an animation runs — glass */
+/* Transient, while an animation runs. In the page, not over it: no blur. */
 .home-banner {
   animation: amb-rise var(--dur) var(--ease) backwards;
   display: flex;
@@ -85,8 +85,6 @@
   border-radius: var(--r-lg);
   border: 1px solid var(--lens-edge);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
   box-shadow: inset 0 1px 0 0 var(--lens-top);
   color: var(--vibrant-secondary);
 }
@@ -183,7 +181,7 @@
   padding-bottom: var(--s1);
 }
 
-/* Floating quick-action shortcuts on the plain screen background — glass */
+/* Quick-action shortcuts on the plain screen background: the thin fill, no blur */
 .home-quickchip {
   display: flex;
   flex-direction: column;
@@ -197,8 +195,6 @@
   border-radius: var(--r-md);
   border: 1px solid var(--lens-edge);
   background: var(--glass-thin);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
-  backdrop-filter: blur(14px) saturate(180%);
   /* The last entry is the wake: when the lights become yours the six tiles
      come up 30ms apart, in reading order (--i is set on each tile). */
   transition:
@@ -279,7 +275,8 @@
   }
 
   .home-truth,
-  .home-drift-note {
+  .home-drift-note,
+  .home .carhero-doorlabels {
     display: none;
   }
 }
@@ -329,6 +326,9 @@
   gap: var(--s3);
 }
 
+/* The door labels too: the car is drawn at half its size here, and at 6px they
+   were only specks beside it */
+.home-car .carhero-doorlabels,
 .home-car .carhero-caption,
 .home-car .home-truth,
 .home-car .home-drift-note,
@@ -378,14 +378,19 @@ html[data-shell='car'] .home-quickchip {
   padding-bottom: calc(var(--nav-h) + var(--sab) + var(--s2));
 }
 
+/* One line, in the room the corner buttons leave: Android Auto keeps the corner
+   itself, so they stand well in from it (App.css), and the microphone lay over
+   the end of the name. As tall as the buttons, so nothing below runs under them. */
+.home-car-narrow .home-head {
+  align-items: center;
+  min-height: 44px;
+}
+
 .home-car-narrow .home-wordmark {
-  font-size: 1.75rem;
+  font-size: 1.25rem;
 }
 
-.home-car-narrow .home-tagline {
-  margin-top: 3px;
-}
-
+.home-car-narrow .home-tagline,
 .home-car-narrow .carhero,
 .home-car-narrow .home-readout,
 .home-car-narrow .home-drift-note,

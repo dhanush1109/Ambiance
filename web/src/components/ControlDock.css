@@ -10,19 +10,40 @@
   bottom: calc(var(--nav-h) + var(--sab) + var(--s3));
   z-index: 20;
   margin-top: var(--s5);
+  /* The colour sheet stands on the dock, so you can watch the car while you pick:
+     its layer is measured against this box, not the screen. A blur has that side
+     effect too, but not on every iPhone, and not once "Reduce blur" is on. The
+     sheet then opened at the screen's edge, underneath the tab bar. */
+  transform: translateZ(0);
 }
 
 /* Tablet: same glass material as the floating dock, just inline in the pane
    rather than sticky above content */
 .dock-panel {
-  background: var(--glass);
+  /* Over what comes after it in the pane, for the dialog it opens: the zone chips
+     (1) and the quick moods were drawn on top of the colour picker */
+  position: relative;
+  z-index: 2;
   border: 1px solid var(--lens-edge);
   border-radius: var(--r-xl);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* The glass is a layer of its own. On the panel itself a blur makes the panel the
+   box that a fixed element is measured against, and the dialog, which hangs from
+   the top right of the screen (Sheet.css), hung from the panel instead: on the
+   car's screen its hue strip ended up below the glass, out of reach. */
+.dock-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass);
   box-shadow:
     inset 0 1px 0 0 var(--lens-top),
     inset 0 -1px 0 0 var(--lens-inner);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
 }
 
 .dock-row {
@@ -52,5 +73,15 @@
   .dock-floating {
     position: static;
     margin-top: var(--s4);
+    /* It lies in the page now, wherever that is scrolled to, so the colour sheet
+       must not stand on it: its header ended up above the screen, or under the
+       corner buttons, and a tap on its X opened Settings. With no transform, no
+       blur and no layer of its own here (a z-index counts on a flex item, static
+       or not) the sheet rises from the bottom of the screen like any other, over
+       everything. In the page there is nothing to blur anyway. */
+    z-index: auto;
+    transform: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

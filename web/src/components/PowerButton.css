@@ -56,9 +56,10 @@
 
 /* On: filled, haloed, tinted by the live light colour — this is the one
    button that should feel like it switches the actual cabin glow on, so it
-   uses --light rather than the app's fixed indigo. */
+   uses --light rather than the app's fixed indigo. The ink on it is black or
+   white, whichever reads on that colour: black on a deep blue was 2.4:1. */
 .power.is-on {
-  color: #000;
+  color: var(--on-light, #000);
 }
 
 .power.is-on .power-ring {

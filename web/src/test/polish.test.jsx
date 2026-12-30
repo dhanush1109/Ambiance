@@ -188,31 +188,16 @@ describe('source guards', () => {
     expect(tablet).toMatch(/\.sheet-grab\s*\{\s*display:\s*none/)
   })
 
-  it('keeps the speed caption outside its card, the way iOS groups sections', async () => {
-    const { container } = render(<EffectsScreen />)
-    const card = container.querySelector('.effects-speed')
-    const note = screen.getByText(/1 is the slowest/i)
-
-    expect(card).toBeTruthy()
-    expect(note).toBeTruthy()
-    // Inside the card it reads as a second, unrelated thing in the group
-    expect(card.contains(note)).toBe(false)
-    expect(note.className).toMatch(/section-footer/)
-  })
-
-  it('rides the effect index and check on the artwork, not the label row', () => {
+  it('rides the check on the artwork, not the label row', () => {
     const { container } = render(
-      <EffectCard index={7} name="Cyan Yellow Purple Extension" active onPress={() => {}} />,
+      <EffectCard effect={{ index: 7, name: 'Cyan Yellow Purple Extension' }} active onPress={() => {}} />,
     )
     const art = container.querySelector('.effectcard-art')
-    const index = container.querySelector('.effectcard-index')
     const check = container.querySelector('.effectcard-check')
     const body = container.querySelector('.effectcard-body')
 
-    expect(art.contains(index)).toBe(true)
     expect(art.contains(check)).toBe(true)
-    expect(body.contains(index)).toBe(false)
-    expect(index.textContent).toBe('7')
+    expect(body.contains(check)).toBe(false)
   })
 
   it('gives long pattern names two lines instead of cutting them off', () => {

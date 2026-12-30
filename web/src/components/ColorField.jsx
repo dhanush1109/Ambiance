@@ -7,6 +7,7 @@ import { useCallback, useRef, useState, useEffect } from 'react'
 import { hslToHex, hexToHsl as hexToHslRaw } from '../engine/color'
 import { COLOR_PRESETS } from '../data/colorPresets'
 import { haptics } from '../services/haptics'
+import { holdLight } from '../services/lightVars'
 import './ColorField.css'
 
 /**
@@ -33,7 +34,7 @@ function hexToHsl(hex) {
 
 export default function ColorField({ hex, onChange, onCommit, disabled = false }) {
   const [hsl, setHsl] = useState(() => hexToHsl(hex))
-  const dragging = useRef(null)
+  const dragging = useRef(null) // { kind, id }: the handle held, and the finger holding it
   const rootRef = useRef(null)
   const padRef = useRef(null)
   const hueRef = useRef(null)
@@ -76,20 +77,27 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
     return Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 360)
   }
 
+  // Closed with a finger still down: the light is nobody's
+  useEffect(() => () => holdLight(false), [])
+
   const start = (kind) => (e) => {
-    if (disabled) return
+    // One finger at a time. A second is ignored; a new first one is not, so a
+    // release that never arrived cannot lock the picker.
+    if (disabled || (dragging.current && !e.isPrimary)) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    dragging.current = kind
+    dragging.current = { kind, id: e.pointerId }
     // Which handle is held. Set on the element rather than in state: it has to
     // be there before the move below is drawn, so the handle jumps to the
     // finger instead of gliding to it, and the grabbed one lifts (ColorField.css).
     rootRef.current?.setAttribute('data-grab', kind)
+    holdLight(true)
     move(e)
   }
 
   const move = (e) => {
-    if (!dragging.current) return
-    if (dragging.current === 'pad') {
+    const held = dragging.current
+    if (!held || e.pointerId !== held.id) return
+    if (held.kind === 'pad') {
       const p = fromPad(e)
       if (p) emit({ ...hsl, ...p }, false)
     } else {
@@ -99,10 +107,11 @@ export default function ColorField({ hex, onChange, onCommit, disabled = false }
   }
 
   const end = (e) => {
-    if (!dragging.current) return
+    if (!dragging.current || e.pointerId !== dragging.current.id) return
     e.currentTarget.releasePointerCapture?.(e.pointerId)
     dragging.current = null
     rootRef.current?.removeAttribute('data-grab')
+    holdLight(false)
     onCommit?.(hslToHex(hsl.h, hsl.s, hsl.l))
   }
 

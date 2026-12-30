@@ -90,6 +90,9 @@
 
 .pinned-head {
   display: flex;
+  /* "Reconnecting" is long: on the car's half screen it goes under the name, and
+     not over the edge of the card */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
   margin-bottom: var(--s3);
@@ -252,6 +255,12 @@
   color: var(--text-dim);
   font-size: var(--t-label);
   font-weight: 500;
+  transition: var(--press-transition);
+}
+
+/* Pressed like everything else: it was the one button that gave no answer */
+.disclosure:active {
+  transform: scale(0.97);
 }
 
 .disclosure .icon {
@@ -262,8 +271,8 @@
   transform: rotate(-90deg);
 }
 
-/* A revealed diagnostic panel — floats above the section rather than being
-   permanent content, so it earns glass rather than a solid card. */
+/* A revealed diagnostic panel: not permanent content, so a lighter fill than a
+   card's. In the page, so no blur. */
 .advanced {
   animation: amb-rise var(--dur) var(--ease) backwards;
   padding: var(--s4);
@@ -271,8 +280,6 @@
   border-radius: var(--r-lg);
   border: 1px solid var(--lens-edge);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
   box-shadow:
     inset 0 1px 0 0 var(--lens-top),
     inset 0 -1px 0 0 var(--lens-inner);

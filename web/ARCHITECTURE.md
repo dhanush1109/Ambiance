@@ -39,7 +39,7 @@ Sourced from `apple-skills/design/liquid-glass` (quoted below) and `apple-skills
 **Two colours, two jobs — read this before touching any colour in this app:**
 - `--accent` is a **fixed** premium System Indigo (`#5E5CE6`, Apple's own dark-mode palette). It is the
   app's one tint colour: tabs, rings, primary buttons, focus states. It never changes.
-- `--light` is the **live cabin colour**, rewritten at runtime by `App.jsx` from `dominantHex()`. It drives
+- `--light` is the **live cabin colour**, rewritten at runtime by `services/lightVars.js` (§9k). It drives
   only things that ARE the light: `CarHero`, `MiniCar`, swatches, mood previews, `Brightness`'s fill,
   `PowerButton`'s on-state, `ColorField`'s handle halo, and `AmbientBackdrop`.
   **Never mix these up.** The app used to rewrite `--accent` itself, which made the whole interface turn
@@ -47,11 +47,12 @@ Sourced from `apple-skills/design/liquid-glass` (quoted below) and `apple-skills
 
 **The five rules, non-negotiable, quoted from `design/liquid-glass/SKILL.md`:**
 1. *"Liquid Glass is the material of the navigation layer — bars, toolbars, floating controls — never the
-   content layer (tables, lists, rows in a scroll view)."* In this app that means: nav bar/rail, the control
-   dock, sheets, chips (zone/mood/drift), the status pill, the effects segmented switcher, the search field,
-   toasts, the running-animation banner, and the settings advanced panel are glass. Mood/effect/favourite
-   cards and settings rows are **solid** — that content/navigation boundary is what keeps this looking like
-   Apple's own apps rather than glass soup.
+   content layer (tables, lists, rows in a scroll view)."* In this app that means: what **floats** is glass —
+   nav bar/rail, the control dock, sheets, toasts, the running-effect bar, the status pill, the gear and the
+   microphone. Controls that sit **in the page** (zone chips, quick moods, Drift, the family switcher, the
+   search field, the banner, the advanced panel) wear the same thin fill and top highlight **without the
+   blur**: nothing but black ever passes beneath them. Mood/effect/favourite cards and settings rows are
+   **solid** — that boundary is what keeps this looking like Apple's own apps rather than glass soup.
 2. *"Never glass on glass — elements sitting ON glass don't get the material again, style them with fills
    and vibrancy."* `ColorButton`, `Brightness`'s track and `PowerButton`'s off-state all live inside the
    glass dock, so they use `--fill-*` vibrancy, not another blurred layer.
@@ -60,8 +61,8 @@ Sourced from `apple-skills/design/liquid-glass` (quoted below) and `apple-skills
 4. **Concentric radii.** Inner radius = parent radius − padding. Capsules = half the element height.
 5. **Deep OLED black + an ambient backdrop.** True black so the cabin glow is the only light source —
    but blurring flat black returns flat black, so `components/AmbientBackdrop` paints a very soft (<5%
-   opacity), slow-drifting field of `--light` behind everything. That is what every glass surface refracts;
-   without it, "glass" is just a darker rectangle.
+   opacity) field of `--light` behind everything. That is what every glass surface refracts; without it,
+   "glass" is just a darker rectangle. It holds still on the phone and drifts on the car screen (§9k).
 
 `src/theme/tokens.css` — exact custom property names:
 
@@ -73,10 +74,13 @@ Sourced from `apple-skills/design/liquid-glass` (quoted below) and `apple-skills
 
 --accent #5E5CE6 (FIXED)  --accent-soft rgba(94,92,230,.18)  --accent-glow rgba(94,92,230,.55)
 --accent-press #4A48C4    --on-accent #FFFFFF   (text/icons ON a filled accent surface)
+--accent-text #8B89F5     (the same hue, lighter: the few WORDS that are indigo. #A7AAFF with Increase Contrast)
 
---light #ff8a3d (LIVE, rewritten by App.jsx)  --light-soft rgba(r,g,b,.18)  --light-glow rgba(r,g,b,.55)
+--light #ff8a3d (LIVE, services/lightVars.js)  --light-soft rgba(r,g,b,.18)  --light-glow rgba(r,g,b,.55)
+--on-light #000 or #FFF   (whichever reads on --light: theme/ink.js, never under 4.58:1)
 
 --glass-thin rgba(20,22,28,.42)  --glass rgba(18,20,26,.58)  --glass-thick rgba(14,16,21,.74)
+--glass-firm rgba(14,16,21,.88)  (small things alone over the page: gear, microphone, status pill)
 --fill-1/2/3 rgba(255,255,255, .08/.13/.19)      (vibrancy fills — content ON glass)
 --vibrant-label/-secondary/-tertiary rgba(255,255,255, .94/.7/.46)   (vibrancy text)
 --lens-top rgba(255,255,255,.38)  --lens-edge rgba(255,255,255,.1)  --lens-inner rgba(0,0,0,.3)
@@ -99,19 +103,23 @@ Sourced from `apple-skills/design/liquid-glass` (quoted below) and `apple-skills
 ```
 
 `--light`/`--light-soft`/`--light-glow` are registered with `@property` so they **transition** — applying a
-mood or dragging the colour field glides the car and its previews to the new hue. `--accent` is fixed and
-needs no such registration. Text contrast on `#000000`: `--text-dim` ≈ 13:1, `--text-muted` ≈ 7.6:1, both
-clear 7:1; `--accent` (~4.9:1 on black) is used for non-text UI and large text, never body copy.
+mood or a preset glides the car and its previews to the new hue; under a finger nothing fades (§9k).
+`--accent` is fixed and needs no such registration. Text contrast on `#000000`: `--text-dim` ≈ 13:1,
+`--text-muted` ≈ 7.6:1, both clear 7:1. `--accent` is **4.15:1** on black and less on anything lighter: fills,
+rings, borders and icons (3:1), never words. Words take `--accent-text`.
+
+`--t-tab`, `--t-caps` and `--t-caption` never go under 11px, whatever text size the phone is set to; a tab
+name never over 12px.
 
 `src/theme/glass.css` — primitives `.glass-thin`/`.glass`/`.glass-thick` (three depths, each with a
 gradient specular border via `--lens-*` — this is what sells a surface as glass rather than a blurred div);
-named surfaces `.glass-nav`, `.glass-dock`, `.glass-sheet` compose `--glass-thick`; `.chip`, `.statuspill`,
-`.seg`, `.search-input`, `.toast`, `.home-banner`, `.home-quickchip`, `.advanced` (settings) each carry
-their own glass treatment inline. Vibrancy: `.vibrant-fill-1/2/3`, `.vibrant-label/-secondary/-tertiary`.
+named surfaces `.glass-nav`, `.glass-dock`, `.glass-sheet` compose `--glass-thick`; `.statuspill`, `.toast`,
+`.app-settings` and `.dock-panel::before` blur too, in their own files. `.chip`, `.seg`, `.search-input`,
+`.home-banner`, `.home-quickchip` and `.advanced` (settings) carry the fill and highlight without a blur. Vibrancy: `.vibrant-fill-1/2/3`, `.vibrant-label/-secondary/-tertiary`.
 Solid content layer, unchanged: `.card`, `.card-raise`, `.hairline`, `.pressable`, `.focus-ring`, `.sr-only`,
 `.btn` (now a `--fill-2` vibrancy button — reads correctly on both cards and glass), `.btn-primary`,
 `.screen`, `.screen-title`, `.section`. Shape utilities: `.shape-capsule`, `.shape-concentric`.
-Shared keyframes: `amb-pulse`, `amb-rise`, `amb-fade`, `amb-fade-out`, `amb-breathe`, `amb-sheen`, `amb-tick`,
+Shared keyframes: `amb-pulse`, `amb-rise`, `amb-fade`, `amb-breathe`, `amb-sheen`, `amb-tick`,
 `amb-pop`, `amb-screen-in`.
 
 `.screen` and `.home` inset their horizontal padding with `max(var(--s4), var(--sal)/--sar)` so a
@@ -119,13 +127,15 @@ landscape notch never clips content; `.nav-bottom` does the same. A
 `@media (orientation: landscape) and (max-height: 500px)` block shrinks the hero and un-sticks the
 control dock, so a phone on its side stays usable.
 
-Fallbacks, three independent: `body[data-reduce-glass="1"]` (manual setting) → glass becomes solid, no blur.
+Fallbacks, three independent: `body[data-reduce-glass="1"]` (manual setting) → glass becomes solid
+(`--surface-2`, by its token) and every blur goes.
 `@media (prefers-reduced-transparency: reduce)` (Apple's own accessibility setting, distinct from the
-manual toggle above) → same, glass becomes an opaque `--surface-2`. `@media (prefers-contrast: more)` →
+manual toggle above) → the same. **A new blurred surface must be named in all three lists in `glass.css`**;
+`appleLook.test.jsx` fails until it is. `@media (prefers-contrast: more)` →
 glass becomes opaque black with a hard `--text`-coloured border, per the skill: *"Increased Contrast renders
 glass elements black/white with a contrasting border."* `@media (prefers-reduced-motion: reduce)` and
-`body[data-reduce-motion="1"]` → transitions ~1ms, loops off, `AmbientBackdrop` freezes (stays visible, stops
-drifting).
+`body[data-reduce-motion="1"]` → transitions ~1ms, loops off, and the car screen's `AmbientBackdrop` stops
+drifting (it stays visible).
 
 ---
 
@@ -247,11 +257,14 @@ export function dominantHex(state)          // zones[selectedZone].hex
 Icon.jsx        <Icon name size=24 filled? title? />  inline SVG sprite. NO EMOJI ANYWHERE.
                 names: home, moods, effects, favorites, settings, power, bluetooth, link, check,
                 chevron-right, chevron-left, chevron-down, plus, trash, star, sun, moon, refresh,
-                alert, close, drag, play, stop, info, car, brightness, palette
+                alert, close, drag, play, stop, info, car, brightness, palette, search, edit, mic,
+                music, dashcam, sd, wifi
+LightVars.jsx   <LightVars />  no props, draws nothing. The only component that hears every colour change
+                for the stylesheet's sake (§9k).
 AmbientBackdrop.jsx  <AmbientBackdrop />  no props. Mounted once in App.jsx, first child, decorative,
-                     aria-hidden. Two slow-drifting radial fields of --light at <5% opacity — what
-                     every glass surface in the app refracts. Freezes under reduced motion, hidden
-                     under reduceGlass (nothing left to sample it).
+                     aria-hidden. Two radial fields of --light at <5% opacity — what every glass
+                     surface in the app refracts. Still on the phone; drifts on the car screen, unless
+                     motion is reduced. Hidden under reduceGlass (nothing left to sample it).
 LaunchOverlay.jsx <LaunchOverlay />  no props. LAST child of App.jsx, z-index 100 (over toast at 90
                      and sheet at 80). TWO PATHS through one overlay; JS owns the timeline, CSS owns
                      the look, so the exit is one class (.is-leaving) whichever path ran. `data-mode`
@@ -331,7 +344,7 @@ ControlDock.jsx <ControlDock />                         floating glass dock on H
                                                           Brightness + PowerButton in one row. Closes
                                                           ColorSheet on zone change or leaving the Home tab.
 MoodCard.jsx    <MoodCard mood active onPress />
-EffectCard.jsx  <EffectCard family index name active onPress />
+EffectCard.jsx  <EffectCard effect active disabled onPress />   // effect: from data/effectGroups.js
 FavoriteCard.jsx<FavoriteCard fav onApply onRename onRemove onMove />
 Toast.jsx       <Toast />
 Sheet.jsx       <Sheet open title onClose anchor?>      glass, focus-trapped, Escape to close.
@@ -361,9 +374,8 @@ Every tappable ≥48 px, visible `:focus-visible` ring, `aria-label` on icon-onl
   genuinely disabled. Animation active → banner naming it + one-tap return to static colour.
   One honest line: Front cabin and Handles & feet are the two controllable groups; pieces in a group share a colour.
 - **`MoodsScreen.jsx`** — grid of `MoodCard` (2 cols phone / 3–4 tablet), `controller.applyMood`, staggered reveal.
-- **`EffectsScreen.jsx`** — the four families from `catalog.js` (199 modes). Segmented family switcher renders
-  **one family at a time**, plus a text filter. `setRgbMode` for rgb, else `setSymphony`. Persistent
-  "Back to static colour". States plainly that animations are global and Music Rhythm uses the controller's mic.
+- **`EffectsScreen.jsx`** — the 199 effects by how they feel (Calm, Flowing, Party, Music) and by colour, eight at
+  a time, named in plain words (§9l). The controller's own families and names stay in `catalog.js`.
 - **`FavoritesScreen.jsx`** — save current look, apply, rename via `Sheet`, delete with confirm, reorder via
   up/down buttons (keyboard-reachable; there is no drag-reorder, and nothing should imply one).
 - **`SettingsScreen.jsx`** — pinned-device card (ATW-FWD-AAA6 / `7B:F7:38:62:BA:8A`) with **Connect by MAC** as
@@ -585,9 +597,7 @@ blinks out here and in over there reads as two events rather than one movement:
   unrecognised zone parks it on the first chip). The active chip drops its own
   accent block *and its backdrop-filter*, which would otherwise smear the pad's
   crisp border sitting directly behind it.
-- `.seg-pill` — the effects family switcher, positioned as a column and a row
-  (`--seg-x`, `--seg-y`) for the 2x2 phone grid and by `--seg-i` for the
-  single row at ≥560px.
+- `.seg-pill` — the switcher on Effects, one row of four, positioned by `--seg-i`
 
 **Exits, which is what was actually missing.** A sheet had four ways in and only
 one animated way out; the flick had an exit, while the scrim tap, the close
@@ -700,8 +710,9 @@ CSS animation inside it except the screen's own `amb-screen-in`. Loops, transiti
 animations are left alone. The same effect restores each tab's own scroll position, instantly.
 Things that are events are no longer hung off a state: `hooks/useHeroMoments.js` (the selection
 pulse, the connect sweep), `hooks/useSheen.js` (the sheen span unmounts after `--dur-sheen`),
-`hooks/useSettled.js` (a cascade's classes are dropped after its first showing: the effects grid per
-family, the saved list once, so a search match or a reordered row never replays it).
+`hooks/useSettled.js` (a cascade's classes are dropped after its first showing: the effects grid once per
+family, however often you come back to it, the saved list once, so a card shown again or a reordered row never
+replays it).
 
 **`backwards`, not `both`.** An entrance whose last keyframe is the element's natural state fills
 `backwards`. `both` kept the finished animation in charge of `transform` and `opacity`, so the element
@@ -713,14 +724,11 @@ whole list and the press then snaps. `--press-transition` is named in each such 
 `.nav-item`, `.seg-btn`, `.colorbtn`, `.ag-theme`, `.dc-refresh`, `.app-settings`). A new list on a
 pressable control must carry it too.
 
-**Sheet** (extends §9e). On `leaving`, a layout effect hands back the inline styles a drag, or a mere
-touch on the handle, parked on the panel and the dim; left there they outranked the exit keyframes
-and the sheet froze, then cut. The dim leaves on `amb-fade-out` (a reversed ease-out is an ease-in:
-it lingered, then went at once) and `sheet-down` travels the panel's full height. A flick puts
-`--sheet-exit` / `--sheet-exit-ease` on the layer (`exitEasing()` in `sheetDrag.js` carries the
-flick's speed into the curve), the dim follows with `.is-following` and takes no taps on the way out.
-A leaving sheet renders the title, children and footer it last had while open. At ≥900px the dialog
-opens on `--dur` and leaves on `--dur-fast`.
+**Sheet** (extends §9e; how it opens and closes is superseded by §9k). A flick puts `--sheet-exit` /
+`--sheet-exit-ease` on the layer (`exitEasing()` in `sheetDrag.js` carries the flick's speed into the
+curve), the dim follows with `.is-following` and takes no taps on the way out. A leaving sheet renders the
+title, children and footer it last had while open. At ≥900px the dialog opens on `--dur` and leaves on
+`--dur-fast`.
 
 **Toast** (supersedes §9e's `toast-lift`). The pill is not keyed on the toast: it stays, and
 `.toast-body`, keyed on the id, ticks over. The exit is a transition under `.is-leaving`, so a toast
@@ -827,6 +835,124 @@ Tap, speak, done, in English or Hindi, on the phone, without internet.
 - `SongMemory`: each song's colours, for when its cover will not load.
 - Tests without a car: `tools/car-sim/README.md`.
 
+## 9k. Motion pass three — nothing breaks, nothing drags, and the look meets Apple's numbers
+
+§9e gave the app its moves and §9g fixed the ones that misfired. This pass interrupted every animation
+halfway, counted what a frame costs, and checked the look against Apple's published numbers, in a real
+browser, before and after. It added almost no new motion.
+
+**A sheet has two poses and a transition.** Closed is `transform: var(--closed)` (`translateY(100%)` on a
+phone, a 3% scale at ≥900px); `data-mounted` on the layer opens it, `.is-leaving` closes it. Keyframes
+always start from their first frame, so a sheet closed while it was still rising jumped to fully open and then
+left. `data-mounted` is set by `arrive` (`services/motion.js`), a ref that reads a size first: that is what gives
+the transition somewhere to come from (`@starting-style` does not exist on iOS 14). Leaving is decided in a layout
+effect, so the sheet turns round in the frame of the tap. The clip player and the voice question open the same
+way: use `ref={arrive}` for anything that can be closed while it is still opening.
+
+**A hand can catch it.** `onPointerDown` reads `liveOffset()` **before** it changes anything. A sheet caught
+rising, settling or flying out stays where it was caught; a mere touch on it then sends it home, or, if it had
+been flicked, on by how far it had got. A hand that rested 50ms throws nothing, a `pointercancel` always goes
+home, a second finger is ignored. Only what is drawn takes taps (`.sheet-layer { pointer-events: none }`), so
+the page answers while a flicked sheet is still flying. A tap within 250ms of opening is let go by: the second
+of a shaky pair landed on the colour pad and turned the cabin nearly black.
+
+**Focus.** The sheet itself takes it on opening (no ring round the X), unless a field asked for it, and gives
+it back on closing. Neither effect depends on `onClose`: callers pass a new one on every render, and the focus
+used to leave the Rename field after every letter.
+
+**The page lock is on `<html>`, and counted.** `html` is `overflow-x: clip`, so `overflow: hidden` on `body` stays on
+`body`, cuts the page to one screen and throws it back to the top. The count (`lockPage`) is for two sheets that
+close in the wrong order, as when a phone is turned: saving and restoring left the page locked for good.
+
+**The colour sheet lives inside the dock**, on purpose: you watch the car while you pick. That has three
+consequences, all in `ControlDock.css` and `Sheet.css`. On a phone `.dock-floating` carries a `transform`, so the
+sheet stands on the dock with or without a blur. At ≥900px `.dock-panel` must **not** carry a blur, a filter or a
+transform (its glass is a `::before`): any of them makes it the box a fixed element is measured against, and the
+dialog has to hang from the top right of the *screen* to fit the car's. And `.dock-panel` has a `z-index` above the
+zone chips'. On a phone held sideways the dock lies in the page, so there it gives up its transform, its blur and its
+`z-index` (which counts on a flex item, static or not) and the sheet rises from the bottom of the screen, over
+everything. The anchored panel is solid: glass inside glass has nothing to blur, and the page showed through.
+
+**Sliders.** `.brightness-track` is `touch-action: pan-y`; a touch sets nothing until it has moved 10px sideways,
+or lifts within 16px of where it landed. A mouse, and the car screen, act at once. A level set by hand lights all
+its bars together; the cascade is for one that arrives by itself.
+
+**The colour of a drag.** `LightVars` is the one component that hears every colour for the stylesheet's sake; `App`
+used to, and App is six screens. While a handle is held `services/lightVars.js` writes `--light` and its family only
+on `.ambient-backdrop` and `.dock` (anything new that is drawn from `--light` outside those two has to be added to
+`SHOW_IT`), `data-light-held` switches off every fade towards the colour (the list is in `glass.css`), and the page
+catches up on release, before the fades come back. `ColorSheet` draws each move once, and drops a waiting colour when
+a newer one is sent; letting go always draws as well as sends, as a mood may have come in while the finger lay still. On the phone `services/storage.js` holds back `ambiance.light`, and only that key, for 100ms.
+
+| | Before | After |
+|---|---|---|
+| Work per colour move, laptop at full speed | 31 ms | 6 ms |
+| The same, processor slowed four times | 157 ms | 40 ms |
+| Components React runs per move | 499 | 52 |
+| Style passes after the finger stops | 31 | 0 |
+| Frames drawn in 3 s with nobody touching | 181 | 0 |
+
+**An idle phone screen draws nothing.** The backdrop's drift and the connected dot's breath are for the car screen
+only. Anything that loops for as long as the app is open brings those 60 frames a second back.
+
+**Dash Cam.** The clip player is registered with `registerSheet`, so back and Escape close it, leaving the tab stops
+it (and a clip that was still being fetched does not open), and it fades out. The storage bar keeps its room until
+there is a reading.
+
+**The car's half screen.** Android Auto keeps the top right corner, so the microphone, the pill and the gear stand well
+in from it and reached over the titles. Home's header is one line as tall as they are, and every other screen's title
+starts below them.
+
+**The voice sheet** keeps the line for what was heard and the row to type in from the first moment, so the
+microphone does not move while you speak. `failed` in the voice store says a command was understood and could not be
+done; only then is there no check.
+
+**The look.** Words in `--accent-text`, ink from `theme/ink.js` on anything filled with the light, solid means solid in
+all three ways of asking for less glass, and `data-scrolled` on `<html>` darkens the edge under the phone's clock once
+something has scrolled there.
+
+Tests: `sheetHold.test.jsx`, `smooth.test.jsx`, `appleLook.test.jsx` (contrast is computed from `tokens.css`),
+`voiceSheet.test.jsx`.
+
+## 9l. The Effects page — for someone who has never heard of a light controller
+
+`src/data/effectGroups.js`, `src/screens/EffectsScreen.jsx`. The owner asked (2026-12-30) for a page a person who
+is not technical can use. What changed, and why:
+
+- **Two questions, answered by looking.** How should it feel: Calm, Flowing, Party, Music. Which colour: eight dots.
+  They replace the controller's menus ("RGB", "Magic Dazzle"), the counts, the search box and four paragraphs. The
+  first card sits 255px down a phone, at the top half of the screen, instead of below the middle.
+- **Eight first, the rest behind "Show all".** `PICKS` holds the eight; `test/effects.test.jsx` keeps them varied and
+  proves that all 199 are still there, once each.
+- **Plain names.** `friendlyName("Cyan Yellow Purple Extension")` is "Aqua, yellow & purple stretch". Only what is
+  shown changes: the store, saved looks, the voice and the car's own menus keep the controller's name. Anything that
+  names a running effect asks `labelFor(mode)`, so Home, Saved and Effects agree.
+- **What matters only while an effect runs comes with it**: its name, Slow to Fast (`<Brightness ends>`), and Stop. No
+  toast repeats what the bar says. From 700px it is one row.
+- **Calm and Flowing never flash.** Party says it is best when parked. The previews of flashes and jumps hop to the
+  next colour instead of blinking.
+- "Blue" means blue: an effect in every colour is not in the answer, and those in one colour come first.
+
+## 9m. The steering wheel's voice button — `android/carvoice/`, `voice/Wish.kt`, `car/WishReceiver.kt`
+
+The button belongs to Google, and no app can have it. Google does pass "Play … on <a music app>" on, so **Car Lights**
+(`carvoice/`, an app of its own: being a music app changes how Android Auto shows an app, and Ambiance's car screen
+works) is a music app that plays nothing and hands the words to Ambiance, by a broadcast only an app with the same
+signature may send. `Wish.kt` reads them without the page, from the page's own words (`assets/wishes.json`, written by
+`scripts/car-catalog.mjs`), and `WishReceiver` turns Music Sync off, sends the look and saves it as the chosen one,
+which open pages pick up. From the phone to the real lights this works (2026-12-30). **Not yet seen: Gemini passing
+the words on in the car.**
+
+## 9n. Found on the real phone (Galaxy A73, 2026-12-30)
+
+- **Nothing saved came back at start.** Every store reads at once while the Preferences plugin is still loading; only
+  the first waited, the rest were told there was no store. The last colour, the saved looks and the Afterglow design
+  opened as if never saved, and the next save wrote over them. `services/storage.js` now shares one opening
+  (`test/restart.test.jsx`). In a browser and in the tests localStorage hid it.
+- **The recogniser may stop early.** With noise around it finds the wish over while sound still comes, closes the pipe
+  and reports error 5. `Ears.kt` then reads the whole recording once more. Not yet reproduced with the change in.
+- **Titles ran under the round buttons** on phones up to 384px wide, once the microphone is there: `App.css`.
+
 ## 10. Conventions
 
 - The app is called **Ambiance** in every user-visible string.
@@ -835,7 +961,9 @@ Tap, speak, done, in English or Hindi, on the phone, without internet.
 - `VITE_TRANSPORT=mock` selects the mock transport for UI work without hardware.
 - Files under ~300 lines; split rather than sprawl.
 - Never claim a light state the firmware cannot deliver.
-- Motion (§9e, §9g): transform and opacity only, tokens only, and it stops under both reduced-motion
+- Motion (§9e, §9g, §9k): transform and opacity only, tokens only, and it stops under both reduced-motion
   switches. An entrance plays on a first showing and fills `backwards`. A transition list on a
   pressable control names `var(--press-transition)`. Nothing in React waits on an animation, and a
   timer that stands in for one equals its token. New decorative motion stays off the car screen.
+  Whatever can change its mind halfway is a transition, not keyframes, and nothing loops on an idle
+  phone screen.

@@ -1,9 +1,8 @@
-import { useMemo, useState, useDeferredValue } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import EffectCard from '../components/EffectCard'
 import ListenCard from '../components/ListenCard'
 import Brightness from '../components/Brightness'
-import Icon from '../components/Icon'
-import { FAMILIES, modesFor } from '../protocol/catalog'
+import { FIRST, GROUPS, SHADES, inShade, labelFor } from '../data/effectGroups'
 import { useLightStore } from '../state/lightStore'
 import { useCanLight } from '../hooks/useCanLight'
 import { useSettled } from '../hooks/useSettled'
@@ -12,197 +11,203 @@ import { controller } from '../services/controller'
 import { haptics } from '../services/haptics'
 import './screens.css'
 
-/** How long a family's cascade takes: ten steps of 25ms, then the 420ms rise. */
+/** How long a group's cascade takes: ten steps of 25ms, then the 420ms rise. */
 const GRID_MS = 700
 
-const BLURB = {
-  rgb: 'The controller’s built-in RGB page — gradients, flashes, jumps and breathing.',
-  dazzle: 'Flowing, chasing and curtain patterns that sweep along the strips.',
-  music: 'The controller’s own microphone drives these — not your phone’s.',
-  shadow: 'Slower fantasies, transitions and breathing washes.',
-}
-
 /**
- * 199 modes across four families. Only one family renders at a time — mounting
- * all of them at once is what would make this screen crawl on a tablet.
+ * Moving light, for someone who has never heard of a light controller. Two questions, both answered
+ * by looking: how should it feel, and which colour. Eight to pick from, the rest one tap away. What
+ * only matters while an effect runs (its name, its speed, stopping it) comes up when one does.
+ *
+ * The controller's own menus and names stay behind data/effectGroups.js.
  */
 export default function EffectsScreen() {
-  const [family, setFamily] = useState('rgb')
-  // Where the selection pad sits. Clamped, so an unknown family cannot push it
-  // off the control.
-  const familyIndex = Math.max(0, FAMILIES.findIndex((f) => f.key === family))
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
+  const [key, setKey] = useState('calm')
+  const [shade, setShade] = useState('any')
+  const [all, setAll] = useState(false)
+  const groupIndex = Math.max(0, GROUPS.findIndex((g) => g.key === key))
+  const group = GROUPS[groupIndex]
 
   const activeMode = useLightStore((s) => s.activeMode)
   const speed = useLightStore((s) => s.speed)
   const canLight = useCanLight()
-  const showToast = useUiStore((s) => s.showToast)
   const tab = useUiStore((s) => s.tab)
 
-  // The grid's cascade is for the first showing of a family. Once it has
-  // played, a card that mounts later (a search matching again) just appears.
-  const settled = useSettled(tab === 'effects', GRID_MS, family)
+  const found = useMemo(() => inShade(group.effects, shade), [group, shade])
+  // A handful first. Two or three more are not worth a button of their own.
+  const few = found.length <= FIRST + 4
+  const shown = few || all ? found : found.slice(0, FIRST)
+  const list = `${group.key}-${shade}`
 
-  // The floating bar goes on naming the effect while it slides away
+  // The cascade is for the first showing of a list. After that its cards are simply there; the ones
+  // "Show all" adds rise in once, under the eight that stay where they are.
+  const settled = useSettled(tab === 'effects', GRID_MS, list)
+  const grown = useSettled(tab === 'effects' && all, GRID_MS, `${list}-all`)
+
+  // The bar goes on naming the effect while it slides away
   const [barMode, setBarMode] = useState(activeMode)
   if (activeMode && activeMode !== barMode) setBarMode(activeMode)
 
-  const modes = useMemo(() => {
-    const all = modesFor(family)
-    const q = deferredQuery.trim().toLowerCase()
-    return q ? all.filter((m) => m.name.toLowerCase().includes(q)) : all
-  }, [family, deferredQuery])
+  // "Show all" goes when it has been pressed: the keyboard's place is then the first card it brought
+  const grid = useRef(null)
+  const grew = useRef(false)
+  useEffect(() => {
+    if (!all || !grew.current) return
+    grew.current = false
+    grid.current?.children[FIRST]?.querySelector('button')?.focus({ preventScroll: true })
+  }, [all])
 
-  const play = ({ index, name }) => {
+  const open = (next) => {
+    if (next === key) return
+    haptics.tick()
+    setKey(next)
+    setAll(false)
+    // no white among the music effects, say: every colour, rather than an empty page
+    if (!inShade(GROUPS.find((g) => g.key === next).effects, shade).length) setShade('any')
+  }
+
+  const pick = (next) => {
+    haptics.tick()
+    setShade(next === shade ? 'any' : next)
+    setAll(false)
+  }
+
+  const play = ({ family, index, name }) => {
     haptics.tap()
     if (family === 'rgb') controller.setRgbMode(index, name)
     else controller.setSymphony(family, index, name)
-    showToast(name, 'ok')
   }
+
+  const shadeName = shade === 'any' ? '' : `${SHADES.find((s) => s.key === shade).name.toLowerCase()} `
 
   return (
     <div className="screen">
       <h1 className="screen-title">Effects</h1>
-      <p className="screen-sub">
-        These animations run across all 19 pieces — the controller cannot limit one to a
-        single zone.
-      </p>
 
-      {/* The pill's position is the selected index, handed to CSS as a column
-          and a row so the same span works two-up on a phone and four-across
-          on a wider screen. */}
-      <div
-        className="seg"
-        role="tablist"
-        aria-label="Animation family"
-        style={{
-          '--seg-i': familyIndex,
-          '--seg-x': familyIndex % 2,
-          '--seg-y': Math.floor(familyIndex / 2),
-        }}
-      >
+      {/* The pad's position is the selected index, handed to CSS */}
+      <div className="seg" role="tablist" aria-label="Kind of effect" style={{ '--seg-i': groupIndex }}>
         <span className="seg-pill" aria-hidden="true" />
-        {FAMILIES.map((f) => (
+        {GROUPS.map((g) => (
           <button
-            key={f.key}
+            key={g.key}
             type="button"
             role="tab"
-            aria-selected={family === f.key}
-            className={`seg-btn pressable${family === f.key ? ' is-active' : ''}`}
-            onClick={() => {
-              // The same tick the zone chips give: one kind of control, one answer
-              if (f.key !== family) haptics.tick()
-              setFamily(f.key)
-            }}
+            aria-selected={g.key === key}
+            className={`seg-btn pressable${g.key === key ? ' is-active' : ''}`}
+            onClick={() => open(g.key)}
           >
-            <span className="seg-title">{f.title}</span>
-            <span className="seg-count tnum">{f.count}</span>
+            <span className="seg-title">{g.title}</span>
           </button>
         ))}
       </div>
 
-      {/* Keyed, so the line fades in with the family it describes (its own
-          key: the grid below is a sibling keyed on the family too) */}
-      <p key={`blurb-${family}`} className="screen-note effects-blurb">{BLURB[family]}</p>
+      {/* Keyed, so the line fades in with the group it describes */}
+      <p key={key} className="effects-about">{group.about}</p>
 
-      <div className="effects-speed card">
-        <Brightness
-          label="Speed"
-          min={1}
-          max={6}
-          value={speed}
-          disabled={!canLight}
-          onChange={(v) => useLightStore.getState().setSpeed(v)}
-          onCommit={(v) => controller.setSpeed(v)}
-        />
-      </div>
-      {/* Outside the card, the way iOS captions a grouped section */}
-      <p className="section-footer effects-speed-note">
-        1 is the slowest the controller can crawl. 6 is the fastest it can go.
-      </p>
-
-      <div className="search">
-        <Icon name="effects" size={18} className="search-icon" />
-        <input
-          type="search"
-          className="search-input"
-          placeholder={`Search ${modesFor(family).length} patterns`}
-          aria-label="Search patterns"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {query ? (
-          <button type="button" className="search-clear pressable" onClick={() => setQuery('')} aria-label="Clear search">
-            <Icon name="close" size={16} />
-          </button>
-        ) : null}
+      <div className="shades" role="group" aria-label="Colour">
+        {SHADES.map((s) => {
+          const none = !inShade(group.effects, s.key).length
+          return (
+            <button
+              key={s.key}
+              type="button"
+              className={`shade pressable${s.key === shade ? ' is-active' : ''}`}
+              aria-pressed={s.key === shade}
+              aria-label={s.name}
+              disabled={none}
+              onClick={() => pick(s.key)}
+            >
+              <span className={`shade-dot${s.hex ? '' : ' is-any'}`} style={s.hex ? { backgroundColor: s.hex } : undefined} />
+            </button>
+          )
+        })}
       </div>
 
-      {family === 'music' && !query ? (
+      {group.key === 'music' ? (
         <ListenCard
           active={activeMode?.family === 'mic'}
           disabled={!canLight}
           onPress={() => {
             haptics.tap()
             controller.setListening()
-            showToast('The lights are listening', 'ok')
           }}
         />
       ) : null}
 
-      {modes.length === 0 ? (
-        <p className="screen-note">No pattern matches “{query}”.</p>
-      ) : (
-        // Keyed on the family, so switching brings in a fresh grid with its
-        // own cascade rather than swapping 63 cards in place.
-        <div key={family} className={`grid-effects${settled ? ' is-settled' : ''}`}>
-          {modes.map((m, i) => (
-            <div
-              key={`${family}-${m.index}`}
-              className="anim-rise"
-              // Only the first handful stagger — past that it stops reading as
-              // choreography and starts reading as lag.
-              style={{ animationDelay: `${Math.min(i, 10) * 25}ms` }}
-            >
-              <EffectCard
-                index={m.index}
-                name={m.name}
-                active={activeMode?.family === family && activeMode?.index === m.index}
-                disabled={!canLight}
-                onPress={play}
-              />
-            </div>
-          ))}
-        </div>
+      {/* Keyed on the list, so a new one comes in fresh rather than swapping cards in place */}
+      <div
+        key={list}
+        ref={grid}
+        className={`grid-effects${settled ? ' is-settled' : ''}${all && !few && !grown ? ' is-growing' : ''}`}
+      >
+        {shown.map((e, i) => (
+          <div
+            key={e.id}
+            className="anim-rise"
+            // Only the first handful stagger: past that it stops reading as
+            // choreography and starts reading as lag.
+            style={{ animationDelay: `${Math.min(i % FIRST, 10) * 25}ms` }}
+          >
+            <EffectCard
+              effect={e}
+              active={activeMode?.family === e.family && activeMode?.index === e.index}
+              disabled={!canLight}
+              onPress={play}
+            />
+          </div>
+        ))}
+      </div>
+
+      {few || all ? null : (
+        <button
+          type="button"
+          className="btn effects-more"
+          onClick={() => {
+            haptics.tap()
+            grew.current = true
+            setAll(true)
+          }}
+        >
+          Show all {found.length} {shadeName}effects
+        </button>
       )}
 
-      {/* What is running, and the way back, floating above the tab bar as the
-          dock does on Home. Always in the page and shown by a class: it used
-          to mount above the grid when a card in that grid was tapped, which
-          dropped every card under the finger that had just pressed one. */}
+      {/* What is running, how fast, and the way to stop it, floating above the tab bar as the dock
+          does on Home. Always in the page and shown by a class: mounted when a card was tapped, it
+          used to push every card away from under the finger that had just pressed one. */}
       <div
         className={`effects-active glass-dock${activeMode ? ' is-on' : ''}`}
         aria-hidden={activeMode ? undefined : 'true'}
       >
-        <span>
-          Running{' '}
-          <b key={barMode?.name} className="tick-swap">
-            {barMode?.name}
+        <div className="effects-now">
+          <b key={labelFor(barMode)} className="effects-name tick-swap" role="status">
+            {labelFor(barMode)}
           </b>
-        </span>
-        <button
-          type="button"
-          className="btn"
-          disabled={!activeMode}
-          onClick={() => {
-            haptics.tap()
-            controller.returnToStatic()
-            showToast('Back to static colour', 'ok')
-          }}
-        >
-          Back to colour
-        </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!activeMode}
+            onClick={() => {
+              haptics.tap()
+              controller.returnToStatic()
+            }}
+          >
+            Stop
+          </button>
+        </div>
+        {/* The controller's microphone sets its own pace */}
+        {barMode?.family === 'mic' ? null : (
+          <Brightness
+            label="Speed"
+            ends={['Slow', 'Fast']}
+            min={1}
+            max={6}
+            value={speed}
+            disabled={!activeMode || !canLight}
+            onChange={(v) => useLightStore.getState().setSpeed(v)}
+            onCommit={(v) => controller.setSpeed(v)}
+          />
+        )}
       </div>
     </div>
   )
