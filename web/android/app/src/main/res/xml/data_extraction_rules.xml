@@ -6,6 +6,7 @@
         <exclude domain="sharedpref" path="ambiance_habits.xml" />
         <exclude domain="sharedpref" path="ambiance_player_sounds.xml" />
         <exclude domain="sharedpref" path="ambiance_lights.xml" />
+        <exclude domain="file" path="song_sounds.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="ambiance_player_sounds.xml" />

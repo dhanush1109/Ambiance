@@ -1,5 +1,9 @@
 include ':app'
 include ':carvoice' // "Car Lights": the steering wheel's voice button
+if (startParameter.projectProperties.containsKey('sound')) { // -Psound: the player that measures the sound
+    include ':soundplayer'
+    project(':soundplayer').projectDir = new File(settingsDir, '../../tools/sound/player')
+}
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 

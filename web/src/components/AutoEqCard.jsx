@@ -4,8 +4,8 @@ import { turnAutoEq, useAutoEqStore } from '../services/autoEq'
 import { haptics } from '../services/haptics'
 
 /**
- * Settings: the switch of AutoEQ, the app that shapes the car's sound (services/autoEq.js), and what
- * AutoEQ says of itself, in its own words. Not there at all where AutoEQ is not installed.
+ * Settings: the switch of the car's sound (services/autoEq.js), and what the app says of it, in its
+ * own words. Not there at all where there is none: on an iPhone, or in a browser.
  */
 export default function AutoEqCard() {
   const { here, on, status, sound, turning } = useAutoEqStore()
@@ -13,7 +13,7 @@ export default function AutoEqCard() {
   if (!here) return null
 
   const busy = turning !== null
-  const shown = turning ?? on // the switch answers the finger; AutoEQ follows in a moment
+  const shown = turning ?? on // the switch answers the finger; the sound follows in a moment
 
   return (
     <section className="section">
@@ -24,7 +24,7 @@ export default function AutoEqCard() {
             {/* The song's sound stands beside the name, not in the line below: that line then fits in one
                 row, and the card does not grow and shrink from song to song */}
             <span className="row-title">
-              <span id="autoeq-name">AutoEQ</span>
+              <span id="autoeq-name">Car sound</span>
               {sound ? (
                 <span key={sound} id="autoeq-sound" className="autoeq-sound tick-swap">{sound}</span>
               ) : null}

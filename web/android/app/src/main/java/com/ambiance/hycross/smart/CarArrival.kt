@@ -14,6 +14,9 @@ import com.ambiance.hycross.afterglow.AfterglowLights
 import com.ambiance.hycross.afterglow.MusicListener
 import com.ambiance.hycross.car.CardiFrames
 import com.ambiance.hycross.lights.LightsLink
+import com.ambiance.hycross.sound.CarSound
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
 /**
@@ -43,6 +46,10 @@ object CarArrival {
     private var inCar = false
     private var greeting: Greeting? = null
     @Volatile private var connectedAt = 0L // elapsedRealtime; 0 while it is not
+    private val connected = MutableStateFlow(false)
+
+    /** Whether Android Auto is connected, once someone has called [watch]. Any thread. */
+    val androidAuto: StateFlow<Boolean> = connected
 
     /** Main thread, or any: it goes there. Safe to call often. */
     @JvmStatic
@@ -55,12 +62,14 @@ object CarArrival {
         watching = true
         val app = ctx.applicationContext
         Habits.watch(app)
+        CarSound.start(app) // everything that begins this process comes by here
         try {
             CarConnection(app).type.observeForever { type ->
                 val now = type == CarConnection.CONNECTION_TYPE_PROJECTION
                 if (now == inCar) return@observeForever
                 inCar = now
                 connectedAt = if (now) SystemClock.elapsedRealtime() else 0L
+                connected.value = now
                 LightsLink.inCar(app, now)
                 if (now) arrived(app) else left()
             }

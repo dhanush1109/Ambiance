@@ -4,24 +4,25 @@ import { carCall, carJson, isCarShell, onCarEvent } from './carShell'
 import { isIOS, isNative } from './platform'
 
 /**
- * AutoEQ: the app that shapes the car's sound for each song (its own project; android/.../sound/AutoEq.kt).
+ * The car's sound: one that suits each song, and heavy bass held back. The app does it (android/.../sound/CarSound.kt);
+ * the page has its switch and one line about it.
  *
- * Ambiance has nothing to do with the sound. It has AutoEQ's switch, on the phone and on the car's
- * screen, where Android Auto does not show AutoEQ itself. Where AutoEQ is not installed, `here` is
- * false and nothing of this shows.
+ * It is called after AutoEQ, an app of its own that used to do this alone. Where that one is still
+ * installed and switched on, it has the sound, and the same switch turns it off (sound/SoundCard.kt).
+ * Where nobody has a sound to switch, `here` is false and nothing of this shows.
  */
 export const useAutoEqStore = create(() => ({
   here: false,
   on: false,
-  /** AutoEQ has the player's stream. Not that anyone hears it: what is shown is `status`, its own words. */
+  /** The player's sound is being shaped. Not that anyone hears it: what is shown is `status`, the app's own words. */
   works: false,
   status: '',
   sound: '',
-  /** What the switch was just set to, until AutoEQ answers; null otherwise */
+  /** What the switch was just set to, until the app answers; null otherwise */
   turning: null,
 }))
 
-/** AutoEQ says when it is so, within two seconds; it may have to be started first. */
+/** The app says when it is so: Ambiance at once, AutoEQ within two seconds; it may have to be started first. */
 const ANSWER_MS = 6000
 
 let taps = 0
@@ -62,11 +63,11 @@ async function look() {
   try {
     hear(await native().state())
   } catch {
-    /* an older app around this page: there is no AutoEQ to show */
+    /* an older app around this page: there is no sound to switch */
   }
 }
 
-/** At the start, and whenever the page comes back to the front: AutoEQ may have been installed since. */
+/** At the start, and whenever the page comes back to the front: much may have happened since. */
 export function initAutoEq() {
   if (!possible()) return
   native().addListener('changed', hear)
@@ -76,7 +77,10 @@ export function initAutoEq() {
   })
 }
 
-/** Turn it on or off. Rejects when AutoEQ does not answer; the switch then shows how it really stands. */
+/**
+ * Turn it on or off. Rejects when nobody answers; the switch then shows how it really stands. Ambiance
+ * itself always answers: only AutoEQ, told to switch off, may not. So the words are about that app.
+ */
 export async function turnAutoEq(on) {
   if (useAutoEqStore.getState().turning !== null) return
   useAutoEqStore.setState({ turning: on })

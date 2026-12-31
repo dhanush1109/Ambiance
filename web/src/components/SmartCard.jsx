@@ -73,7 +73,7 @@ export default function SmartCard() {
           <div className="row row-divided">
             <span className="row-label">
               <span className="row-title">Forget what you learned</span>
-              <span className="row-hint">Your habits, and the colours of songs you have played.</span>
+              <span className="row-hint">Your habits, and the colours and sound of songs you have played.</span>
             </span>
             <button
               type="button"

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import com.ambiance.hycross.PageStore
+import com.ambiance.hycross.sound.CarSound
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -139,5 +140,7 @@ object Habits {
     fun forget(ctx: Context) {
         prefs(ctx).edit().clear().apply()
         SongMemory.forget(ctx)
+        CarSound.start(ctx)
+        CarSound.forgetSongs()
     }
 }

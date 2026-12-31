@@ -14,6 +14,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.ambiance.hycross.MusicSyncBridge
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -33,8 +35,9 @@ import java.util.concurrent.atomic.AtomicReference
  * What the phone is playing (Spotify, YouTube Music, a browser...), from Android's media sessions.
  *
  * Android shows sessions only to an app with notification access, which is why it needs
- * [MusicListener] to be allowed; no notification is read. It listens only while Music Sync is on or
- * Afterglow is on screen ([hold]). The song leaves the phone only as a lyrics lookup ([LrclibClient]).
+ * [MusicListener] to be allowed; no notification is read. It listens only while Music Sync is on,
+ * Afterglow is on screen or the car sound is at work ([hold]). The song leaves the phone only as a
+ * lyrics lookup ([LrclibClient]) and to ask what kind of music it is (sound/brain/GenreLookup).
  *
  * The session callbacks run on the main thread and some players write their state every second, so
  * what they hand over is kept (a session is never asked twice) and the cover is read and shrunk on a
@@ -66,7 +69,7 @@ object NowPlaying {
     private var manager: MediaSessionManager? = null
     private var sessions: MediaSessionManager.OnActiveSessionsChangedListener? = null
     private var held: List<Held> = emptyList()
-    private val holders = HashSet<Any>()
+    private val holders = HashMap<Any, Boolean>() // and whether they want the cover
     private var chosen: MediaController? = null
     private var track: Track? = null
     private var readAt = 0L
@@ -85,6 +88,11 @@ object NowPlaying {
     @Volatile
     var playing = false
         private set
+
+    private val read = MutableStateFlow<Track?>(null)
+
+    /** The song as it was last read, for whoever wants to hear of changes rather than look ([current]). Any thread. */
+    val song: StateFlow<Track?> = read
 
     /** The song as of now, or null. Main thread. */
     fun current(): Track? = NowPlayingModel.advance(track, readAt, SystemClock.elapsedRealtime())
@@ -148,9 +156,12 @@ object NowPlaying {
     /** The cover [id] as a JPEG at most 256 px on a side, or null once another song has come. */
     fun cover(id: Int): ByteArray? = cover?.takeIf { id != 0 && it.id == id }?.jpeg
 
-    /** An Afterglow on screen ([who]) follows the song, whether or not Music Sync is on. Main thread. */
-    fun hold(app: Context, who: Any, on: Boolean) {
-        if (on) holders += who else holders -= who
+    /**
+     * An Afterglow on screen ([who]) follows the song, whether or not Music Sync is on. Main thread.
+     * Without [cover] it wants only the song's name (sound/CarSound): no cover is read for its sake.
+     */
+    fun hold(app: Context, who: Any, on: Boolean, cover: Boolean = true) {
+        if (on) holders[who] = cover else holders -= who
         sync(app)
     }
 
@@ -165,7 +176,7 @@ object NowPlaying {
     }
 
     private fun start(app: Context) {
-        if (sessions != null) return
+        if (sessions != null) return refresh() // whoever came may want the cover, which nobody did so far
         try {
             val component = ComponentName(app, MusicListener::class.java)
             val m = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return
@@ -190,6 +201,7 @@ object NowPlaying {
         release()
         chosen = null
         track = null
+        read.value = null
         playing = false
         coverGen++ // a cover still being read is dropped
         artKey = ""
@@ -238,6 +250,7 @@ object NowPlaying {
         track = next
         readAt = now
         playing = next?.playing == true
+        read.value = next
         AfterglowConductor.update(app)
     }
 
@@ -265,6 +278,7 @@ object NowPlaying {
      * again, which gives it the new id.
      */
     private fun coverFor(pkg: String, title: String, artist: String, album: String, md: MediaMetadata?): Int {
+        if (holders.none { it.value } && context?.let { MusicSyncBridge.isOn(it) } != true) return 0
         val key = "$pkg|$title|$artist|$album"
         val bitmap = try {
             md?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)

@@ -5,7 +5,7 @@ import App from '../App'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-/** AutoEQ on the phone, as Ambiance's own plugin passes it on (android/.../sound/AutoEqPlugin.java). */
+/** The car's sound on the phone, as Ambiance's own plugin passes it on (android/.../sound/AutoEqPlugin.java). */
 const autoEq = vi.hoisted(() => ({ said: null, turned: [], news: null, turn: null }))
 vi.mock('@capacitor/core', async (original) => {
   const real = await original()
@@ -55,7 +55,7 @@ const tap = () => rtl.act(async () => { rtl.fireEvent.click(knob()) })
 const line = () => document.querySelector('.autoeq-now').textContent
 const sound = () => document.querySelector('.autoeq-sound')?.textContent ?? ''
 
-describe('AutoEQ’s switch on the phone', () => {
+describe('the car sound’s switch on the phone', () => {
   // Capacitor puts a window.Capacitor of its own in place as it loads: first, or the tests below would run "in a browser"
   beforeAll(() => import('@capacitor/core'))
   beforeEach(() => {
@@ -68,7 +68,7 @@ describe('AutoEQ’s switch on the phone', () => {
     delete window.Capacitor
   })
 
-  it('is not there where AutoEQ is not installed', async () => {
+  it('is not there where there is no sound to switch', async () => {
     autoEq.said = { here: false, on: false, works: false, status: '', sound: '' }
     await open()
     expect(autoEq.news, 'it was asked').not.toBeNull()
@@ -92,12 +92,12 @@ describe('AutoEQ’s switch on the phone', () => {
     expect(document.body.textContent).toBe('')
   })
 
-  it('says what AutoEQ says, and the sound of the song', async () => {
+  it('says what the app says, and the sound of the song', async () => {
     await open()
     expect(knob().getAttribute('aria-checked')).toBe('true')
     expect([sound(), line()]).toEqual(['Rock', 'Working on Spotify'])
-    // the switch is called AutoEQ, and the rest describes it to whoever cannot see it
-    expect(rtl.screen.getByRole('switch', { name: 'AutoEQ', description: /^Rock .*heavy bass\. Working on Spotify$/ })).toBe(knob())
+    // the switch has a name, and the rest describes it to whoever cannot see it
+    expect(rtl.screen.getByRole('switch', { name: 'Car sound', description: /^Rock .*heavy bass\. Working on Spotify$/ })).toBe(knob())
     await rtl.act(async () => { autoEq.news({ ...ROCK, sound: 'Film song' }) })
     expect([sound(), line()]).toEqual(['Film song', 'Working on Spotify'])
     await rtl.act(async () => { autoEq.news({ ...ROCK, works: false, status: 'Waiting for the car', sound: '' }) })
@@ -124,7 +124,7 @@ describe('AutoEQ’s switch on the phone', () => {
     expect(line()).toBe('Switched off')
   })
 
-  it('goes back and says so when AutoEQ does not answer', async () => {
+  it('goes back and says so when the AutoEQ app has the sound and does not answer', async () => {
     vi.useFakeTimers()
     autoEq.turn = () => new Promise(() => {})
     const { useAutoEqStore, useUiStore } = await open()
@@ -151,7 +151,7 @@ describe('AutoEQ’s switch on the phone', () => {
     expect(useUiStore.getState().toast.text).toMatch(/did not switch/)
   })
 
-  it('looks again when the app comes back: AutoEQ may have been installed meanwhile', async () => {
+  it('looks again when the app comes back', async () => {
     autoEq.said = { here: false }
     await open()
     expect(knob()).toBeNull()
@@ -161,7 +161,7 @@ describe('AutoEQ’s switch on the phone', () => {
   })
 })
 
-describe('AutoEQ’s switch on the car’s screen', () => {
+describe('the car sound’s switch on the car’s screen', () => {
   let asked
   beforeEach(() => {
     asked = []
