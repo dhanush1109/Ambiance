@@ -80,10 +80,10 @@ fun Moods(
     clock.Run(s.looks.any { it.effect != null })
 
     LazyVerticalGrid(
-        GridCells.Fixed(2), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(16.dp),
+        GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "yours", span = { GridItemSpan(2) }) {
+        item(key = "yours", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 BasicText("Yours", Modifier.semantics { heading() }, style = type.head)
                 val name = catalogue.caption(s)
@@ -97,7 +97,7 @@ fun Moods(
                 }
             }
         }
-        if (s.looks.isEmpty()) item(key = "none", span = { GridItemSpan(2) }) {
+        if (s.looks.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
             BasicText(
                 "When you like the light, tap the heart. It waits for you here.", Modifier.padding(horizontal = 4.dp).padding(bottom = 6.dp), style = type.label.copy(color = Ink.Mid),
             )
@@ -107,7 +107,7 @@ fun Moods(
                 more = { touch.click(); more(l) },
             ) { touch.click(); core.applyLook(l) }
         }
-        item(key = "ready", span = { GridItemSpan(2) }) {
+        item(key = "ready", span = { GridItemSpan(maxLineSpan) }) {
             BasicText("Ready-made", Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = type.head)
         }
         itemsIndexed(moods, key = { _, m -> m.id }) { i, m ->

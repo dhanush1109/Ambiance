@@ -4,8 +4,11 @@ import android.content.res.AssetManager
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -14,6 +17,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -63,6 +67,18 @@ class Type(private val assets: AssetManager) {
 }
 
 val LocalType = staticCompositionLocalOf<Type> { error("no type") }
+
+/**
+ * For bars that keep their height: words grow with the phone's setting as far as they fit, 1.3 times. Everything that is
+ * read rather than pressed grows all the way.
+ */
+@Composable
+fun Bounded(content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    if (d.fontScale <= MOST) content() else CompositionLocalProvider(LocalDensity provides Density(d.density, MOST), content = content)
+}
+
+private const val MOST = 1.3f
 
 /** How things move. Springs, so whatever is moving can be caught and turned round at any moment. */
 object Motion {

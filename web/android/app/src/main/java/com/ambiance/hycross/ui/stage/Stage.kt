@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -95,6 +96,7 @@ import com.ambiance.hycross.ui.parts.Sheet
 import com.ambiance.hycross.ui.settings.LightsCheckBody
 import com.ambiance.hycross.ui.settings.SettingsBody
 import com.ambiance.hycross.ui.settings.VoiceSettings
+import com.ambiance.hycross.ui.theme.Bounded
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.Motion
@@ -210,9 +212,10 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             val pw = (p?.width ?: 1440).toFloat()
             val ph = (p?.height ?: 3120).toFloat()
             val t = turned.value
-            val big = maxOf(w / pw, h / ph * 0.97f)
+            // edge to edge on a phone; on a tablet, which is wider for its height, not so large that only the seats are left
+            val big = maxOf(h / ph * 0.97f, minOf(w / pw, h / ph * 1.2f))
             val long = if (p == null) 0.9f else p.car[3] - p.car[1]
-            val small = w * 0.93f / (long * ph)
+            val small = minOf(w * 0.93f, 470.dp.value * density.density) / (long * ph)
             val away = minOf(away(), 4_000f) / density.density // dp
             return Place(
                 w / 2, home.y + (headY - home.y) * t - away * density.density * 0.42f * t.coerceIn(0f, 1f),
@@ -291,14 +294,16 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
 
             // ---- the controls
             val bare by animateFloatAsState(if (painting?.open == true) 0f else 1f, Motion.smooth(), label = "bar")
-            TopBar(
-                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin), status = { show(Over.Status) }, listen = { speech.talk() }, settings = { show(Over.Settings) },
-                Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
-            )
+            Bounded {
+                TopBar(
+                    if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin),
+                    status = { show(Over.Status) }, listen = { speech.talk() }, settings = { show(Over.Settings) }, Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
+                )
+            }
             // words that come and go stand clear of the controls
             val clear = bottom + if (tab == Tab.HOME) (if (painting?.open == true) 282.dp else 214.dp) else if (tab == Tab.EFFECTS) 166.dp else 84.dp
             Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = clear, start = 16.dp, end = 16.dp))
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
+            Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
                 AnimatedVisibility(
                     tab == Tab.HOME, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 },
                     exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.smooth()) { it / 2 },
@@ -314,23 +319,25 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                                 else core.saveLook(catalogue.caption(cabin)).let { look -> say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) } }
                             }
                         }
-                        Dock(
-                            cabin, core, cols, painting?.takeIf { it.open }?.part,
-                            paint = { part ->
-                                val was = painting?.takeIf { it.open }
-                                if (part == null) painting = was?.copy(open = false)
-                                else {
-                                    light.pulse(part)
-                                    painting = was?.copy(part = part) ?: Painting(part, Offset(w * 0.12f, h * 0.84f))
-                                }
-                            },
-                            dragging = { dragging = it },
-                        )
+                        Bounded {
+                            Dock(
+                                cabin, core, cols, painting?.takeIf { it.open }?.part,
+                                paint = { part ->
+                                    val was = painting?.takeIf { it.open }
+                                    if (part == null) painting = was?.copy(open = false)
+                                    else {
+                                        light.pulse(part)
+                                        painting = was?.copy(part = part) ?: Painting(part, Offset(w * 0.12f, h * 0.84f))
+                                    }
+                                },
+                                dragging = { dragging = it },
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
                 }
                 if (tab == Tab.EFFECTS) EffectBar(cabin, core, cols)
-                TabBar(tab, go = ::go)
+                Bounded { TabBar(tab, go = ::go) }
             }
 
             // ---- questions that may be left unanswered

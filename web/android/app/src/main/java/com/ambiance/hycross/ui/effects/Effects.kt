@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -107,11 +108,11 @@ fun Effects(
     LaunchedEffect(list.isScrollInProgress) { clock.touch() }
 
     LazyVerticalGrid(
-        GridCells.Fixed(2), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(14.dp),
+        GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "kind", span = { GridItemSpan(2) }) {
-            Choice(catalogue.groups.map { it.title }, kind, Modifier.fillMaxWidth().height(48.dp)) {
+        item(key = "kind", span = { GridItemSpan(maxLineSpan) }) {
+            Choice(catalogue.groups.map { it.title }, kind, Modifier.widthIn(max = 560.dp).fillMaxWidth().height(48.dp)) {
                 touch.click()
                 clock.touch()
                 kind = it
@@ -119,8 +120,8 @@ fun Effects(
                 if (inShade(catalogue.groups[it].effects, shade).isEmpty()) tint = "any"
             }
         }
-        item(key = "shades", span = { GridItemSpan(2) }) {
-            Row(Modifier.fillMaxWidth().height(48.dp)) {
+        item(key = "shades", span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().height(48.dp)) {
                 for (h in catalogue.shades) {
                     val there = remember(kind) { inShade(group.effects, h.takeIf { it.has.isNotEmpty() }).isNotEmpty() }
                     Dot(h, (shade?.key ?: "any") == h.key, there, Modifier.weight(1f).fillMaxHeight()) {
@@ -132,13 +133,13 @@ fun Effects(
                 }
             }
         }
-        if (group.key == "calm") item(key = "drift", span = { GridItemSpan(2) }) {
+        if (group.key == "calm") item(key = "drift", span = { GridItemSpan(maxLineSpan) }) {
             Wide(Icon.Sparkle, "Wander", "Your own colours drift slowly round the wheel.", s.auto == Auto.DRIFT) {
                 touch.click()
                 core.drift(s.auto != Auto.DRIFT)
             }
         }
-        if (group.key == "music") item(key = "listen", span = { GridItemSpan(2) }) {
+        if (group.key == "music") item(key = "listen", span = { GridItemSpan(maxLineSpan) }) {
             Wide(Icon.Mic, "Let the lights listen", "They move with any sound in the car: music, a clap, your voice.", on?.listens == true) {
                 touch.click()
                 if (on?.listens == true) core.still() else core.effect(Effect.LISTEN)
@@ -151,10 +152,10 @@ fun Effects(
                 if (on?.id == e.effect.id) core.still() else core.effect(e.effect)
             }
         }
-        if (!few && !all) item(key = "all", span = { GridItemSpan(2) }) {
+        if (!few && !all) item(key = "all", span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.fillMaxWidth().padding(top = 4.dp), Alignment.Center) { SmallButton("Show all ${found.size}") { clock.touch(); all = true } }
         }
-        item(key = "about", span = { GridItemSpan(2) }) {
+        item(key = "about", span = { GridItemSpan(maxLineSpan) }) {
             BasicText(group.about, Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), style = type.note.copy(color = Ink.Mid, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
         }
     }

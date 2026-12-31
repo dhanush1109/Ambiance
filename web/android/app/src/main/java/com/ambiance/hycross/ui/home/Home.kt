@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -49,6 +50,7 @@ import com.ambiance.hycross.ui.parts.Level
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.press
 import com.ambiance.hycross.ui.stage.Catalogue
+import com.ambiance.hycross.ui.theme.Bounded
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Motion
@@ -194,7 +196,7 @@ private fun Paints(s: CabinState, core: CabinCore, lights: List<Color>, part: Pa
 
 /** One of a few: the chosen one lies on a lighter pane that slides to it. */
 @Composable
-fun Choice(names: List<String>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) {
+fun Choice(names: List<String>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) = Bounded {
     val type = LocalType.current
     val at by animateFloatAsState(chosen.toFloat(), Motion.smooth(), label = "choice")
     Row(
@@ -229,7 +231,7 @@ fun LightName(text: String, kept: Boolean?, modifier: Modifier = Modifier, keep:
         text, modifier.fillMaxWidth(), contentAlignment = Alignment.Center, label = "name",
         transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
     ) { name ->
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 20.dp), Arrangement.Center, Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 20.dp), Arrangement.Center, Alignment.CenterVertically) {
             BasicText(
                 name, Modifier.weight(1f, fill = false), maxLines = 2,
                 style = type.label.copy(textAlign = TextAlign.Center, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset.Zero, 14f)),

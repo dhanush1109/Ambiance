@@ -1,4 +1,8 @@
-﻿# Ambiance
+# Ambiance
+
+> **Version 2** (branch `ambiance-2`, 1 January 2027) has native screens in Kotlin, and the car's sound beside its lights:
+> [`../docs/VERSION-2.md`](../docs/VERSION-2.md). What follows describes version 1's page, which is still inside: it draws the
+> car's screen in Android Auto and the dash cam.
 
 Cabin lighting for a Toyota Innova Hycross â€” an Android app for the 19-piece
 ambient LED kit driven by a Cardi Magic **ATW-FWD-AAA6** controller.

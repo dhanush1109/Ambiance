@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -87,7 +89,9 @@ fun Music(
     val access = remember(resumed) { MusicSyncBridge.hasAccess(ctx) }
     val song = song(ctx, access)
 
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom), Arrangement.spacedBy(16.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom).wrapContentWidth().widthIn(max = 640.dp), Arrangement.spacedBy(16.dp),
+    ) {
         if (!access) Ask(resumed) else NowCard(song)
         Group {
             SwitchRow("Lights follow the music", follows(s, song, access), s.music, enabled = access || s.music, icon = Icon.Moods, change = follow)

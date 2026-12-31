@@ -84,7 +84,7 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
     if (!s.ready) return
     Group {
         SwitchRow(
-            "A sound for every song", if (s.on) s.status else "Each song sounds the way it should, and heavy bass buzzes less in the doors.", s.on, icon = Icon.Speaker,
+            "Car sound", if (s.on) s.status else "Each song sounds the way it should, and heavy bass buzzes less in the doors.", s.on, icon = Icon.Speaker,
         ) { CarSound.turn(it) }
         AnimatedVisibility(s.on, enter = expandVertically(Motion.smooth()) + fadeIn(), exit = shrinkVertically(Motion.smooth()) + fadeOut()) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
@@ -103,6 +103,10 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                     BasicText("More bass", style = type.note.copy(color = Ink.Mid))
                     BasicText("Less buzz", style = type.note.copy(color = Ink.Mid))
                 }
+                BasicText(
+                    if (s.holds) "With it the music is a little quieter. Turn the car up once." else "On this phone loud bass can only be turned down, not held back.",
+                    Modifier.padding(horizontal = 6.dp), style = type.note.copy(color = Ink.Mid),
+                )
             }
         }
         if (s.on) {
@@ -117,7 +121,7 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                         if (s.own) GoRow("Keep it for this song only", "“${s.song.title}” always sounds like this. The others get their own again.") { CarSound.keep() }
                         else GoRow("Forget this song’s own sound", "It gets one that suits it again.") { CarSound.forget() }
                     }
-                    if (s.works) {
+                    if (s.audible) {
                         Line()
                         Hold()
                         Line()
@@ -127,7 +131,7 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                     SwitchRow("Also outside the car", "To try it at home. It then changes earbuds and speakers too.", s.everywhere) { CarSound.everywhere(it) }
                     if (s.bluetooth.isNotEmpty()) for (name in s.bluetooth) {
                         Line()
-                        SwitchRow("“$name” is my car", "The sound works when the music goes there.", s.car == name) { CarSound.car(if (it) name else "") }
+                        SwitchRow("“$name” is my car", "The sound works when the music goes there.", s.car == name) { CarSound.car(if (it) name else null) }
                     }
                     Line()
                     SwitchRow("Simple sound", "If bass sounds rough on this phone. It cannot hold loud bass back.", s.simple) { CarSound.simple(it) }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -130,7 +131,7 @@ fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false
         )
         Column(
             Modifier.align(Alignment.BottomCenter).then(if (tall) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp) else Modifier)
-                .graphicsLayer { translationY = at.value * (high + 40.dp.toPx()) }.onSizeChanged { high = it.height }.fillMaxWidth()
+                .graphicsLayer { translationY = at.value * (high + 40.dp.toPx()) }.onSizeChanged { high = it.height }.widthIn(max = 640.dp).fillMaxWidth()
                 .then(if (tall) Modifier.fillMaxSize() else Modifier).semantics { paneTitle = title }.sheetGlass().nestedScroll(pull),
         ) {
             Column(
