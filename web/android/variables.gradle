@@ -2,10 +2,10 @@ ext {
     minSdkVersion = 26
     compileSdkVersion = 35
     targetSdkVersion = 35
-    androidxActivityVersion = '1.9.2'
+    androidxActivityVersion = '1.10.1'
     androidxAppCompatVersion = '1.7.0'
     androidxCoordinatorLayoutVersion = '1.2.0'
-    androidxCoreVersion = '1.15.0'
+    androidxCoreVersion = '1.16.0'
     androidxFragmentVersion = '1.8.4'
     coreSplashScreenVersion = '1.0.1'
     androidxWebkitVersion = '1.12.1'
@@ -16,4 +16,9 @@ ext {
     androidxJunitVersion = '1.2.1'
     androidxEspressoCoreVersion = '3.6.1'
     cordovaAndroidVersion = '10.1.1'
+    // These four fit each other and this laptop's Android SDK (platform 35): move them together, not one by one
+    kotlin_version = '2.1.21'
+    composeBomVersion = '2025.08.01'
+    lifecycleVersion = '2.9.4'
+    coroutinesVersion = '1.10.2'
 }

@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 android {
     namespace "com.ambiance.hycross"
@@ -10,7 +11,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // One number per build, so it is plain which one a phone has, and an older one never replaces a newer: yyMMddHHmm / 10
         versionCode ((new Date().format("yyMMddHHmm") as long).intdiv(10) as int)
-        versionName "1.1 (" + new Date().format("d MMM yyyy, HH:mm") + ")"
+        versionName "2.0 (" + new Date().format("d MMM yyyy, HH:mm") + ")"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -28,11 +29,26 @@ android {
                 resValue "string", "app_label", "Ambiance"
             }
         }
+        // What goes on the phones. Compose is only smooth in a release build: a debug one may not be compiled ahead
         release {
-            resValue "string", "app_label", "Ambiance"
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (project.hasProperty('desk')) {
+                applicationIdSuffix ".desk"
+                resValue "string", "app_label", "Ambiance test"
+            } else {
+                resValue "string", "app_label", "Ambiance"
+            }
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // This PC's own key. Android refuses an update signed with another one.
+            signingConfig signingConfigs.debug
         }
+    }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+    lint {
+        checkReleaseBuilds false // run on its own: gradlew lintDebug
     }
 }
 
@@ -51,7 +67,17 @@ dependencies {
     // Android Auto's side of the car's hardware: the speed for Afterglow's trip themes (TripMeter)
     implementation "androidx.car.app:app-projected:$carAppVersion"
     implementation project(':capacitor-android')
+    // Version 2's screens (ui/), drawn with Jetpack Compose
+    implementation platform("androidx.compose:compose-bom:$composeBomVersion")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.compose.animation:animation"
+    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion"
     testImplementation "org.json:json:20240303" // the phone has its own; a plain JVM has none
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.car.app:app-testing:1.4.0" // a car that shares nothing, for TripMeterTest
