@@ -121,6 +121,7 @@ class SongStoreTest {
             on = true, everywhere = true, car = "MOCO", guard = 4, simple = true, own = true, ownBars = Curve.of(FloatArray(10) { 1.5f - it / 4f }),
         )
         assertEquals(all, SoundSettings.read(all.write()))
+        assertEquals("none of them is the car", "", SoundSettings.read(SoundSettings(car = "").write()).car)
         val none = SoundSettings()
         assertEquals(none, SoundSettings.read(none.write()))
         assertEquals("nothing is kept that was taken away", setOf("car", "own_bars"), none.write().filterValues { it == null }.keys)

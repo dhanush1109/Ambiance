@@ -1006,8 +1006,8 @@ for the lights and the sound. It is off until the owner turns it on.
 - Every call to an effect is on the sound's one thread, and any of them may throw. `SoundDesk.mend` repairs, and leaves a
   stream to an equaliser that insists. The plain equaliser (Android 8, or `CarSound.simple`) clicks at each change, so it
   gets one call for each.
-- **Only in the car**: Android Auto, or a Bluetooth output that says it is a car's, or the one the owner marked. Earbuds
-  sound as they always did. And only with the notification access Music Sync has too.
+- **Only in the car**: Android Auto, or the Bluetooth output that is the car, as the owner says; until the owner does, as
+  the device says of itself. Earbuds sound as they always did. And only with the notification access Music Sync has too.
 - **Off, it costs nothing**: no holder on `NowPlaying`, no receiver, no timer, no thread. On and away from the car it only
   waits for the car, and does not look at the songs.
 - **No notice, and no service.** AutoEQ had both, so as not to be stopped in the middle of a drive. Android itself holds on

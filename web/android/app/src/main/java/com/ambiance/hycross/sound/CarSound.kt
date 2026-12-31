@@ -81,7 +81,10 @@ object CarSound {
     /** Also outside the car, to try it at home. It then changes earbuds and speakers too. */
     fun everywhere(on: Boolean) = ask { everywhere(on) }
 
-    /** The Bluetooth device that is the car, one of [SoundState.bluetooth]; null lets Ambiance find it by itself. */
+    /**
+     * The Bluetooth device that is the car, one of [SoundState.bluetooth]; null when none of them is. Until the owner says,
+     * Ambiance goes by what a device says of itself.
+     */
     fun car(name: String?) = ask { car(name) }
 
     /** The phone's plain equaliser, should bass sound rough. It cannot hold loud bass back. */

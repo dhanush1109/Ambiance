@@ -4,6 +4,7 @@ import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 
 /**
@@ -35,6 +36,7 @@ interface SoundEngine {
             if (simple || !hasPrecise) SimpleEngine(session, first) else PreciseEngine(session, first)
 
         /** It came with Android 9, and some head units leave it out. */
+        @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
         val hasPrecise: Boolean by lazy {
             try {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
