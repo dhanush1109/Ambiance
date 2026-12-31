@@ -40,6 +40,7 @@ data class Languages(val here: Boolean, val ready: List<String>, val possible: L
 
 /** What the sheet shows. */
 data class VoiceState(
+    /** When it closes, the rest stays as it was: the sheet leaves with what it showed. */
     val open: Boolean = false,
     val phase: Phase = Phase.READY,
     /** How loud it is, 0–1, while it listens. */
@@ -167,7 +168,7 @@ class VoiceSession(
     /** The sheet was put away. */
     fun close() {
         stop()
-        put { copy(open = false, phase = Phase.READY, level = 0f) }
+        put { copy(open = false, level = 0f) }
     }
 
     /** Typed instead of spoken. */
@@ -222,7 +223,7 @@ class VoiceSession(
             missed = null
             return
         }
-        if (state.value.phase == Phase.UNSURE) close() // it has its answer
+        if (state.value.open && state.value.phase == Phase.UNSURE) close() // it has its answer
         asking?.cancel()
         asking = scope.launch {
             delay(CHOOSING_MS) // the finger may still be on its way
@@ -321,9 +322,12 @@ class VoiceSession(
         t.best?.let { return settle(it, t.byItself) }
         turn = null
         val trouble = Trouble.entries.find { it.why == why } ?: Trouble.FAILED
-        if (t.byItself && trouble != Trouble.PERMISSION && trouble != Trouble.LANGUAGE) return close()
+        if (t.byItself && trouble != Trouble.PERMISSION && trouble != Trouble.LANGUAGE) close() else sorry(trouble)
+    }
+
+    private fun sorry(why: Trouble) {
         buzz(Buzz.ERROR)
-        put { copy(phase = Phase.TROUBLE, why = trouble, level = 0f) }
+        put { copy(phase = Phase.TROUBLE, why = why, level = 0f) }
     }
 
     private fun make(t: Turn, guesses: List<String>, lang: String) {
@@ -352,6 +356,7 @@ class VoiceSession(
         val text = wish.text.trim()
         val sure = wish.sure >= Understanding.SURE && wish.did.isNotEmpty()
         if (byItself && !sure) return close() // people talk in cars, and it was not to the lights
+        if (text.isEmpty()) return sorry(Trouble.NOTHING) // a noise, and no words in either language
         put { copy(level = 0f, text = text) }
         if (Action.Help in wish.did) return put { copy(phase = Phase.HELP) }
         if (!sure) {

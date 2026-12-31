@@ -105,7 +105,9 @@ class VoiceSessionTest {
         assertTrue(now.open)
         later(1)
         assertFalse(now.open)
-        assertEquals(Phase.READY, now.phase)
+        assertEquals("it leaves with its answer on it", listOf(Phase.DONE, "Red, front · Green, handles & feet"), listOf(now.phase, now.reply))
+        session.open()
+        assertEquals("and comes back without", listOf(Phase.READY, "", ""), listOf(now.phase, now.reply, now.text))
     }
 
     @Test
@@ -273,6 +275,15 @@ class VoiceSessionTest {
         speak("blue")
         assertNull("the next one starts afresh", now.why)
         assertEquals(Phase.DONE, now.phase)
+    }
+
+    @Test
+    fun aNoiseWithNoWordsInItIsNothingHeard() = test {
+        session.talk()
+        ears.hear("en-IN")
+        assertEquals(Phase.THINKING, now.phase)
+        ears.hear("hi-IN")
+        assertEquals(listOf(Phase.TROUBLE, Trouble.NOTHING), listOf(now.phase, now.why))
     }
 
     @Test
