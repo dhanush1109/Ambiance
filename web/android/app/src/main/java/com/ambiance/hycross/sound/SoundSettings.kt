@@ -10,7 +10,7 @@ internal data class SoundSettings(
     val on: Boolean = false,
     /** Also outside the car, to try it at home. */
     val everywhere: Boolean = false,
-    /** The Bluetooth device that is the car, where the owner had to say which. */
+    /** The Bluetooth device that is the car, or "" for none, as the owner said. Null: the owner never said ([carOf]). */
     val car: String? = null,
     /** 1 more bass … 5 less buzz. */
     val guard: Int = BuzzGuard.START,

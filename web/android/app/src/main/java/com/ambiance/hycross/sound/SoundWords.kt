@@ -36,10 +36,10 @@ internal object SoundWords {
     /** The sound in a word or two. */
     fun sound(own: Boolean, d: Decision?): String = if (own || d?.own == true) OWN else d?.style?.short.orEmpty()
 
-    /** Why the song sounds as it does. */
+    /** Why the song sounds as it does. Like [sound], nothing while that is being decided. */
     fun why(own: Boolean, d: Decision?): String = when {
         own -> "Your own bars, for every song"
-        d == null -> "One moment"
+        d == null -> ""
         d.own -> "Your own sound for this song"
         d.from == From.NOTHING -> d.style.label
         else -> "${d.style.label}. ${d.from.label}"

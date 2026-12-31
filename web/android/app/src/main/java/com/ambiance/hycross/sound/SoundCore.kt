@@ -113,7 +113,7 @@ internal class SoundCore(
     fun guard(step: Int) = change { it.copy(guard = step.coerceIn(BuzzGuard.FIRST, BuzzGuard.LAST)) }
     fun everywhere(on: Boolean) = change { it.copy(everywhere = on) }
     fun simple(on: Boolean) = change { it.copy(simple = on) }
-    fun car(name: String?) = change { it.copy(car = name) }
+    fun car(name: String?) = change { it.copy(car = name.orEmpty()) }
 
     /** The first time it begins with what is heard now. After that, with what the owner has made of it. */
     fun own(on: Boolean) = change { it.copy(own = on, ownBars = it.ownBars ?: if (on) bars() else null) }
@@ -287,7 +287,7 @@ internal class SoundCore(
             why = if (playing == null) "" else SoundWords.why(s.own, decision),
             bars = if (active || s.own) aim.bars else Curve.FLAT,
             guard = s.guard, own = s.own, kept = decision?.own == true, holds = !active || desk.holds,
-            everywhere = s.everywhere, simple = s.simple, bluetooth = bluetooth.map { it.name }, car = s.car,
+            everywhere = s.everywhere, simple = s.simple, bluetooth = bluetooth.map { it.name }, car = carOf(bluetooth, s.car),
         )
     }
 

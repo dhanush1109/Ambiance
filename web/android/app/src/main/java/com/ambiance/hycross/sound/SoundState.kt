@@ -85,12 +85,13 @@ enum class Reach {
 /** A Bluetooth device the music can go to. [saysCar]: it says of itself that it is a car's. */
 data class BluetoothOutput(val name: String, val saysCar: Boolean)
 
-/**
- * Whether the music goes to the car. Everything else, earbuds above all, is to sound as it always did. Once the owner
- * has said which Bluetooth device is the car ([marked]), only that one is.
- */
-fun inCar(androidAuto: Boolean, bluetooth: List<BluetoothOutput>, marked: String?): Boolean =
-    androidAuto || bluetooth.any { if (marked == null) it.saysCar else it.name == marked }
+/** The Bluetooth device that is the car: the one the owner [marked] ("" for none). Never asked, the one that says so of itself. */
+internal fun carOf(bluetooth: List<BluetoothOutput>, marked: String?): String? =
+    (marked ?: bluetooth.firstOrNull { it.saysCar }?.name)?.ifEmpty { null }
+
+/** Whether the music goes to the car. Everything else, earbuds above all, is to sound as it always did. */
+internal fun inCar(androidAuto: Boolean, bluetooth: List<BluetoothOutput>, marked: String?): Boolean =
+    androidAuto || carOf(bluetooth, marked).let { car -> bluetooth.any { it.name == car } }
 
 /** All a screen shows of the car's sound ([CarSound.state]). */
 data class SoundState(
@@ -107,7 +108,7 @@ data class SoundState(
     val song: Song? = null,
     /** Its sound in a word or two, "Rock" or "Your own". Empty while that is being decided. */
     val sound: String = "",
-    /** What that does, and how it was found: "Rock: clear guitars. Looked up". */
+    /** What that does, and how it was found: "Rock: clear guitars. Looked up". Empty when [sound] is. */
     val why: String = "",
     /** What is heard, as ten bars show it; flat while nothing is changed. With [own], the owner's, heard or not. */
     val bars: Curve = Curve.FLAT,
@@ -125,7 +126,7 @@ data class SoundState(
     val simple: Boolean = false,
     /** Bluetooth devices the music can go to now, while the sound is on: one of them may be the car. */
     val bluetooth: List<String> = emptyList(),
-    /** The one the owner marked as the car. Null: Ambiance finds it by itself. */
+    /** The one that is the car: as the owner said ([CarSound.car]), or else as it says of itself. */
     val car: String? = null,
 ) {
     /** The effect is on the player's sound, whether it plays just now or waits. */
@@ -146,7 +147,7 @@ data class SoundState(
             val reach = if (s.on) Reach.STARTING else Reach.OFF
             return SoundState(
                 ready = true, on = s.on, reach = reach, status = SoundWords.status(reach, ""), guard = s.guard, own = s.own,
-                bars = if (s.own) s.ownBars ?: Curve.FLAT else Curve.FLAT, everywhere = s.everywhere, simple = s.simple, car = s.car,
+                bars = if (s.own) s.ownBars ?: Curve.FLAT else Curve.FLAT, everywhere = s.everywhere, simple = s.simple, car = carOf(emptyList(), s.car),
             )
         }
     }
