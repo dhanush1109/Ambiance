@@ -53,7 +53,6 @@ import com.ambiance.hycross.afterglow.NowPlaying
 import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Link
-import com.ambiance.hycross.ui.home.lights
 import com.ambiance.hycross.ui.parts.BigButton
 import com.ambiance.hycross.ui.parts.Glyph
 import com.ambiance.hycross.ui.parts.GoRow
@@ -82,7 +81,7 @@ private data class Song(val title: String, val artist: String, val playing: Bool
  */
 @Composable
 fun Music(
-    s: CabinState, core: CabinCore, scroll: ScrollState, resumed: Int, top: Dp, bottom: Dp, follow: (Boolean) -> Unit, sound: @Composable () -> Unit,
+    s: CabinState, core: CabinCore, lights: List<Color>, scroll: ScrollState, resumed: Int, top: Dp, bottom: Dp, follow: (Boolean) -> Unit, sound: @Composable () -> Unit,
 ) {
     val ctx = LocalContext.current
     val access = remember(resumed) { MusicSyncBridge.hasAccess(ctx) }
@@ -95,7 +94,7 @@ fun Music(
             AnimatedVisibility(s.music, enter = expandVertically(Motion.smooth()) + fadeIn(), exit = shrinkVertically(Motion.smooth()) + fadeOut()) {
                 Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
                     Level(
-                        s.settings.musicLevel, 2..9, "How bright the music may make the lights", { "$it of 9" }, Icon.Sun, { lights(s) }, Modifier.fillMaxWidth().height(48.dp),
+                        s.settings.musicLevel, 2..9, "How bright the music may make the lights", { "$it of 9" }, Icon.Sun, { lights }, Modifier.fillMaxWidth().height(48.dp),
                     ) { v, _ -> core.settings(core.state.value.settings.copy(musicLevel = v)) }
                 }
             }

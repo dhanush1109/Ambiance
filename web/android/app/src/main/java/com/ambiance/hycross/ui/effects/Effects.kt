@@ -55,11 +55,9 @@ import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Effect
 import com.ambiance.hycross.ui.glass.glass
-import com.ambiance.hycross.ui.home.Caption
 import com.ambiance.hycross.ui.home.Choice
 import com.ambiance.hycross.ui.home.PowerButton
 import com.ambiance.hycross.ui.home.colour
-import com.ambiance.hycross.ui.home.lights
 import com.ambiance.hycross.ui.light.CabinPicture
 import com.ambiance.hycross.ui.light.CabinView
 import com.ambiance.hycross.ui.light.PictureClock
@@ -242,14 +240,13 @@ private const val PREVIEW_PACE = 0.24f
 
 /** While an effect runs: stop it, or change how fast it goes. */
 @Composable
-fun EffectBar(s: CabinState, core: CabinCore, catalogue: Catalogue, modifier: Modifier = Modifier) {
+fun EffectBar(s: CabinState, core: CabinCore, lights: List<Color>, modifier: Modifier = Modifier) {
     val touch = LocalTouch.current
     val on = s.scene.power && !s.music && (s.scene.effect != null || s.auto == Auto.DRIFT)
     AnimatedVisibility(
         on, modifier, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 }, exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.smooth()) { it / 2 },
     ) {
         Column {
-            Caption(catalogue.caption(s), Modifier.fillMaxWidth().padding(bottom = 10.dp))
             Row(Modifier.fillMaxWidth().height(72.dp).glass(36.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Box(
                     Modifier.size(52.dp).press("Stop the effect", give = 0.86f) {
@@ -260,10 +257,10 @@ fun EffectBar(s: CabinState, core: CabinCore, catalogue: Catalogue, modifier: Mo
                 ) { Glyph(Icon.Stop, size = 22.dp) }
                 val paced = s.scene.effect?.listens == false
                 if (paced) Level(
-                    s.scene.speed, 1..6, "Speed", { "$it of 6" }, Icon.Effects, { lights(s).let { listOf(Color.White.copy(alpha = 0.9f), Color.White) } }, Modifier.weight(1f).height(52.dp),
+                    s.scene.speed, 1..6, "Speed", { "$it of 6" }, Icon.Effects, { lights }, Modifier.weight(1f).height(52.dp),
                 ) { v, _ -> core.speed(v) }
                 else Spacer(Modifier.weight(1f))
-                PowerButton(true, lights(s).first()) { touch.thud(); core.power(false) }
+                PowerButton(true, lights.first()) { touch.thud(); core.power(false) }
             }
             Spacer(Modifier.height(8.dp))
         }

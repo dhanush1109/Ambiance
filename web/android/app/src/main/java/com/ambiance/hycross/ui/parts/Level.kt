@@ -135,7 +135,7 @@ fun Level(
             val shape = CornerRadius(size.height * 0.28f)
             if (x > 0.001f) {
                 val seen = 0.4f + 0.6f * (x * 1.6f).coerceAtMost(1f)
-                drawRoundRect(Brush.horizontalGradient(listOf(lit(cols.first()), lit(cols.last())), 0f, end), size = Size(end, size.height), cornerRadius = shape, alpha = seen)
+                drawRoundRect(Brush.horizontalGradient(cols.map(::lit), 0f, end), size = Size(end, size.height), cornerRadius = shape, alpha = seen)
                 drawRoundRect(
                     Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.04f), 1f to Color.Transparent),
                     size = Size(end, size.height), cornerRadius = shape, alpha = seen,

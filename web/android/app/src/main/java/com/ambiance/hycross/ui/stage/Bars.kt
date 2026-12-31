@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Link
@@ -70,7 +71,7 @@ fun statusWord(s: CabinState): String = when {
 
 /** The name of the screen, how the lights stand, and the two things that are always at hand: speaking, and Settings. */
 @Composable
-fun TopBar(title: String, s: CabinState, status: () -> Unit, listen: () -> Unit, settings: () -> Unit, modifier: Modifier = Modifier) {
+fun TopBar(title: String, s: CabinState, light: String, status: () -> Unit, listen: () -> Unit, settings: () -> Unit, modifier: Modifier = Modifier) {
     val type = LocalType.current
     val touch = LocalTouch.current
     val shade = Shadow(Color.Black.copy(alpha = 0.7f), Offset.Zero, 16f)
@@ -80,7 +81,8 @@ fun TopBar(title: String, s: CabinState, status: () -> Unit, listen: () -> Unit,
                 title, label = "title",
                 transitionSpec = { (fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 3 }) togetherWith (fadeOut(Motion.quick()) + slideOutVertically(Motion.quick()) { -it / 3 }) },
             ) { BasicText(it, Modifier.semantics { heading() }, style = type.large.copy(shadow = shade), maxLines = 1) }
-            val word = statusWord(s)
+            // away from Home the car is small: its light is named here
+            val word = statusWord(s) + if (light.isNotEmpty() && s.link == Link.ON) " · $light" else ""
             val alive by animateFloatAsState(if (s.link == Link.ON || s.music) 1f else 0f, Motion.smooth(), label = "dot")
             Row(
                 Modifier.press("How the lights stand", give = 0.97f) { touch.tick(); status() }.padding(vertical = 3.dp),
@@ -93,7 +95,7 @@ fun TopBar(title: String, s: CabinState, status: () -> Unit, listen: () -> Unit,
                     },
                 )
                 AnimatedContent(word, label = "status", transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) }) {
-                    BasicText(it, style = type.note.copy(color = Ink.High.copy(alpha = 0.86f), shadow = shade), maxLines = 1)
+                    BasicText(it, style = type.note.copy(color = Ink.High.copy(alpha = 0.86f), shadow = shade), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

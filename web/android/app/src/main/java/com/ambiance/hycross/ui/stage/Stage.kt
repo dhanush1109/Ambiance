@@ -70,6 +70,7 @@ import com.ambiance.hycross.ui.glass.rememberBackdrop
 import com.ambiance.hycross.ui.home.Caption
 import com.ambiance.hycross.ui.home.Dock
 import com.ambiance.hycross.ui.home.Wheel
+import com.ambiance.hycross.ui.home.lights
 import com.ambiance.hycross.ui.light.CabinPicture
 import com.ambiance.hycross.ui.light.LightField
 import com.ambiance.hycross.ui.light.LightState
@@ -119,6 +120,8 @@ fun Stage(resumed: Int, allow: () -> Unit) {
     val core = Cabin.core
     val cabin by Cabin.state.collectAsState()
     val catalogue = remember { Catalogue.of(ctx) }
+    val song by Cabin.musicLight.collectAsState()
+    val cols = lights(cabin, catalogue, song)
     val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
     val light = remember { LightState() }
     val clock = remember { PictureClock() }
@@ -205,7 +208,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                         }
                         Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp) { show(Over.Look(it)) }
                         Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
-                        Tab.MUSIC -> Music(cabin, core, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) {}
+                        Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) {}
                     }
                 }
             }
@@ -231,7 +234,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
             // ---- the controls
             val bare by animateFloatAsState(if (painting?.open == true) 0f else 1f, Motion.smooth(), label = "bar")
             TopBar(
-                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, status = { show(Over.Status) }, listen = {}, settings = { show(Over.Settings) },
+                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin), status = { show(Over.Status) }, listen = {}, settings = { show(Over.Settings) },
                 Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
             )
             Shades(top, bottom) { if (tab == Tab.HOME) 0f else (scrolls.of(tab) / density.density / 130f).coerceIn(0f, 1f) }
@@ -246,7 +249,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                             Caption(catalogue.caption(cabin), Modifier.fillMaxWidth().padding(bottom = 12.dp))
                         }
                         Dock(
-                            cabin, core, painting?.takeIf { it.open }?.part,
+                            cabin, core, cols, painting?.takeIf { it.open }?.part,
                             paint = { part ->
                                 val was = painting?.takeIf { it.open }
                                 if (part == null) painting = was?.copy(open = false)
@@ -260,7 +263,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                     }
                 }
-                if (tab == Tab.EFFECTS) EffectBar(cabin, core, catalogue)
+                if (tab == Tab.EFFECTS) EffectBar(cabin, core, cols)
                 TabBar(tab) { t ->
                     painting = null
                     tab = t

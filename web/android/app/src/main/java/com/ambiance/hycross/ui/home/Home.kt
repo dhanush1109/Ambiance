@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
+import com.ambiance.hycross.cabin.MusicLight
 import com.ambiance.hycross.cabin.Part
 import com.ambiance.hycross.ui.glass.glass
 import com.ambiance.hycross.ui.parts.Glyph
@@ -47,6 +48,7 @@ import com.ambiance.hycross.ui.parts.Icon
 import com.ambiance.hycross.ui.parts.Level
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.press
+import com.ambiance.hycross.ui.stage.Catalogue
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Motion
@@ -57,35 +59,38 @@ private val SWATCHES = listOf(
     "Violet" to "#a341ff", "Blue" to "#2e6bff", "Cyan" to "#1fc8ff", "Green" to "#63e6a4",
 )
 
-/** The colours the controls are lit with: what the cabin shows, or grey while it is dark. */
-fun lights(s: CabinState, front: String = s.scene.front.hex, feet: String = s.scene.feet.hex): List<Color> =
-    if (!s.scene.power && !s.music) listOf(Color(0xFF6E6E76), Color(0xFF6E6E76)) else listOf(colour(front), colour(feet))
+/** The colours the controls are lit with: what the cabin shows, all of them while an effect runs, or grey while it is dark. */
+fun lights(s: CabinState, catalogue: Catalogue, music: MusicLight? = null): List<Color> = when {
+    s.music && music != null -> listOf(colour(music.front), colour(music.feet))
+    !s.scene.power && !s.music -> listOf(Color(0xFF6E6E76), Color(0xFF6E6E76))
+    s.scene.effect != null && !s.music -> catalogue.colours(s.scene.effect).map(::colour).let { if (it.size == 1) it + it else it }
+    else -> listOf(colour(s.scene.front.hex), colour(s.scene.feet.hex))
+}
 
 /**
  * The controls under the car: its colour, its brightness, on and off. While something is being coloured they make room
  * for what belongs to that: which part, a few ready colours, and how bright that part is.
  */
 @Composable
-fun Dock(s: CabinState, core: CabinCore, painting: Part?, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun Dock(s: CabinState, core: CabinCore, lights: List<Color>, painting: Part?, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val height by animateDpAsState(if (painting != null) 190.dp else 72.dp, Motion.smooth(), label = "dock")
     Box(modifier.fillMaxWidth().height(height).glass(36.dp)) {
         AnimatedContent(
             painting != null, Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter, label = "dock",
             transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
-        ) { open -> if (open) Paints(s, core, painting ?: Part.ALL, paint, dragging) else Plain(s, core, paint, dragging) }
+        ) { open -> if (open) Paints(s, core, lights, painting ?: Part.ALL, paint, dragging) else Plain(s, core, lights, paint, dragging) }
     }
 }
 
 @Composable
-private fun Plain(s: CabinState, core: CabinCore, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit) {
+private fun Plain(s: CabinState, core: CabinCore, cols: List<Color>, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit) {
     val touch = LocalTouch.current
     Row(Modifier.fillMaxWidth().height(72.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        val cols = lights(s)
         Box(
             Modifier.size(52.dp).press("Choose a colour", give = 0.88f) { touch.click(); paint(Part.ALL) }
                 .semantics { contentDescription = "Colour"; stateDescription = Colours.name(s.scene.front.hex) },
         ) { Orb(cols) }
-        Brightness(s, core, Part.ALL, dragging, Modifier.weight(1f).height(52.dp))
+        Brightness(s, core, Part.ALL, cols, dragging, Modifier.weight(1f).height(52.dp))
         PowerButton(s.scene.power || s.music, cols.first()) {
             touch.thud()
             if (s.music) core.power(false) else core.togglePower()
@@ -99,17 +104,20 @@ fun Orb(cols: List<Color>, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {
         val r = size.minDimension / 2 - 5.dp.toPx()
         val c = center
-        drawCircle(cols.first(), r, c)
-        drawCircle(
-            Brush.radialGradient(0f to cols.last(), 0.55f to cols.last(), 1f to cols.last().copy(alpha = 0f), center = c + Offset(r * 0.55f, r * 0.7f), radius = r * 1.25f), r, c,
-        )
+        if (cols.size > 2) drawCircle(Brush.sweepGradient(cols + cols.first(), c), r, c)
+        else {
+            drawCircle(cols.first(), r, c)
+            drawCircle(
+                Brush.radialGradient(0f to cols.last(), 0.55f to cols.last(), 1f to cols.last().copy(alpha = 0f), center = c + Offset(r * 0.55f, r * 0.7f), radius = r * 1.25f), r, c,
+            )
+        }
         drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.62f), Color.Transparent), c - Offset(r * 0.38f, r * 0.45f), r * 0.6f), r, c)
         drawCircle(Color.White.copy(alpha = 0.26f), size.minDimension / 2 - 1.dp.toPx(), c, style = Stroke(1.5f.dp.toPx()))
     }
 }
 
 @Composable
-private fun Brightness(s: CabinState, core: CabinCore, part: Part, dragging: (Boolean) -> Unit, modifier: Modifier) {
+private fun Brightness(s: CabinState, core: CabinCore, part: Part, lights: List<Color>, dragging: (Boolean) -> Unit, modifier: Modifier) {
     var start by remember { mutableStateOf<Balance?>(null) }
     val shown = when (part) {
         Part.ALL -> Balance(s.scene.front, s.scene.feet).shown
@@ -117,7 +125,7 @@ private fun Brightness(s: CabinState, core: CabinCore, part: Part, dragging: (Bo
     }
     Level(
         shown, 0..9, "Brightness", { if (it == 0) "Off" else "$it of 9" }, Icon.Sun,
-        { if (part == Part.FEET) lights(s).let { listOf(it.last(), it.last()) } else if (part == Part.FRONT) lights(s).let { listOf(it.first(), it.first()) } else lights(s) },
+        { if (part == Part.FEET) listOf(lights.last(), lights.last()) else if (part == Part.FRONT) listOf(lights.first(), lights.first()) else lights },
         modifier,
     ) { level, moving ->
         dragging(moving)
@@ -147,7 +155,7 @@ fun PowerButton(on: Boolean, light: Color, modifier: Modifier = Modifier, press:
 }
 
 @Composable
-private fun Paints(s: CabinState, core: CabinCore, part: Part, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit) {
+private fun Paints(s: CabinState, core: CabinCore, lights: List<Color>, part: Part, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit) {
     val touch = LocalTouch.current
     Column(Modifier.fillMaxWidth().height(190.dp).padding(10.dp), Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -177,7 +185,7 @@ private fun Paints(s: CabinState, core: CabinCore, part: Part, paint: (Part?) ->
                 )
             }
         }
-        Brightness(s, core, part, dragging, Modifier.fillMaxWidth().height(52.dp))
+        Brightness(s, core, part, lights, dragging, Modifier.fillMaxWidth().height(52.dp))
     }
 }
 
