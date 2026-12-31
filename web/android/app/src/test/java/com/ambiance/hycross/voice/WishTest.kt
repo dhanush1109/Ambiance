@@ -36,6 +36,16 @@ class WishTest {
         assertTrue(read("blue")!!.look!!.isNull("moodId"))
     }
 
+    @Test fun brightWhiteIsALookByItselfAndAColourBesideAnother() {
+        for (s in listOf("bright white", "bright white on Car Lights", "clear cabin")) {
+            assertEquals(s, "#fff4e6 9 #ffe9cc 8", shows(s))
+            assertEquals(s, "clear-cabin", read(s)!!.look!!.getString("moodId"))
+        }
+        assertEquals("#fff4e6 9 #1c55ff 8", shows("bright white and blue"))
+        assertEquals("#1c55ff 9 #fff4e6 8", shows("blue and bright white"))
+        assertEquals("#fff4e6 9 #1c55ff 8", shows("front bright white and handles blue"))
+    }
+
     @Test fun brighterDimmerOnAndOff() {
         assertEquals("#ff0000 6 #00ff00 4", shows("brighter"))
         assertEquals("#ff0000 2 #00ff00 1", shows("dimmer")) // never out: that is "off"
