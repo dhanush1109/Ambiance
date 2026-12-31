@@ -1,0 +1,268 @@
+package com.ambiance.hycross.ui.stage
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.cabin.Part
+import com.ambiance.hycross.ui.glass.LocalBackdrop
+import com.ambiance.hycross.ui.glass.behindGlass
+import com.ambiance.hycross.ui.glass.rememberBackdrop
+import com.ambiance.hycross.ui.home.Caption
+import com.ambiance.hycross.ui.home.Dock
+import com.ambiance.hycross.ui.home.Wheel
+import com.ambiance.hycross.ui.light.CabinPicture
+import com.ambiance.hycross.ui.light.LightField
+import com.ambiance.hycross.ui.light.LightState
+import com.ambiance.hycross.ui.light.Place
+import com.ambiance.hycross.ui.parts.LocalTouch
+import com.ambiance.hycross.ui.theme.Ink
+import com.ambiance.hycross.ui.theme.LocalStill
+import com.ambiance.hycross.ui.theme.Motion
+import kotlinx.coroutines.flow.combine
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.ln
+
+/** What is being coloured, and where the wheel came out of. */
+private data class Painting(val part: Part, val from: Offset, val open: Boolean = true)
+
+/**
+ * The whole app: the light over all of the screen with the car in it, and on that, each screen's own things.
+ *
+ * On Home the car fills the phone. For the other screens it turns on its side, grows small and moves to the top, so what
+ * is chosen there is seen on it at once.
+ */
+@Composable
+fun Stage() {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val touch = LocalTouch.current
+    val still = LocalStill.current
+    val core = Cabin.core
+    val cabin by Cabin.state.collectAsState()
+    val catalogue = remember { Catalogue.of(ctx) }
+    val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
+    val light = remember { LightState() }
+    light.still = still
+
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var painting by remember { mutableStateOf<Painting?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    val scrolls = Scrolls(rememberLazyGridState(), rememberLazyGridState(), rememberScrollState())
+    val turned = remember { Animatable(if (tab == Tab.HOME) 0f else 1f) }
+    LaunchedEffect(tab) {
+        val to = if (tab == Tab.HOME) 0f else 1f
+        if (still) turned.snapTo(to) else turned.animateTo(to, Motion.heavy())
+    }
+    BackHandler(painting != null || tab != Tab.HOME) { if (painting != null) painting = painting?.copy(open = false) else tab = Tab.HOME }
+
+    val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val bottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Ink.Black).pointerInput(Unit) {
+            // Whoever is touched, a change that follows spreads from the finger
+            awaitPointerEventScope {
+                while (true) for (c in awaitPointerEvent(PointerEventPass.Initial).changes) if (c.pressed || c.changedToDownIgnoreConsumed()) light.touched(c.position)
+            }
+        },
+    ) {
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
+        light.sized(Size(w, h))
+        val headY = with(density) { (top + HEAD).toPx() }
+        val home = with(density) { Place(w / 2, h / 2 - 22.dp.toPx(), 1f) }
+        fun place(): Place {
+            val p = picture
+            val pw = (p?.width ?: 1440).toFloat()
+            val ph = (p?.height ?: 3120).toFloat()
+            val t = turned.value
+            val big = maxOf(w / pw, h / ph * 0.97f)
+            val long = if (p == null) 0.9f else p.car[3] - p.car[1]
+            val small = w * 0.93f / (long * ph)
+            val s = scrolls.of(tab) / density.density // dp
+            val away = if (tab == Tab.HOME) 0f else s
+            return Place(
+                w / 2, home.y + (headY - home.y) * t - away * density.density * 0.42f * t.coerceIn(0f, 1f),
+                exp(ln(big) + (ln(small) - ln(big)) * t), t * PI.toFloat() / 2,
+                show = 1f - 0.92f * (away / 190f).coerceIn(0f, 1f) * t.coerceIn(0f, 1f),
+                room = 0.055f - 0.022f * t.coerceIn(0f, 1f),
+            )
+        }
+
+        LaunchedEffect(picture == null) {
+            combine(Cabin.state, Cabin.musicLight) { s, m -> s to m }.collect { (s, m) ->
+                if (!s.ready) return@collect
+                if (s.music && m != null) light.show(m)
+                else light.show(s.scene, catalogue::movement, place().let { Offset(it.x, it.y) }, dragging)
+            }
+        }
+
+        val backdrop = rememberBackdrop { light.watch(); scrolls.of(tab); turned.value }
+        backdrop.solid = cabin.settings.reduceGlass
+        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
+                LightField(light, picture, ::place, Modifier.fillMaxSize())
+                AnimatedContent(
+                    tab, Modifier.fillMaxSize(), label = "screen",
+                    transitionSpec = {
+                        (fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 14 }) togetherWith (fadeOut(Motion.quick()) + slideOutVertically(Motion.quick()) { it / 24 })
+                    },
+                ) { t ->
+                    when (t) {
+                        Tab.HOME -> CarToTouch(::place, picture) { part, at ->
+                            touch.click()
+                            light.pulse(part)
+                            painting = Painting(part, at)
+                        }
+                        else -> Spacer(Modifier.fillMaxSize())
+                    }
+                }
+            }
+
+            // ---- the wheel, over the car and under the controls
+            val p = painting
+            if (p != null) {
+                val r = with(density) { minOf(134.dp.toPx(), w * 0.40f) }
+                val lowest = h - with(density) { (bottom + 8.dp + 64.dp + 8.dp + 190.dp + 14.dp).toPx() } - r
+                val highest = with(density) { (top + 66.dp).toPx() } + r
+                val gap = with(density) { 14.dp.toPx() }
+                val middle = Offset(p.from.x.coerceIn(r + gap, w - r - gap), p.from.y.coerceIn(minOf(highest, lowest), maxOf(highest, lowest)))
+                val s = cabin.scene
+                Wheel(
+                    p.from, middle, r, s.light(p.part).hex, if (p.part == Part.ALL) null else s.light(if (p.part == Part.FRONT) Part.FEET else Part.FRONT).hex,
+                    p.open, gone = { painting = null }, close = { painting = p.copy(open = false) },
+                ) { hex, moving ->
+                    dragging = moving
+                    core.colour(p.part, hex)
+                }
+            }
+
+            // ---- the controls
+            val bare by animateFloatAsState(if (painting?.open == true) 0f else 1f, Motion.smooth(), label = "bar")
+            TopBar(
+                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, status = { core.tryAgain() }, listen = {}, settings = {},
+                Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
+            )
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
+                AnimatedVisibility(
+                    tab == Tab.HOME, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 },
+                    exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.smooth()) { it / 2 },
+                ) {
+                    Column {
+                        AnimatedVisibility(painting?.open != true, enter = fadeIn(Motion.smooth()), exit = fadeOut(Motion.quick())) {
+                            Caption(catalogue.caption(cabin), Modifier.fillMaxWidth().padding(bottom = 12.dp))
+                        }
+                        Dock(
+                            cabin, core, painting?.takeIf { it.open }?.part,
+                            paint = { part ->
+                                val was = painting?.takeIf { it.open }
+                                if (part == null) painting = was?.copy(open = false)
+                                else {
+                                    light.pulse(part)
+                                    painting = was?.copy(part = part) ?: Painting(part, Offset(w * 0.12f, h * 0.84f))
+                                }
+                            },
+                            dragging = { dragging = it },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+                TabBar(tab) { t ->
+                    painting = null
+                    tab = t
+                }
+            }
+        }
+    }
+}
+
+/** The car on Home: touch any of it to colour it. */
+@Composable
+private fun CarToTouch(place: () -> Place, picture: CabinPicture?, touched: (Part, Offset) -> Unit) {
+    Spacer(
+        Modifier.fillMaxSize()
+            .semantics {
+                contentDescription = "The car. Double tap to colour its lights."
+                onClick("Colour the lights") { touched(Part.ALL, place().let { Offset(it.x, it.y) }); true }
+            }
+            .pointerInput(picture) {
+                val p = picture ?: return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    val at = place().inPicture(down.position, p.width, p.height)
+                    p.partAt(at.x, at.y)?.let { up.consume(); touched(it, down.position) }
+                }
+            },
+    )
+}
+
+/** How far each screen's own list is scrolled, for the car behind it. */
+class Scrolls(
+    val moods: androidx.compose.foundation.lazy.grid.LazyGridState, val effects: androidx.compose.foundation.lazy.grid.LazyGridState,
+    val music: androidx.compose.foundation.ScrollState,
+) {
+    /** In px; past the first rows it no longer matters, only that it is far. */
+    fun of(tab: Tab): Float = when (tab) {
+        Tab.HOME -> 0f
+        Tab.MOODS -> moods.far()
+        Tab.EFFECTS -> effects.far()
+        Tab.MUSIC -> music.value.toFloat()
+    }
+
+    private fun androidx.compose.foundation.lazy.grid.LazyGridState.far() = if (firstVisibleItemIndex > 0) 4_000f else firstVisibleItemScrollOffset.toFloat()
+}
+
+/** From the top of the screen (below the clock) to the middle of the small car. */
+val HEAD = 142.dp

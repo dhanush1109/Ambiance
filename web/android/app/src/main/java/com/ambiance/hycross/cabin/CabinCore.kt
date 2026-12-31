@@ -237,6 +237,17 @@ class CabinCore(private val phone: Phone) {
         byHand({ it.with(part) { x -> x.copy(level = l) } }) { phone.send(CardiFrames.brightness(l, part.zone)) }
     }
 
+    /** Each part its own brightness, at once: one slider for both keeps the balance between them. */
+    fun levels(front: Int, feet: Int) {
+        val f = front.coerceIn(0, 9)
+        val g = feet.coerceIn(0, 9)
+        if (f > 0 && phone.isDark()) settings(now.settings.copy(nightFront = f, nightFeet = g.coerceAtLeast(1)))
+        byHand({ it.copy(front = it.front.copy(level = f), feet = it.feet.copy(level = g)) }) {
+            phone.send(CardiFrames.brightness(f, Part.FRONT.zone))
+            phone.send(CardiFrames.brightness(g, Part.FEET.zone))
+        }
+    }
+
     /** A pair of colours. With [part], only that half of it. */
     fun look(front: Light, feet: Light, moodId: String? = null, effect: Effect? = null, part: Part = Part.ALL) = byHand({
         it.copy(

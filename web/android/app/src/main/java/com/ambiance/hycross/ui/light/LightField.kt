@@ -1,0 +1,297 @@
+package com.ambiance.hycross.ui.light
+
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import com.ambiance.hycross.cabin.Effect
+import com.ambiance.hycross.cabin.Hues
+import com.ambiance.hycross.cabin.MusicLight
+import com.ambiance.hycross.cabin.Part
+import com.ambiance.hycross.cabin.Scene
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Where the car is on the screen, and how much of it is there. */
+class Place(
+    val x: Float, val y: Float,
+    /** Screen px to one of the picture's. */
+    val px: Float,
+    /** Radians, clockwise: 0 with the nose up. */
+    val turn: Float = 0f,
+    val show: Float = 1f,
+    val moon: Float = 0.9f,
+    /** How much of its light the room catches. */
+    val room: Float = 0.055f,
+) {
+    /** A point of the screen, in the picture's own measure. */
+    fun inPicture(p: Offset, w: Int, h: Int): Offset {
+        val vx = (p.x - x) / px
+        val vy = (p.y - y) / px
+        val c = cos(turn)
+        val s = sin(turn)
+        return Offset((vx * c + vy * s) / w + 0.5f, (vy * c - vx * s) / h + 0.5f)
+    }
+}
+
+/** The colours of an effect and how it moves, for the shaders. */
+class Movement(val kind: Int, colours: List<String>) {
+    val count = colours.size.coerceAtLeast(1)
+
+    /** The colours in a ring, 256 wide: each blends into the next, and the last into the first. */
+    val ring: Bitmap = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888).also { b ->
+        val rgb = colours.ifEmpty { listOf("#ffffff") }.map(Hues::rgb)
+        for (i in 0 until 256) {
+            val at = (i + 0.5f) / 256 * rgb.size - 0.5f
+            val k = kotlin.math.floor(at).toInt()
+            val t = at - k
+            val p = rgb[Math.floorMod(k, rgb.size)]
+            val q = rgb[Math.floorMod(k + 1, rgb.size)]
+            fun c(n: Int) = (p[n] + (q[n] - p[n]) * t).toInt()
+            b.setPixel(i, 0, android.graphics.Color.rgb(c(0), c(1), c(2)))
+        }
+    }
+
+    companion object {
+        private val KINDS = listOf("still", "flow", "wave", "trail", "breathe", "jump", "flash")
+        fun kind(motion: String): Int = KINDS.indexOf(motion).coerceAtLeast(0).let { if (it == 0) 1 else it }
+        /** Rounds a second at the car's six speeds. The quick ones flash no more than two and a half times a second. */
+        private val PACE = floatArrayOf(0.08f, 0.14f, 0.22f, 0.33f, 0.48f, 0.66f)
+        fun pace(speed: Int): Float = PACE[speed.coerceIn(1, 6) - 1]
+    }
+}
+
+/** The light of the whole screen. Tell it what the cabin shows; it moves there by itself, and rests when it has. */
+@Stable
+class LightState {
+    val engine = LightEngine()
+    internal var frame by mutableIntStateOf(0)
+    private var awake by mutableStateOf(false)
+    internal var movement: Movement? = null
+    private var size = Size.Zero
+    private var shown: Look? = null
+    /** No waves: things are simply there ("remove animations"). */
+    var still = false
+
+    /** Where the next change was asked for, if a finger asked for it. */
+    private var from: Offset? = null
+    private var fromAt = 0L
+
+    private data class Look(val power: Boolean, val front: String, val feet: String, val effect: String?)
+
+    /** A finger is here: a change that follows spreads from it. */
+    fun touched(at: Offset) {
+        from = at
+        fromAt = android.os.SystemClock.uptimeMillis()
+    }
+
+    fun sized(s: Size) { size = s }
+
+    /** What the cabin shows by itself or because of a control. [centre]: where the car is, for a change nobody touched the screen for. */
+    fun show(scene: Scene, movement: (Effect) -> Movement?, centre: Offset, drag: Boolean) {
+        val look = Look(scene.power, scene.front.hex, scene.feet.hex, scene.effect?.id)
+        engine.pace = if (scene.effect != null && scene.power && !still) Movement.pace(scene.speed) else 0f
+        engine.levels(scene.front.level, scene.feet.level, now = shown == null)
+        val was = shown
+        if (look != was) {
+            shown = look
+            val lit = if (scene.power) 1f else 0f
+            fun light(hex: String) = LightEngine.linear(hex).also { for (i in 0..2) it[i] *= lit }
+            val same = was != null && was.power == look.power && was.effect == look.effect
+            if (drag && same && scene.effect == null) engine.tint(light(look.front), light(look.feet))
+            else {
+                scene.effect?.let { e -> if (was?.effect != e.id) this.movement = movement(e) }
+                val at = from.takeIf { android.os.SystemClock.uptimeMillis() - fromAt < TOUCH_MS } ?: centre
+                val quiet = still || size == Size.Zero
+                val black = FloatArray(3)
+                if (was == null && !quiet) engine.show(black, black, false, at.x, at.y, 1f, 0f) // the first light comes up out of the dark
+                val reach = LightEngine.reach(at.x, at.y, size.width, size.height) * 1.25f
+                engine.show(
+                    light(look.front), light(look.feet), scene.effect != null && scene.power, at.x, at.y, reach,
+                    if (quiet) 0f else if (was == null) FIRST_S else if (scene.power) LIGHT_S else DARK_S,
+                )
+            }
+        }
+        wake()
+    }
+
+    /** The music's light, as the cabin gets it: gliding, never spreading. */
+    fun show(music: MusicLight) {
+        shown = null
+        engine.pace = 0f
+        engine.levels(music.frontLevel, music.feetLevel)
+        val f = LightEngine.linear(music.front)
+        val g = LightEngine.linear(music.feet)
+        if (engine.waves.isEmpty() || engine.top?.moving == true) engine.show(f, g, false, size.width / 2, size.height / 2, size.height, if (still) 0f else LIGHT_S)
+        else engine.glide(f, g)
+        wake()
+    }
+
+    /** For whoever draws the same light again: told when it moves on. */
+    fun watch() { frame }
+
+    fun pulse(part: Part) {
+        if (!still) engine.pulse(part != Part.FEET, part != Part.FRONT)
+        wake()
+    }
+
+    private fun wake() {
+        frame++
+        awake = true
+    }
+
+    /** Runs only while something moves. */
+    @Composable
+    internal fun Run() {
+        if (!awake) return
+        LaunchedEffect(Unit) {
+            var last = withFrameNanos { it }
+            while (true) {
+                val more = withFrameNanos { t ->
+                    // after a pause the light goes on from where it was, not from where it would be by now
+                    val dt = ((t - last) / 1e9f).coerceIn(0f, 0.05f)
+                    last = t
+                    engine.step(dt).also { frame++ }
+                }
+                if (!more) break
+            }
+            awake = false
+        }
+    }
+
+    companion object {
+        private const val TOUCH_MS = 700L
+        private const val LIGHT_S = 1.05f
+        private const val DARK_S = 0.7f
+        private const val FIRST_S = 1.6f
+    }
+}
+
+/** Draws [light] over the whole screen, the car at [place]. */
+@Composable
+fun LightField(light: LightState, picture: CabinPicture?, place: () -> Place, modifier: Modifier = Modifier) {
+    light.Run()
+    val painter = remember { if (Build.VERSION.SDK_INT >= 33) ShaderStage() else PlainStage() }
+    Spacer(
+        modifier.drawBehind {
+            light.frame // drawn again when it moves on
+            painter.draw(this, light, picture, place())
+        },
+    )
+}
+
+internal interface StagePainter {
+    fun draw(scope: DrawScope, light: LightState, picture: CabinPicture?, place: Place)
+}
+
+@RequiresApi(33)
+private class ShaderStage : StagePainter {
+    private val shader = RuntimeShader(Shaders.STAGE)
+    private val paint = Paint().also { it.shader = shader }
+    private var pictured: CabinPicture? = null
+    private var moved: Movement? = null
+    private val front = FloatArray(12)
+    private val feet = FloatArray(12)
+    private val wave = FloatArray(16)
+    private val how = FloatArray(8)
+
+    private fun raw(b: Bitmap, tile: Shader.TileMode = Shader.TileMode.CLAMP) =
+        BitmapShader(b, tile, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
+
+    init {
+        val dark = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
+        shader.setInputBuffer("uA", raw(dark))
+        shader.setInputBuffer("uB", raw(dark))
+        shader.setInputBuffer("uPal", raw(dark))
+        shader.setFloatUniform("uImg", 1f, 1f)
+        shader.setFloatUniform("uScaleA", 1f, 1f, 1f)
+        shader.setFloatUniform("uScaleB", 1f, 1f)
+        shader.setFloatUniform("uCount", 1f)
+        shader.setFloatUniform("uLine", FloatArray(36))
+    }
+
+    override fun draw(scope: DrawScope, light: LightState, picture: CabinPicture?, place: Place) {
+        if (picture != null && picture !== pictured) {
+            pictured = picture
+            shader.setInputBuffer("uA", raw(picture.a))
+            shader.setInputBuffer("uB", raw(picture.b))
+            shader.setFloatUniform("uImg", picture.width.toFloat(), picture.height.toFloat())
+            shader.setFloatUniform("uScaleA", picture.scaleA)
+            shader.setFloatUniform("uScaleB", picture.scaleB)
+            shader.setFloatUniform("uLine", picture.lines)
+        }
+        val m = light.movement
+        if (m != null && m !== moved) {
+            moved = m
+            shader.setInputBuffer("uPal", raw(m.ring, Shader.TileMode.REPEAT))
+            shader.setFloatUniform("uCount", m.count.toFloat())
+        }
+        val e = light.engine
+        for (i in 0 until 4) {
+            val w = e.waves.getOrNull(i)
+            for (c in 0..2) {
+                front[i * 3 + c] = w?.front?.get(c) ?: 0f
+                feet[i * 3 + c] = w?.feet?.get(c) ?: 0f
+            }
+            val soft = scope.size.width * 0.16f + (w?.radius ?: 0f) * 0.32f
+            wave[i * 4] = w?.x ?: 0f
+            wave[i * 4 + 1] = w?.y ?: 0f
+            wave[i * 4 + 2] = w?.radius ?: -1e5f
+            wave[i * 4 + 3] = soft
+            how[i * 2] = if (w?.moving == true) 1f else 0f
+            how[i * 2 + 1] = if (w == null) 0f else w.glow * (1f - w.part)
+        }
+        shader.setFloatUniform("uKind", if (m != null && e.waves.any { it.moving }) m.kind.toFloat() else 0f)
+        shader.setFloatUniform("uFront", front)
+        shader.setFloatUniform("uFeet", feet)
+        shader.setFloatUniform("uWave", wave)
+        shader.setFloatUniform("uHow", how)
+        shader.setFloatUniform("uLit", e.front, e.feet)
+        shader.setFloatUniform("uPulse", 1.1f * e.frontPulse, 1.1f * e.feetPulse)
+        shader.setFloatUniform("uTime", e.phase)
+        shader.setFloatUniform("uCar", place.x, place.y)
+        shader.setFloatUniform("uTurn", cos(place.turn), sin(place.turn))
+        shader.setFloatUniform("uPx", place.px)
+        shader.setFloatUniform("uShow", if (picture == null) 0f else place.show)
+        shader.setFloatUniform("uMoon", place.moon)
+        shader.setFloatUniform("uRoom", place.room)
+        scope.drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, scope.size.width, scope.size.height, paint) }
+    }
+}
+
+/** Android 12 and older: the same light added up in plain code, coarser, on a small picture stretched over the screen. */
+private class PlainStage : StagePainter {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private var bitmap: Bitmap? = null
+    private val at = RectF()
+
+    override fun draw(scope: DrawScope, light: LightState, picture: CabinPicture?, place: Place) {
+        val w = 162
+        val h = (w * scope.size.height / scope.size.width).toInt().coerceIn(1, 420)
+        val b = bitmap?.takeIf { it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bitmap = it }
+        CabinPainter.stage(b, scope.size.width / w, light, picture, place)
+        at.set(0f, 0f, scope.size.width, scope.size.height)
+        scope.drawIntoCanvas { it.nativeCanvas.drawBitmap(b, null, at, paint) }
+    }
+}

@@ -1,0 +1,220 @@
+package com.ambiance.hycross.ui.home
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.ambiance.hycross.cabin.CabinCore
+import com.ambiance.hycross.cabin.CabinState
+import com.ambiance.hycross.cabin.Part
+import com.ambiance.hycross.ui.glass.glass
+import com.ambiance.hycross.ui.parts.Glyph
+import com.ambiance.hycross.ui.parts.Icon
+import com.ambiance.hycross.ui.parts.Level
+import com.ambiance.hycross.ui.parts.LocalTouch
+import com.ambiance.hycross.ui.parts.press
+import com.ambiance.hycross.ui.theme.Ink
+import com.ambiance.hycross.ui.theme.LocalType
+import com.ambiance.hycross.ui.theme.Motion
+
+/** The colours anyone asks for, under the wheel. */
+private val SWATCHES = listOf(
+    "Warm white" to "#fff4e6", "Amber" to "#ff8a3d", "Red" to "#ff2436", "Pink" to "#ff3fb4",
+    "Violet" to "#a341ff", "Blue" to "#2e6bff", "Cyan" to "#1fc8ff", "Green" to "#63e6a4",
+)
+
+/** The colours the controls are lit with: what the cabin shows, or grey while it is dark. */
+fun lights(s: CabinState, front: String = s.scene.front.hex, feet: String = s.scene.feet.hex): List<Color> =
+    if (!s.scene.power && !s.music) listOf(Color(0xFF6E6E76), Color(0xFF6E6E76)) else listOf(colour(front), colour(feet))
+
+/**
+ * The controls under the car: its colour, its brightness, on and off. While something is being coloured they make room
+ * for what belongs to that: which part, a few ready colours, and how bright that part is.
+ */
+@Composable
+fun Dock(s: CabinState, core: CabinCore, painting: Part?, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val height by animateDpAsState(if (painting != null) 190.dp else 72.dp, Motion.smooth(), label = "dock")
+    Box(modifier.fillMaxWidth().height(height).glass(36.dp)) {
+        AnimatedContent(
+            painting != null, Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter, label = "dock",
+            transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
+        ) { open -> if (open) Paints(s, core, painting ?: Part.ALL, paint, dragging) else Plain(s, core, paint, dragging) }
+    }
+}
+
+@Composable
+private fun Plain(s: CabinState, core: CabinCore, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit) {
+    val touch = LocalTouch.current
+    Row(Modifier.fillMaxWidth().height(72.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        val cols = lights(s)
+        Box(
+            Modifier.size(52.dp).press("Choose a colour", give = 0.88f) { touch.click(); paint(Part.ALL) }
+                .semantics { contentDescription = "Colour"; stateDescription = Colours.name(s.scene.front.hex) },
+        ) { Orb(cols) }
+        Brightness(s, core, Part.ALL, dragging, Modifier.weight(1f).height(52.dp))
+        PowerButton(s.scene.power || s.music, cols.first()) {
+            touch.thud()
+            if (s.music) core.power(false) else core.togglePower()
+        }
+    }
+}
+
+/** Both colours in one drop of light. */
+@Composable
+fun Orb(cols: List<Color>, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val r = size.minDimension / 2
+        val c = center
+        drawCircle(Brush.linearGradient(listOf(lerp(cols.first(), Color.White, 0.12f), cols.last()), Offset(size.width * 0.25f, 0f), Offset(size.width * 0.7f, size.height)), r - 5.dp.toPx(), c)
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.75f), Color.Transparent), Offset(size.width * 0.36f, size.height * 0.3f), r * 0.62f), r - 5.dp.toPx(), c)
+        drawCircle(Color.White.copy(alpha = 0.28f), r - 1.dp.toPx(), c, style = Stroke(1.5f.dp.toPx()))
+    }
+}
+
+@Composable
+private fun Brightness(s: CabinState, core: CabinCore, part: Part, dragging: (Boolean) -> Unit, modifier: Modifier) {
+    var start by remember { mutableStateOf<Balance?>(null) }
+    val shown = when (part) {
+        Part.ALL -> Balance(s.scene.front, s.scene.feet).shown
+        else -> s.scene.light(part).level
+    }
+    Level(
+        shown, 0..9, "Brightness", { if (it == 0) "Off" else "$it of 9" }, Icon.Sun,
+        { if (part == Part.FEET) lights(s).let { listOf(it.last(), it.last()) } else if (part == Part.FRONT) lights(s).let { listOf(it.first(), it.first()) } else lights(s) },
+        modifier,
+    ) { level, moving ->
+        dragging(moving)
+        if (part == Part.ALL) {
+            val b = start ?: Balance(s.scene.front, s.scene.feet)
+            start = if (moving) b else null
+            val (front, feet) = b.at(level)
+            core.levels(front, feet)
+        } else core.level(part, level)
+    }
+}
+
+@Composable
+fun PowerButton(on: Boolean, light: Color, modifier: Modifier = Modifier, press: () -> Unit) {
+    val lit by animateFloatAsState(if (on) 1f else 0f, Motion.smooth(), label = "power")
+    Box(
+        modifier.size(52.dp).press(if (on) "Turn off" else "Turn on", give = 0.86f, press = press)
+            .semantics { contentDescription = "Lights"; stateDescription = if (on) "On" else "Off" }
+            .drawBehind {
+                val r = size.minDimension / 2
+                drawCircle(lerp(Color.White.copy(alpha = 0.09f), Color.White, lit), r)
+                if (lit > 0.02f) drawCircle(Brush.radialGradient(listOf(light.copy(alpha = 0.55f * lit), Color.Transparent), center, r * 1.7f), r * 1.7f)
+                if (lit > 0.02f) drawCircle(Color.White.copy(alpha = 0.96f * lit), r)
+            },
+        Alignment.Center,
+    ) { Glyph(Icon.Power, size = 24.dp, colour = lerp(Ink.High, Color.Black, lit), weight = 2f) }
+}
+
+@Composable
+private fun Paints(s: CabinState, core: CabinCore, part: Part, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit) {
+    val touch = LocalTouch.current
+    Column(Modifier.fillMaxWidth().height(190.dp).padding(10.dp), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Choice(listOf("Everything", "Front", "Feet"), listOf(Part.ALL, Part.FRONT, Part.FEET).indexOf(part), Modifier.weight(1f).fillMaxHeight()) {
+                touch.click()
+                paint(listOf(Part.ALL, Part.FRONT, Part.FEET)[it])
+            }
+            Box(
+                Modifier.size(48.dp).press("Done", give = 0.88f) { touch.click(); paint(null) }.semantics { contentDescription = "Done" }
+                    .drawBehind { drawCircle(Color.White) },
+                Alignment.Center,
+            ) { Glyph(Icon.Check, size = 22.dp, colour = Color.Black, weight = 2.4f) }
+        }
+        Row(Modifier.fillMaxWidth().height(48.dp)) {
+            val now = if (part == Part.ALL && s.scene.front.hex != s.scene.feet.hex) "" else s.scene.light(part).hex
+            for ((name, hex) in SWATCHES) {
+                val chosen = s.scene.power && s.scene.effect == null && hex == now
+                val ring by animateFloatAsState(if (chosen) 1f else 0f, Motion.lively(), label = name)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().press(name, give = 0.8f) { touch.click(); core.colour(part, hex) }
+                        .semantics { contentDescription = name; selected = chosen }
+                        .drawBehind {
+                            val r = 15.dp.toPx()
+                            drawCircle(Brush.radialGradient(listOf(lerp(colour(hex), Color.White, 0.35f), colour(hex)), center - Offset(r * 0.3f, r * 0.35f), r * 1.3f), r)
+                            if (ring > 0.01f) drawCircle(Color.White.copy(alpha = ring.coerceIn(0f, 1f)), r + 4.dp.toPx() * ring, style = Stroke(2.dp.toPx()))
+                        },
+                )
+            }
+        }
+        Brightness(s, core, part, dragging, Modifier.fillMaxWidth().height(52.dp))
+    }
+}
+
+/** One of a few: the chosen one lies on a lighter pane that slides to it. */
+@Composable
+fun Choice(names: List<String>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) {
+    val type = LocalType.current
+    val at by animateFloatAsState(chosen.toFloat(), Motion.smooth(), label = "choice")
+    Row(
+        modifier.drawBehind {
+            val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+            drawRoundRect(Color.White.copy(alpha = 0.07f), cornerRadius = r)
+            val w = size.width / names.size
+            val g = 3.dp.toPx()
+            drawRoundRect(
+                Color.White.copy(alpha = 0.17f), Offset(w * at + g, g), androidx.compose.ui.geometry.Size(w - 2 * g, size.height - 2 * g),
+                androidx.compose.ui.geometry.CornerRadius(size.height / 2 - g),
+            )
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        names.forEachIndexed { i, n ->
+            Box(Modifier.weight(1f).fillMaxHeight().press(n, give = 0.96f) { if (i != chosen) choose(i) }.semantics { selected = i == chosen }, Alignment.Center) {
+                BasicText(n, style = type.label.copy(color = if (i == chosen) Ink.High else Ink.Mid, textAlign = TextAlign.Center), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** What the light is called, or what to do with the car, quietly above the controls. */
+@Composable
+fun Caption(text: String, modifier: Modifier = Modifier) {
+    val type = LocalType.current
+    AnimatedContent(
+        text, modifier, contentAlignment = Alignment.Center, label = "caption",
+        transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
+    ) {
+        BasicText(
+            it, Modifier.fillMaxWidth().padding(horizontal = 24.dp).graphicsLayer {},
+            style = type.label.copy(textAlign = TextAlign.Center, shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), Offset.Zero, 14f)), maxLines = 2,
+        )
+    }
+}

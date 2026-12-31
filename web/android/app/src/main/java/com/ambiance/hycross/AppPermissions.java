@@ -20,7 +20,7 @@ import java.util.Set;
  * at install: one round of its questions on the phone is as close as it comes. Read from the
  * manifest, so a permission added there is asked for with no change here.
  */
-final class AppPermissions {
+public final class AppPermissions {
     private static final String PREFS = "ambiance_permissions";
     private static final String ASKED = "asked";
 
@@ -28,7 +28,7 @@ final class AppPermissions {
 
     /** The runtime permissions not yet given and never asked for, marked as asked now. */
     @NonNull
-    static String[] toAsk(@NonNull Context ctx) {
+    public static String[] toAsk(@NonNull Context ctx) {
         PackageManager pm = ctx.getPackageManager();
         String[] requested;
         try {
