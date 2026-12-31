@@ -5,6 +5,7 @@ import android.content.Context
 import android.service.notification.NotificationListenerService
 import com.ambiance.hycross.MusicSyncBridge
 import com.ambiance.hycross.smart.CarArrival
+import com.ambiance.hycross.sound.CarSound
 
 /**
  * What lets Ambiance see which song the phone plays: Android shows media sessions only to an app
@@ -21,12 +22,13 @@ class MusicListener : NotificationListenerService() {
         PlayerSounds.watch(this)
         CarArrival.watch(this)
         NowPlaying.sync(this)
+        CarSound.start(this)
     }
 
     override fun onListenerDisconnected() {
         gone()
-        // Android may drop the listener; ask for it back while Music Sync needs it
-        if (MusicSyncBridge.isOn(this)) bindAgain(this)
+        // Android may drop the listener; ask for it back while Music Sync or the car sound needs it
+        if (MusicSyncBridge.isOn(this) || CarSound.state.value.on) bindAgain(this)
     }
 
     override fun onDestroy() {
@@ -37,6 +39,7 @@ class MusicListener : NotificationListenerService() {
     private fun gone() {
         connected = false
         NowPlaying.sync(this)
+        CarSound.start(this)
     }
 
     companion object {

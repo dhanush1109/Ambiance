@@ -8,7 +8,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONException;
 
-/** AutoEQ's switch, for the page on the phone (web/src/services/autoEq.js). The car's page has it from car/CarWebHost. */
+/**
+ * The car sound's switch, for the page on the phone (web/src/services/autoEq.js), under the name it had when only
+ * the AutoEQ app had the sound. The car's page has it from car/CarWebHost.
+ */
 @CapacitorPlugin(name = "AutoEq")
 public class AutoEqPlugin extends Plugin {
 
@@ -16,24 +19,24 @@ public class AutoEqPlugin extends Plugin {
 
     @Override
     public void load() {
-        AutoEq.addListener(getContext(), news);
+        SoundCard.addListener(getContext(), news);
     }
 
     @Override
     protected void handleOnDestroy() {
-        AutoEq.removeListener(getContext(), news);
+        SoundCard.removeListener(getContext(), news);
     }
 
     /** {here, on, works, status, sound}: see {@link AutoEq.Now}. */
     @PluginMethod
     public void state(PluginCall call) {
-        AutoEq.look(getContext(), now -> call.resolve(js(now == null ? AutoEq.getNow() : now)));
+        SoundCard.look(getContext(), now -> call.resolve(js(now)));
     }
 
     /** {on}: the same, once it is so. */
     @PluginMethod
     public void turn(PluginCall call) {
-        AutoEq.turn(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)), now -> {
+        SoundCard.turn(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)), now -> {
             if (now == null) call.reject("AutoEQ did not answer");
             else call.resolve(js(now));
         });

@@ -14,18 +14,17 @@ import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
- * AutoEQ, the app that shapes the car's sound for each song (a project of its own, com.hycross.autoeq), as far as
- * Ambiance has to do with it: its switch, and what it says of itself.
- *
- * Ambiance never touches the sound. Two equalisers on one player's stream take it from each other, so there is one, and
- * it is not here. But Android Auto does not show AutoEQ, and it does show Ambiance: that is what this is for.
+ * AutoEQ, an app of its own (com.hycross.autoeq) that shapes the car's sound for each song. Ambiance does that itself now
+ * ([CarSound]), but AutoEQ may be installed as well, and two equalisers on one player's stream take it from each other.
+ * So where AutoEQ is switched on, it has the sound, and Ambiance stands back. This is how Ambiance knows, how it shows
+ * what AutoEQ says of itself, and how it can switch it off ([SoundCard]).
  *
  * The two talk through a content provider of AutoEQ's ([AUTHORITY]), which answers only an app signed with the same key:
  * - `state` → v, ready, on, works, status, sound
  * - `switch` on/off → the same, once it is so
  * - a notice on [STATE] whenever one of these changes
  *
- * Where AutoEQ is not installed, [Now.here] is false, and nothing of it shows anywhere.
+ * Where AutoEQ is not installed, [Now.here] is false.
  */
 object AutoEq {
     private const val TAG = "AmbianceAutoEq"
@@ -49,6 +48,9 @@ object AutoEq {
      * are its own words, "Working on Spotify" and "Rock"; [sound] is empty while no song is being shaped.
      */
     data class Now(val here: Boolean = false, val on: Boolean = false, val works: Boolean = false, val status: String = "", val sound: String = "") {
+        /** It has the sound, and Ambiance stands back. */
+        val inCharge: Boolean get() = here && on
+
         fun json(): JSONObject =
             JSONObject().put("here", here).put("on", on).put("works", works).put("status", status).put("sound", sound)
 
@@ -89,11 +91,11 @@ object AutoEq {
     private var app: Context? = null
     private val noticed = Runnable { app?.let { ask(it, null, AGAIN) } }
 
-    /** Hear of changes until [removeListener]. Asks at once. */
+    /** Hear of changes until [removeListener]. Asks at once; [first] gets the answer to that. */
     @JvmStatic
-    fun addListener(ctx: Context, l: Listener) {
+    fun addListener(ctx: Context, l: Listener, first: Answer? = null) {
         listeners += l
-        look(ctx, null)
+        look(ctx, first)
     }
 
     @JvmStatic

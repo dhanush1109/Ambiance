@@ -981,33 +981,61 @@ the words on in the car.**
   and reports error 5. `Ears.kt` then reads the whole recording once more. Not yet reproduced with the change in.
 - **Titles ran under the round buttons** on phones up to 384px wide, once the microphone is there: `App.css`.
 
-## 9o. AutoEQ's switch — `android/.../sound/AutoEq.kt`, `src/services/autoEq.js`, `src/components/AutoEqCard.jsx`
+## 9o. The car sound — `android/.../sound/`
 
-The car's sound is shaped for each song by **AutoEQ**, an app of its own (`Desktop/HycrossAutoEQ`,
-`com.hycross.autoeq`). The owner chose this on 2026-12-31: AutoEQ does the sound, Ambiance has its switch.
+A sound that suits each song, and heavy bass held back so that the doors do not buzz. It was built and measured as an
+app of its own, **AutoEQ** (`Desktop/HycrossAutoEQ`), and is part of Ambiance since 2026-12-31: the owner chose one app
+for the lights and the sound. It is off until the owner turns it on.
 
-- **There is one equaliser, and it is not here.** Two on the same player's stream take it from each other. Do not add
-  one to Ambiance.
-- **Why a switch at all:** Android Auto shows only apps made for it. AutoEQ is not one, and Ambiance is.
+| Part | Job |
+|------|-----|
+| `CarSound` | What the screens use: `state` to show, and a call for each button |
+| `SoundCore` | How the parts meet. Free of Android types: `SoundCoreTest` plays whole drives with a made-up phone |
+| `Phone` | The real phone around it. The song, the streams and Android Auto come from `NowPlaying`, `PlayerSounds` and `CarArrival`, so nothing is watched twice |
+| `engine/` | The limits of a curve, the guard against buzzing, and the effects that apply them |
+| `brain/` | Which style fits a song: the owner's own, saved, words in the title, Apple's free song search, the artist |
+| `SongStore`, `SoundSettings` | `files/song_sounds.json` (2,000 songs; the owner's own are never dropped; not in the cloud backup) and the preferences `ambiance_sound` |
+| `SoundCard`, `AutoEqPlugin`, `autoEq.js`, `AutoEqCard.jsx` | The page's switch and line, on the phone and the car's screen, under the names they had for AutoEQ |
+
+- **Measured, and not to be changed without measuring again** (`tools/sound`): the order headroom, curve and punch, hold
+  below 129 Hz, filter, limiter (with the filter in front, the hold never acts); the 84 ms frame (with Android's 10 ms
+  bass is about 25 dB rougher); a band's number is its *upper* edge, and a band switched off is mute; the filter at 12 dB
+  an octave; at least 1 dB more headroom than the biggest boost; 31 and 62 Hz never above +2, every bar within 6.
+- **On the player's own stream, never on all sound** (session 0): that is silent with Android Auto connected, and Maps'
+  voice and calls stay as they are. Never a Visualizer on it: the lights' beat needs the only one there can be.
+- Every call to an effect is on the sound's one thread, and any of them may throw. `SoundDesk.mend` repairs, and leaves a
+  stream to an equaliser that insists. The plain equaliser (Android 8, or `CarSound.simple`) clicks at each change, so it
+  gets one call for each.
+- **Only in the car**: Android Auto, or a Bluetooth output that says it is a car's, or the one the owner marked. Earbuds
+  sound as they always did. And only with the notification access Music Sync has too.
+- **Off, it costs nothing**: no holder on `NowPlaying`, no receiver, no timer, no thread. On and away from the car it only
+  waits for the car, and does not look at the songs.
+- **No notice, and no service.** AutoEQ had both, so as not to be stopped in the middle of a drive. Android itself holds on
+  to Ambiance for its music listener; Music Sync has always lived by that. Were it stopped all the same, the listener is
+  started again, and the effect with it: `PlayerSounds` has written down which stream it was.
+- Only the song's title and artist leave the phone, to Apple's search, and only in the car.
+
+**Two equalisers on one stream take it from each other**, and AutoEQ may still be installed. Where it is, signed with the
+same key, and switched on, it has the sound: Ambiance stands back and says so (`Reach.OTHER_APP`). Until it has answered,
+Ambiance waits. The page's switch stands for whoever has the sound: off is off for both, and on is Ambiance.
+
 - **The agreement.** Content provider `com.hycross.autoeq.remote`, exported; `call()` refuses an app signed with
   another key, and Ambiance ignores a provider of that name that is not signed with its own. `call("state")` and
   `call("switch", "on"|"off")` return a Bundle: `v` = 1, `ready`, `on`, `works`, `status`, `sound`. `state` may take 2 s
   when AutoEQ has to start; `switch` answers once it is so. A notice on `content://com.hycross.autoeq.remote/state`
-  says that something changed. A later version may add to it, and must go on saying these things.
-- **AutoEQ's own words are shown** (`status`), never something made up here, and AutoEQ never names a button of its own
-  in them. `works` means it has the player's stream, not that anyone hears it. The song's sound stands beside the name,
-  so the line below fits in one row and the card keeps its height from song to song.
-- On the car's screen each tap has a number, and so has its answer (`autoEqTurned` {id, now}): a late one is not taken
-  for the answer to the next tap.
+  says that something changed.
 - Every question is asked off the main thread, through an unstable client: AutoEQ may be updated, stopped or frozen in
   the middle, and Ambiance is to notice no more than a missing answer. It asks again after 0.7 s: Android lets the first
   question through before a freshly started AutoEQ is ready for it.
-- Not installed: the card is not there. Installed and silent: a card that was there stays, and says so. In Settings it comes right after the controller, so that on both
-  of the car's screens the switch and its line are in view without scrolling; Home is as it was.
+- `works` means that the player's stream is being shaped, not that anyone hears it. The song's sound stands beside the
+  name, so the line below fits in one row and the card keeps its height from song to song. That line (`status`) names
+  no button: it is shown where there is none.
+- On the car's screen each tap has a number, and so has its answer (`autoEqTurned` {id, now}): a late one is not taken
+  for the answer to the next tap.
 
-Tests: `autoEq.test.jsx`, `AutoEqTest.kt`. Tried on the emulator against the real AutoEQ, and against a stand-in that is
-slow, hangs, dies or is signed by someone else (2026-12-31). The lights follow the beat the same with AutoEQ on and off.
-Not yet on a phone, nor in the car.
+Tests: `sound/*Test.kt`, `autoEq.test.jsx`. Measured on the Galaxy A73 as AutoEQ; the lights follow the beat the same with
+it. **In Ambiance itself not yet measured on a phone, nor heard in the car**: `tools/sound/README.md`. The S26 Ultra has not
+been measured at all; should its bass sound rough, `CarSound.simple`.
 
 ## 10. Conventions
 

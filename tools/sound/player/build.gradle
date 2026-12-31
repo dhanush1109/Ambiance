@@ -1,0 +1,23 @@
+// The music player for tools/sound/measure.py. It is built only when asked for:
+//   cd web/android && gradlew :soundplayer:assembleDebug -Psound
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+    namespace "com.hycross.testplayer"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.hycross.testplayer" // not one of Ambiance's own names: their sound is never shaped
+        minSdkVersion 28
+        targetSdkVersion 33
+        versionCode 1
+        versionName "1"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}

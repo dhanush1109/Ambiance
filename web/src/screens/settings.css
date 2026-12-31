@@ -244,7 +244,7 @@
   animation: amb-pulse var(--dur-breathe-fast) var(--ease-loop) infinite;
 }
 
-/* What the song is tuned as, beside AutoEQ's name */
+/* What the song is tuned as, beside the name */
 .autoeq-sound {
   margin-left: var(--s2);
   font-size: var(--t-label);
@@ -252,7 +252,7 @@
   color: var(--text-dim);
 }
 
-/* What AutoEQ says of itself: news, and so a step brighter than the hint above it. The line is
+/* How the car's sound stands: news, and so a step brighter than the hint above it. The line is
    held while it has nothing to say. */
 .autoeq-now {
   min-height: 1.5em;

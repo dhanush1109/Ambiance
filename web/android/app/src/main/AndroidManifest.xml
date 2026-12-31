@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -167,6 +168,10 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- The car's sound (sound/StreamDump) finds players that never say on which stream they play, YouTube among
+         them. Only a computer can give this, once: adb shell pm grant com.ambiance.hycross android.permission.DUMP -->
+    <uses-permission android:name="android.permission.DUMP" tools:ignore="ProtectedPermissions" />
+
     <!-- Installing itself again the way Android Auto accepts (CarInstallPlugin) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -175,8 +180,16 @@
          Android 11+ hides other apps unless named. -->
     <queries>
         <package android:name="com.phoneserver.ctl" />
-        <!-- The app that shapes the car's sound: Ambiance shows its switch (sound/AutoEq) -->
+        <!-- The app that shapes the car's sound as well: while it is on, Ambiance leaves the sound to it (sound/AutoEq) -->
         <package android:name="com.hycross.autoeq" />
+        <!-- The music players' names and numbers (sound/Phone) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
         <!-- The phone's own speech recogniser (voice/Ears) -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
