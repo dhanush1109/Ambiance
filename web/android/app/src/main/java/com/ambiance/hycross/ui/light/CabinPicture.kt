@@ -5,6 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.ambiance.hycross.cabin.Part
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.hypot
@@ -65,12 +68,17 @@ class CabinPicture(
         val now: CabinPicture? get() = loaded
 
         suspend fun load(ctx: Context): CabinPicture = loaded ?: withContext(Dispatchers.IO) {
+            val began = android.os.SystemClock.uptimeMillis()
             val assets = ctx.applicationContext.assets
             fun picture(name: String): Bitmap = assets.open("cabin/$name").use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false })!!
             }
             val o = JSONObject(assets.open("cabin/cabin.json").use { String(it.readBytes(), Charsets.UTF_8) })
-            read(o, picture("cabin_a.webp"), picture("cabin_b.webp"), picture("cabin_a_small.webp"), picture("cabin_b_small.webp"))
+            // side by side: the large ones take a moment, and the car should be there as the screen opens
+            coroutineScope {
+                val all = listOf("cabin_a.webp", "cabin_b.webp", "cabin_a_small.webp", "cabin_b_small.webp").map { n -> async { picture(n) } }.awaitAll()
+                read(o, all[0], all[1], all[2], all[3])
+            }.also { android.util.Log.i("AmbiancePicture", "there after ${android.os.SystemClock.uptimeMillis() - began} ms") }
         }.also { loaded = it }
 
         private fun read(o: JSONObject, a: Bitmap, b: Bitmap, sa: Bitmap, sb: Bitmap): CabinPicture {

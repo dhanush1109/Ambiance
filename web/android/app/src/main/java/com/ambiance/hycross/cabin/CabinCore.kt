@@ -571,6 +571,15 @@ class CabinCore(private val phone: Phone) {
 
     // --------------------------------------------------- testing the lights --
 
+    /** The lights are the test's now: from the music too, and wanted even if they are not reached for by themselves. */
+    fun beginDemonstration() {
+        stop(Why.OTHER)
+        if (saving != null) save()
+        if (now.music) musicOff()
+        waiting = false
+        tryAgain()
+    }
+
     /** Something plain to see, for "Test my lights": not kept, not shown on the screen. */
     fun demonstrate(front: Light, feet: Light) {
         phone.send(CardiFrames.power(true))

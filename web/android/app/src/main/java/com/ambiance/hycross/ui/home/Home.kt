@@ -97,11 +97,14 @@ private fun Plain(s: CabinState, core: CabinCore, paint: (Part?) -> Unit, draggi
 @Composable
 fun Orb(cols: List<Color>, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {
-        val r = size.minDimension / 2
+        val r = size.minDimension / 2 - 5.dp.toPx()
         val c = center
-        drawCircle(Brush.linearGradient(listOf(lerp(cols.first(), Color.White, 0.12f), cols.last()), Offset(size.width * 0.25f, 0f), Offset(size.width * 0.7f, size.height)), r - 5.dp.toPx(), c)
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.75f), Color.Transparent), Offset(size.width * 0.36f, size.height * 0.3f), r * 0.62f), r - 5.dp.toPx(), c)
-        drawCircle(Color.White.copy(alpha = 0.28f), r - 1.dp.toPx(), c, style = Stroke(1.5f.dp.toPx()))
+        drawCircle(cols.first(), r, c)
+        drawCircle(
+            Brush.radialGradient(0f to cols.last(), 0.55f to cols.last(), 1f to cols.last().copy(alpha = 0f), center = c + Offset(r * 0.55f, r * 0.7f), radius = r * 1.25f), r, c,
+        )
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.62f), Color.Transparent), c - Offset(r * 0.38f, r * 0.45f), r * 0.6f), r, c)
+        drawCircle(Color.White.copy(alpha = 0.26f), size.minDimension / 2 - 1.dp.toPx(), c, style = Stroke(1.5f.dp.toPx()))
     }
 }
 

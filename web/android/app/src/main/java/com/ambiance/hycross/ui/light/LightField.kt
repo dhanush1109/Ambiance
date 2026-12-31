@@ -73,6 +73,9 @@ class Movement(val kind: Int, colours: List<String>) {
         }
     }
 
+    /** One of its colours, for a picture that does not move. */
+    fun middle(n: Int): String = ring.getPixel(((n + 0.5f) / count * 256).toInt() % 256, 0).let { Hues.hex((it shr 16) and 0xFF, (it shr 8) and 0xFF, it and 0xFF) }
+
     companion object {
         private val KINDS = listOf("still", "flow", "wave", "trail", "breathe", "jump", "flash")
         fun kind(motion: String): Int = KINDS.indexOf(motion).coerceAtLeast(0).let { if (it == 0) 1 else it }

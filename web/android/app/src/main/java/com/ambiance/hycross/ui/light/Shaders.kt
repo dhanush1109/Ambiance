@@ -133,27 +133,51 @@ internal object Shaders {
         }
     """
 
-    /** An effect in a tube of light, for the list of effects. */
-    const val TUBE = """
+    /** A small picture of the cabin in one light, moving or not: for the looks and the effects to choose from. */
+    const val LOOK = """
+        uniform shader uA;
+        uniform shader uB;
+        uniform float2 uImg;
+        uniform float3 uScaleA;
+        uniform float2 uScaleB;
         uniform float2 uSize;
+        uniform float2 uMid;     // the picture's px in the middle of the view
+        uniform float uPer;      // the picture's px to one of the view's
+        uniform float uLying;    // 1: on its side, nose to the right
+        uniform float3 uFront;
+        uniform float3 uFeet;
+        uniform float uMoves;
         uniform float uTime;
-        uniform float uOn;       // how bright
+        uniform float uGlow;
         $MOVING
         $DEVELOP
 
         half4 main(float2 p) {
-            float r = uSize.y * 0.5;
-            float2 c = float2(clamp(p.x, r, uSize.x - r), r);
-            float d = distance(p, c) / r;         // 0 along the middle, 1 at the glass
-            float s = p.x / uSize.x;
-            float4 m = moving(s, s, uTime);
-            float body = exp(-d * d * 2.6);       // the light is in the middle and reaches the glass
-            float3 x = m.rgb * m.a * (0.16 + 2.1 * body) * uOn;
-            float glint = smoothstep(0.7, 1.0, d) * smoothstep(0.55, 0.0, p.y / uSize.y);
-            x += float3(0.05) * glint;
-            half4 o = develop(x, p);
-            float in1 = clamp((1.0 - d) * r + 0.5, 0.0, 1.0);
-            return o * half(in1);
+            float2 v = (p - 0.5 * uSize) * uPer;
+            float2 q = mix(v, float2(v.y, -v.x), uLying);
+            float2 at = q + uMid;
+            if (at.x < 0.0 || at.y < 0.0 || at.x > uImg.x || at.y > uImg.y) return half4(0.0, 0.0, 0.0, 1.0);
+            float3 a = uA.eval(at).rgb;
+            float3 b = uB.eval(at).rgb;
+            if (uPer > 1.35) {
+                float o = 0.34 * uPer;
+                a = 0.2 * (a + uA.eval(at + float2(o, o * 0.4)).rgb + uA.eval(at + float2(-o * 0.4, o)).rgb
+                    + uA.eval(at + float2(-o, -o * 0.4)).rgb + uA.eval(at + float2(o * 0.4, -o)).rgb);
+                b = 0.3333 * (b + uB.eval(at + float2(o, o * 0.4)).rgb + uB.eval(at + float2(-o, -o * 0.4)).rgb);
+            }
+            float3 f = uFront;
+            float3 g = uFeet;
+            if (uMoves > 0.5) {
+                float2 c = at - 0.5 * uImg;
+                float4 m = moving(at.y / uImg.y, atan(c.x, -c.y * 0.45) / 6.2831853 + 0.5, uTime);
+                f = m.rgb * m.a * 0.85;
+                g = f * 0.8;
+            }
+            a = a * a * uScaleA;
+            float2 core = b.gb * b.gb * uScaleB;
+            float3 x = (a.r + 0.6 * core.x) * f + (a.g + 0.6 * core.y) * g;
+            x = x * uGlow + a.b * float3(0.55, 0.63, 0.78) * 0.8;
+            return develop(x, p);
         }
     """
 

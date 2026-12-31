@@ -65,6 +65,9 @@ object CabinPainter {
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 
+    /** An upright picture laid on its side, nose to the right. */
+    fun lying(b: Bitmap): Bitmap = Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(90f) }, true)
+
     /** The whole screen, [zoom] screen px to one of [out]'s. Moving light is shown by the colours it goes through, without the way it moves. */
     internal fun stage(out: Bitmap, zoom: Float, light: LightState, picture: CabinPicture?, place: Place) {
         val e = light.engine

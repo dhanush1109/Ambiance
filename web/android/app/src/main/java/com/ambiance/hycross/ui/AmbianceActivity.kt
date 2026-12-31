@@ -1,6 +1,8 @@
 package com.ambiance.hycross.ui
 
+import android.Manifest
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -13,12 +15,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.ambiance.hycross.AppPermissions
 import com.ambiance.hycross.cabin.Cabin
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.Touch
+import com.ambiance.hycross.ui.settings.open
 import com.ambiance.hycross.ui.stage.Stage
+import com.ambiance.hycross.ui.stage.appPage
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Type
@@ -26,7 +32,14 @@ import com.ambiance.hycross.ui.theme.Type
 /** What the icon opens. Everything on it is drawn by [Stage]; the lights are [Cabin]'s. */
 class AmbianceActivity : ComponentActivity() {
     // Android's questions for everything Ambiance may need, together, the first time it opens
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { Cabin.core.tryAgain() }
+    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got ->
+        Cabin.core.tryAgain()
+        // refused for good, Android no longer asks: only its own page is left
+        if (again && got.values.any { !it } && got.keys.none(::shouldShowRequestPermissionRationale)) open(this, appPage(this)) {}
+        again = false
+    }
+    private var again = false
+    private var resumed by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -42,9 +55,23 @@ class AmbianceActivity : ComponentActivity() {
                 if (s.settings.keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides (calm || s.settings.reduceMotion)) { Stage() }
+            CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides (calm || s.settings.reduceMotion)) { Stage(resumed, ::allow) }
         }
         if (savedInstanceState == null) AppPermissions.toAsk(this).takeIf { it.isNotEmpty() }?.let(ask::launch)
+    }
+
+    /** The lights are reached through "Nearby devices"; on older phones through the location. */
+    private fun allow() {
+        again = true
+        ask.launch(
+            if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed++
     }
 
     override fun onStart() {

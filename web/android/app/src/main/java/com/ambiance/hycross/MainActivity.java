@@ -1,5 +1,6 @@
 package com.ambiance.hycross;
 
+import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -7,7 +8,14 @@ import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.getcapacitor.BridgeActivity;
 
+/**
+ * "Classic": version 1's page. The new screens (ui/AmbianceActivity) open it for the dash cam, and for who misses the
+ * old look. The car's screen shows the same page, without this (car/CarWebHost).
+ */
 public class MainActivity extends BridgeActivity {
+    /** Which of the page's tabs to open on. */
+    public static final String TAB = "tab";
+
     // Android's questions for everything Ambiance may need, together, the first time it opens
     private final ActivityResultLauncher<String[]> ask =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> {});
@@ -22,9 +30,24 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(com.ambiance.hycross.smart.SmartPlugin.class);
         registerPlugin(com.ambiance.hycross.sound.AutoEqPlugin.class);
         super.onCreate(savedInstanceState);
+        open(getIntent());
         if (savedInstanceState == null) {
             String[] missing = AppPermissions.toAsk(this);
             if (missing.length > 0) ask.launch(missing);
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        open(intent);
+    }
+
+    /** The page reads it as it starts (web/src/services/openTab.js), or is told when it runs already. */
+    private void open(Intent intent) {
+        String tab = intent.getStringExtra(TAB);
+        if (tab == null || !tab.matches("[a-z]+") || bridge == null) return;
+        bridge.getWebView().post(() -> bridge.getWebView().evaluateJavascript(
+                "window.__openTab='" + tab + "';window.dispatchEvent(new Event('ambiance:open'))", null));
     }
 }

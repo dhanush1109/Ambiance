@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -18,8 +19,8 @@ import com.ambiance.hycross.ui.theme.Ink
 /** The app's own icons, one hand: 24 by 24, round ends, lines of 1.75. Those with [fill] are drawn solid when chosen. */
 enum class Icon(internal val line: String, internal val fill: String = "") {
     Car(
-        "M12 2.6c2.9 0 5 .9 5.7 2.6.5 1.4.7 3 .7 5v5.6c0 1.800-.2 3.100-.6 4-.6 1.200-2.600 1.700-5.800 1.700s-5.200-.5-5.800-1.700c-.4-.9-.6-2.200-.6-4v-5.600c0-2 .2-3.600.7-5C7 3.500 9.100 2.600 12 2.600z M7.700 9.400c2.700-1.100 5.900-1.100 8.600 0 M8 17.600c2.500.7 5.500.7 8 0",
-        "M12 1.900c3.200 0 5.600 1 6.400 3 .6 1.500.8 3.200.8 5.300v5.600c0 1.900-.2 3.300-.7 4.300-.7 1.500-2.900 2.100-6.500 2.100s-5.800-.6-6.500-2.100c-.5-1-.7-2.400-.7-4.300v-5.600c0-2.100.2-3.800.8-5.300C6.400 2.900 8.800 1.900 12 1.900z",
+        "M12 2.400c2.900 0 5 .8 5.800 2.500.6 1.400.8 3.100.8 5.100v6.300c0 1.800-.2 3.100-.7 4-.6 1.100-2.700 1.500-5.900 1.500s-5.300-.4-5.900-1.500c-.5-.9-.7-2.200-.7-4V10c0-2 .2-3.700.8-5.100C7 3.200 9.100 2.400 12 2.400z M7.500 9.800c2.800-1.300 6.200-1.300 9 0l-.8 2.600c-2.300-.7-5.100-.7-7.400 0z M5.300 9.300L3.500 8.700 M18.700 9.300l1.800-.6",
+        "M12 1.900c3.200 0 5.500.9 6.400 2.800.5 1.100.7 2.300.8 3.700l1.500-.5c.4-.1.8.1.900.5.1.4-.1.800-.5.900l-1.800.6v6.400c0 1.900-.2 3.300-.8 4.300-.7 1.300-3 1.800-6.500 1.800s-5.800-.5-6.500-1.800c-.6-1-.8-2.400-.8-4.300V9.900l-1.800-.6c-.4-.1-.6-.5-.5-.9.1-.4.5-.6.900-.5l1.500.5c.1-1.400.3-2.600.8-3.700C6.500 2.800 8.800 1.900 12 1.900z M7.400 9.700l1 2.900c2.300-.7 4.900-.7 7.200 0l1-2.900c-2.900-1.300-6.300-1.300-9.200 0z M8.200 17.900l-.6 1.900c2.700.7 6.100.7 8.800 0l-.6-1.900c-2.400.6-5.200.6-7.600 0z",
     ),
     Moods(
         "M9 3.600c2.900 3.200 4.700 5.900 4.700 8.200a4.700 4.700 0 0 1-9.400 0c0-2.300 1.800-5 4.700-8.200z M16.700 10.400c2.100 2.400 3.300 4.400 3.300 6.100a3.500 3.500 0 0 1-6.300 2.100",
@@ -36,6 +37,7 @@ enum class Icon(internal val line: String, internal val fill: String = "") {
     Mic("M12 3.200a2.800 2.800 0 0 1 2.800 2.800v5.400a2.800 2.800 0 0 1-5.600 0V6A2.800 2.800 0 0 1 12 3.200z M5.800 11.200a6.200 6.200 0 0 0 12.400 0 M12 17.400v3.400 M9 20.800h6"),
     Power("M12 3.400v8 M7.300 6.500a7.700 7.700 0 1 0 9.400 0"),
     Sun("M12 8.300a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z M12 3v1.700 M12 19.300V21 M3 12h1.700 M19.300 12H21 M5.700 5.700l1.200 1.200 M17.100 17.100l1.200 1.200 M5.700 18.300l1.200-1.200 M17.100 6.900l1.200-1.200"),
+    Stop("", "M7.800 5.500h8.400c1.300 0 2.300 1 2.300 2.300v8.400c0 1.300-1 2.300-2.300 2.300H7.800c-1.300 0-2.300-1-2.300-2.300V7.800c0-1.300 1-2.300 2.300-2.300z"),
     Close("M6.500 6.500l11 11 M17.500 6.500l-11 11"),
     Check("M5 12.600l4.600 4.600L19.200 7.400"),
     Back("M14.800 5.400L8.200 12l6.600 6.600"),
@@ -61,7 +63,7 @@ enum class Icon(internal val line: String, internal val fill: String = "") {
     ;
 
     internal val lines by lazy { if (line.isEmpty()) null else PathParser().parsePathString(line).toPath() }
-    internal val solid by lazy { if (fill.isEmpty()) null else PathParser().parsePathString(fill).toPath() }
+    internal val solid by lazy { if (fill.isEmpty()) null else PathParser().parsePathString(fill).toPath().apply { fillType = PathFillType.EvenOdd } }
 }
 
 fun DrawScope.icon(i: Icon, colour: Color, solid: Boolean = false, weight: Float = 1.75f) {

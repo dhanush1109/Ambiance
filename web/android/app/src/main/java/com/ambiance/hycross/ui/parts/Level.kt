@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -129,11 +130,21 @@ fun Level(
             val x = at.value
             val end = size.height * 0.5f + (size.width - size.height * 0.5f) * x
             val cols = light()
-            val fill = Brush.horizontalGradient(listOf(lerp(cols.first(), Color.White, 0.18f), lerp(cols.last(), Color.White, 0.42f)), 0f, end)
-            if (x > 0.001f) drawRoundRect(fill, size = Size(end, size.height), cornerRadius = CornerRadius(size.height * 0.28f), alpha = 0.35f + 0.65f * (x * 1.6f).coerceAtMost(1f))
+            // the light itself, a little lifted so that deep blues are still seen on black
+            fun lit(c: Color) = lerp(c, Color.White, if (c.luminance() < 0.08f) 0.22f else 0.06f)
+            val shape = CornerRadius(size.height * 0.28f)
+            if (x > 0.001f) {
+                val seen = 0.4f + 0.6f * (x * 1.6f).coerceAtMost(1f)
+                drawRoundRect(Brush.horizontalGradient(listOf(lit(cols.first()), lit(cols.last())), 0f, end), size = Size(end, size.height), cornerRadius = shape, alpha = seen)
+                drawRoundRect(
+                    Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.White.copy(alpha = 0.04f), 1f to Color.Transparent),
+                    size = Size(end, size.height), cornerRadius = shape, alpha = seen,
+                )
+            }
+            val onLight = x > 0.11f && lit(cols.first()).luminance() > 0.16f
             val s = 22.dp.toPx() * (0.86f + 0.2f * x)
             inset(16.dp.toPx() + (22.dp.toPx() - s) / 2, (size.height - s) / 2, size.width - 16.dp.toPx() - (22.dp.toPx() + s) / 2, (size.height - s) / 2) {
-                icon(icon, if (x > 0.11f) Color.Black.copy(alpha = 0.72f) else Ink.Mid, weight = 1.9f)
+                icon(icon, if (onLight) Color.Black.copy(alpha = 0.78f) else Ink.High, weight = 1.9f)
             }
         }
     }

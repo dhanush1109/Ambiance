@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -40,8 +41,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
@@ -51,9 +55,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.cabin.Link
 import com.ambiance.hycross.cabin.Part
+import com.ambiance.hycross.cabin.SavedLook
+import com.ambiance.hycross.smart.Habits
+import com.ambiance.hycross.ui.effects.EffectBar
+import com.ambiance.hycross.ui.effects.Effects
 import com.ambiance.hycross.ui.glass.LocalBackdrop
 import com.ambiance.hycross.ui.glass.behindGlass
 import com.ambiance.hycross.ui.glass.rememberBackdrop
@@ -63,8 +73,18 @@ import com.ambiance.hycross.ui.home.Wheel
 import com.ambiance.hycross.ui.light.CabinPicture
 import com.ambiance.hycross.ui.light.LightField
 import com.ambiance.hycross.ui.light.LightState
+import com.ambiance.hycross.ui.light.PictureClock
 import com.ambiance.hycross.ui.light.Place
+import com.ambiance.hycross.ui.moods.Moods
+import com.ambiance.hycross.ui.music.Music
+import com.ambiance.hycross.ui.parts.LocalSay
 import com.ambiance.hycross.ui.parts.LocalTouch
+import com.ambiance.hycross.ui.parts.Said
+import com.ambiance.hycross.ui.parts.Say
+import com.ambiance.hycross.ui.parts.Sheet
+import com.ambiance.hycross.ui.settings.LightsCheckBody
+import com.ambiance.hycross.ui.settings.SettingsBody
+import com.ambiance.hycross.ui.settings.VoiceSettings
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.Motion
@@ -72,6 +92,14 @@ import kotlinx.coroutines.flow.combine
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.ln
+
+/** What lies over the stage. */
+private sealed interface Over {
+    data object Settings : Over
+    data object Check : Over
+    data object Status : Over
+    data class Look(val look: SavedLook) : Over
+}
 
 /** What is being coloured, and where the wheel came out of. */
 private data class Painting(val part: Part, val from: Offset, val open: Boolean = true)
@@ -83,7 +111,7 @@ private data class Painting(val part: Part, val from: Offset, val open: Boolean 
  * is chosen there is seen on it at once.
  */
 @Composable
-fun Stage() {
+fun Stage(resumed: Int, allow: () -> Unit) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val touch = LocalTouch.current
@@ -93,6 +121,16 @@ fun Stage() {
     val catalogue = remember { Catalogue.of(ctx) }
     val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
     val light = remember { LightState() }
+    val clock = remember { PictureClock() }
+    val say = remember { Say() }
+    var over by remember { mutableStateOf<Over?>(null) }
+    var last by remember { mutableStateOf<Over?>(null) } // still shown while it goes
+    fun show(o: Over?) {
+        over = o
+        if (o != null) last = o
+    }
+    // Fixed while the app is open: a row must not change its order under a finger
+    val favourites = remember { Habits.state(ctx).optJSONArray("favourites").let { a -> List(a?.length() ?: 0) { a!!.getString(it) } } }
     light.still = still
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
@@ -148,9 +186,9 @@ fun Stage() {
             }
         }
 
-        val backdrop = rememberBackdrop { light.watch(); scrolls.of(tab); turned.value }
+        val backdrop = rememberBackdrop { light.watch(); scrolls.of(tab); scrolls.moving(tab); turned.value; clock.time }
         backdrop.solid = cabin.settings.reduceGlass
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalBackdrop provides backdrop, LocalSay provides say) {
             Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
                 LightField(light, picture, ::place, Modifier.fillMaxSize())
                 AnimatedContent(
@@ -165,7 +203,9 @@ fun Stage() {
                             light.pulse(part)
                             painting = Painting(part, at)
                         }
-                        else -> Spacer(Modifier.fillMaxSize())
+                        Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp) { show(Over.Look(it)) }
+                        Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
+                        Tab.MUSIC -> Music(cabin, core, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) {}
                     }
                 }
             }
@@ -191,9 +231,11 @@ fun Stage() {
             // ---- the controls
             val bare by animateFloatAsState(if (painting?.open == true) 0f else 1f, Motion.smooth(), label = "bar")
             TopBar(
-                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, status = { core.tryAgain() }, listen = {}, settings = {},
+                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, status = { show(Over.Status) }, listen = {}, settings = { show(Over.Settings) },
                 Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
             )
+            Shades(top, bottom) { if (tab == Tab.HOME) 0f else (scrolls.of(tab) / density.density / 130f).coerceIn(0f, 1f) }
+            Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 84.dp, start = 16.dp, end = 16.dp))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
                 AnimatedVisibility(
                     tab == Tab.HOME, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 },
@@ -218,13 +260,40 @@ fun Stage() {
                         Spacer(Modifier.height(8.dp))
                     }
                 }
+                if (tab == Tab.EFFECTS) EffectBar(cabin, core, catalogue)
                 TabBar(tab) { t ->
                     painting = null
                     tab = t
                 }
             }
+
+            // ---- what comes up over everything, one at a time
+            val shut = { over = null }
+            Sheet(over == Over.Settings, "Settings", shut, tall = true) {
+                SettingsBody(cabin, core, resumed, test = { show(Over.Check) }) { VoiceSettings(cabin, core, 0, {}, {}) }
+            }
+            Sheet(over == Over.Check, "Test my lights", shut) { LightsCheckBody(core, shut) }
+            Sheet(over == Over.Status, if (cabin.link == Link.ON) "Your lights are connected" else statusWord(cabin), shut) {
+                StatusBody(cabin, core, allow, test = { show(Over.Check) }, close = shut)
+            }
+            Sheet(over is Over.Look, "Your look", shut) { (last as? Over.Look)?.let { LookBody(it.look, core, shut) } }
         }
     }
+}
+
+/**
+ * Lists go under the clock and the bars: they fade there, so words never lie on words.
+ * @param under 0 to 1: how far a list has come up behind the screen's name
+ */
+@Composable
+private fun BoxScope.Shades(top: Dp, bottom: Dp, under: () -> Float) {
+    Spacer(
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().height(top + 92.dp).drawBehind {
+            val u = under()
+            drawRect(Brush.verticalGradient(0f to Ink.Black.copy(alpha = 0.55f + 0.42f * u), 0.62f to Ink.Black.copy(alpha = 0.10f + 0.80f * u), 1f to Color.Transparent))
+        },
+    )
+    Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom + 96.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Ink.Black.copy(alpha = 0.62f)))))
 }
 
 /** The car on Home: touch any of it to colour it. */
@@ -261,8 +330,18 @@ class Scrolls(
         Tab.MUSIC -> music.value.toFloat()
     }
 
+    /** Changes with every px, also far down. */
+    fun moving(tab: Tab): Int = when (tab) {
+        Tab.HOME -> 0
+        Tab.MOODS -> moods.firstVisibleItemScrollOffset
+        Tab.EFFECTS -> effects.firstVisibleItemScrollOffset
+        Tab.MUSIC -> music.value
+    }
+
     private fun androidx.compose.foundation.lazy.grid.LazyGridState.far() = if (firstVisibleItemIndex > 0) 4_000f else firstVisibleItemScrollOffset.toFloat()
 }
 
 /** From the top of the screen (below the clock) to the middle of the small car. */
-val HEAD = 142.dp
+private val HEAD = 142.dp
+/** And to where the lists begin, under it. */
+private val PAGE = 236.dp
