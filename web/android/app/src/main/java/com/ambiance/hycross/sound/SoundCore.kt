@@ -11,8 +11,10 @@ import com.ambiance.hycross.sound.engine.BuzzGuard
 import com.ambiance.hycross.sound.engine.Chain
 import com.ambiance.hycross.sound.engine.Curve
 import com.ambiance.hycross.sound.engine.Desk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -281,7 +283,7 @@ internal class SoundCore(
         shown.value = SoundState(
             ready = true, on = s.on, reach = reach,
             status = SoundWords.status(reach, player),
-            help = if (reach == Reach.STARTING && !lasts) null else SoundWords.help(reach, player, playing?.playing == true, s.on && around.canSearch),
+            help = if (reach == Reach.STARTING && !lasts) null else SoundWords.help(reach, player, playing?.playing == true, s.on && around.canSearch, bluetooth.firstOrNull()?.name),
             song = playing,
             sound = if (playing == null) "" else SoundWords.sound(s.own, decision),
             why = if (playing == null) "" else SoundWords.why(s.own, decision),
@@ -311,21 +313,42 @@ internal class SoundCore(
         if (on == (watching != null)) return
         if (on) {
             watching = scope.launch {
-                launch {
-                    around.androidAuto.collect {
-                        if (it && !androidAuto) around.askAgain() // AutoEQ may have been taken off the phone since the last drive
-                        androidAuto = it
-                        soon()
+                while (true) {
+                    try {
+                        listen()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        around.log("watching stumbled: ${e.javaClass.simpleName}")
                     }
+                    // Whoever no longer hears of the car must not go on as if it were still there
+                    forgetAround()
+                    soon()
+                    delay(WATCH_AGAIN_MS)
                 }
-                launch { around.bluetooth.collect { bluetooth = it; soon() } }
-                launch { around.streams.collect { streams = it; soon() } }
-                launch { around.otherApp.collect { otherApp = it; soon() } }
             }
             return
         }
         watching?.cancel()
         watching = null
+        forgetAround()
+    }
+
+    /** Hears of the car, the players and the AutoEQ app. When one of them ends, all of it does. */
+    private suspend fun listen() = coroutineScope {
+        launch {
+            around.androidAuto.collect {
+                if (it && !androidAuto) around.askAgain() // AutoEQ may have been taken off the phone since the last drive
+                androidAuto = it
+                soon()
+            }
+        }
+        launch { around.bluetooth.collect { bluetooth = it; soon() } }
+        launch { around.streams.collect { streams = it; soon() } }
+        launch { around.otherApp.collect { otherApp = it; soon() } }
+    }
+
+    private fun forgetAround() {
         androidAuto = false
         bluetooth = emptyList()
         streams = emptyMap()
@@ -373,5 +396,6 @@ internal class SoundCore(
         const val REST_MS = 400L
         const val COMPARE_MS = 60_000L
         const val SEARCH_AGAIN_MS = 3_000L
+        const val WATCH_AGAIN_MS = 5_000L
     }
 }

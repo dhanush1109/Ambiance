@@ -10,6 +10,7 @@ import com.ambiance.hycross.sound.engine.Curve
 import com.ambiance.hycross.sound.engine.Desk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -34,13 +35,16 @@ class SoundCoreTest {
     private class FakePhone(private val clock: () -> Long) : Around {
         override val song = MutableStateFlow<Song?>(null)
         override val streams = MutableStateFlow(emptyMap<String, Stream>())
-        override val androidAuto = MutableStateFlow(false)
+        val auto = MutableStateFlow(false)
+        /** What becomes of listening for the car: it goes on, or it stumbles. */
+        val stumbles = MutableStateFlow(false)
+        override val androidAuto = combine(auto, stumbles) { a, s -> if (s) error("the car's link broke") else a }
         override val bluetooth = MutableStateFlow(emptyList<BluetoothOutput>())
         val autoEq = MutableStateFlow<Boolean?>(false) // null: it has not answered yet
         override val otherApp = autoEq.filterNotNull()
 
         /** How many listen to the phone, and how often it was asked for something. */
-        val listeners get() = listOf(song, streams, androidAuto, bluetooth, autoEq).sumOf { it.subscriptionCount.value }
+        val listeners get() = listOf(song, streams, auto, bluetooth, autoEq).sumOf { it.subscriptionCount.value }
         var calls = 0
 
         var allowed = true
@@ -112,17 +116,33 @@ class SoundCoreTest {
     private fun TestScope.driving(settings: SoundSettings = SoundSettings(on = true)) = Drive(this, settings).apply {
         phone.kinds["Rock song"] = GenreLookup.Answer(Style.ROCK, true)
         phone.kinds["Pop song"] = GenreLookup.Answer(Style.POP, true)
-        phone.androidAuto.value = true
+        phone.auto.value = true
         opens(7)
         plays("Rock song")
         core.look()
         wait(2_000)
     }
 
+    /** Whatever breaks, the effect must not stay on once nobody tells of the car any more. */
+    @Test
+    fun whenListeningForTheCarBreaksTheSoundLetsGoAndListensAgain() = runTest {
+        val d = driving()
+        assertEquals(setOf(7), d.desk.seats)
+        d.phone.stumbles.value = true
+        wait(100)
+        assertEquals(emptySet<Int>(), d.desk.seats)
+        d.phone.stumbles.value = false
+        wait(SoundCore.WATCH_AGAIN_MS + 100)
+        assertEquals("back by itself", setOf(7), d.desk.seats)
+        d.phone.auto.value = false
+        wait(100)
+        assertEquals("and it hears again when the car is left", emptySet<Int>(), d.desk.seats)
+    }
+
     @Test
     fun switchedOffItCostsNothing() = runTest {
         val d = Drive(this, SoundSettings())
-        d.phone.androidAuto.value = true
+        d.phone.auto.value = true
         d.plays("Rock song")
         d.opens(7)
         d.core.look()
@@ -188,13 +208,13 @@ class SoundCoreTest {
         assertTrue("a pause changes nothing", d.now.works && d.now.sound == "Pop")
         assertFalse("but there is nothing to try it with", d.now.audible)
 
-        d.phone.androidAuto.value = false
+        d.phone.auto.value = false
         runCurrent()
         assertEquals(emptySet<Int>() to Reach.AWAY, d.desk.seats to d.now.reach)
         assertEquals(null to Curve.FLAT, d.now.song to d.now.bars)
 
         // the way back: known already, and nobody is asked
-        d.phone.androidAuto.value = true
+        d.phone.auto.value = true
         wait(2_000)
         assertEquals("Pop", d.now.sound)
         assertEquals(listOf("Rock song", "Pop song"), d.phone.asked)
@@ -204,7 +224,7 @@ class SoundCoreTest {
     fun standsBackForTheAutoEqApp() = runTest {
         val d = Drive(this)
         d.phone.autoEq.value = null
-        d.phone.androidAuto.value = true
+        d.phone.auto.value = true
         d.opens(7)
         d.plays("Rock song")
         d.core.look()
@@ -226,9 +246,9 @@ class SoundCoreTest {
         assertEquals(Reach.OTHER_APP to emptySet<Int>(), d.now.reach to d.desk.seats)
 
         val asked = d.phone.askedAgain
-        d.phone.androidAuto.value = false
+        d.phone.auto.value = false
         runCurrent()
-        d.phone.androidAuto.value = true
+        d.phone.auto.value = true
         runCurrent()
         assertEquals("it may be gone by the next drive", asked + 1, d.phone.askedAgain)
     }
@@ -250,7 +270,7 @@ class SoundCoreTest {
     @Test
     fun givesAPlayerAMomentToSayWhereItPlays() = runTest {
         val d = Drive(this)
-        d.phone.androidAuto.value = true
+        d.phone.auto.value = true
         d.plays("Rock song")
         d.core.look()
         wait(2_900)
@@ -262,14 +282,14 @@ class SoundCoreTest {
         assertEquals("Working on spotify", d.now.status)
         d.opens(7, sure = false) // written down before Ambiance was started again
         runCurrent()
-        assertEquals("Probably working on spotify" to "Tap Check to make sure.", d.now.status to d.now.help)
+        assertEquals("Probably working on spotify" to "To make sure, open More and tap “Check that it works”.", d.now.status to d.now.help)
     }
 
     @Test
     fun looksForAPlayerThatNeverSays() = runTest {
         val d = Drive(this)
         d.phone.hidden["com.google.youtube"] = 33
-        d.phone.androidAuto.value = true
+        d.phone.auto.value = true
         d.plays("Rock song", player = "com.google.youtube")
         d.core.look()
         wait(2_000)
@@ -333,7 +353,7 @@ class SoundCoreTest {
         d.core.own(true)
         runCurrent()
         assertEquals("they are still there", bars, d.now.bars)
-        d.phone.androidAuto.value = false
+        d.phone.auto.value = false
         runCurrent()
         assertEquals("and can be drawn outside the car", bars, d.now.bars)
     }

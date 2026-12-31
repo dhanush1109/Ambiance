@@ -21,12 +21,13 @@ internal object SoundWords {
     }
 
     /** What to do about it, or null when nothing is to be done. [canSearch]: the one-time step with a computer is done. */
-    fun help(reach: Reach, player: String, playing: Boolean, canSearch: Boolean): String? = when (reach) {
+    fun help(reach: Reach, player: String, playing: Boolean, canSearch: Boolean, bluetooth: String? = null): String? = when (reach) {
         Reach.OTHER_APP -> "Switch the AutoEQ app off, and Ambiance takes over."
         Reach.NO_ACCESS -> "Android calls it notification access. Ambiance reads no notifications."
         Reach.STARTING -> "If this stays, switch Ambiance's notification access off and on again."
-        Reach.AWAY -> "It starts by itself, with Android Auto or your car's Bluetooth."
-        Reach.UNSURE -> if (playing) "Tap Check to make sure." else null
+        // whoever sits in a car that does not say it is one reads what to do; at home it is the headphones, and nothing is wrong
+        Reach.AWAY -> if (bluetooth == null) "It starts by itself, with Android Auto or your car's Bluetooth." else "Is “$bluetooth” your car? Say so under More."
+        Reach.UNSURE -> if (playing) "To make sure, open More and tap “Check that it works”." else null
         Reach.TAKEN -> "Switch the other equaliser off, for example the one in $player's own settings."
         Reach.LOST -> if (canSearch) "Start the song again. If that does not help, close $player fully and open it again."
         else "Close $player fully and open it again. Some players, YouTube for one, need a one-time step with a computer."

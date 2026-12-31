@@ -38,6 +38,8 @@ import java.util.Locale
 internal class Phone(private val app: Context, private val handler: Handler) : Around {
     private val main = Handler(Looper.getMainLooper())
     private val names = HashMap<String, String>()
+    /** Looks at the Bluetooth outputs again, while someone listens. */
+    @Volatile private var lookAtOutputs: (() -> Unit)? = null
 
     override val song: Flow<Song?> = flow {
         val me = Any() // each for itself: one that begins before the last has ended is not ended with it
@@ -64,14 +66,19 @@ internal class Phone(private val app: Context, private val handler: Handler) : A
         val heard = object : AudioDeviceCallback() { // it is told at once what there is
             override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = look()
             override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = look()
-            private fun look() {
+            fun look() {
                 trySend(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
                     .map { it.productName.toString() }.distinct().sorted())
             }
         }
         audio.registerAudioDeviceCallback(heard, handler)
-        awaitClose { audio.unregisterAudioDeviceCallback(heard) }
-    }.distinctUntilChanged().map { all -> all.map { BluetoothOutput(it, saysCar(it)) } }
+        lookAtOutputs = heard::look
+        awaitClose {
+            lookAtOutputs = null
+            audio.unregisterAudioDeviceCallback(heard)
+        }
+        // whether one says it is a car shows only with the permission the lights have, which may be given later
+    }.map { all -> all.map { BluetoothOutput(it, saysCar(it)) } }.distinctUntilChanged()
 
     /** Whether the device of this name says of itself that it is a car's. Without the permission the lights have, nobody knows. */
     @SuppressLint("MissingPermission")
@@ -95,6 +102,7 @@ internal class Phone(private val app: Context, private val handler: Handler) : A
     override fun askAgain() {
         if (access()) MusicListener.bindAgain(app)
         AutoEq.look(app, null)
+        lookAtOutputs?.invoke()
     }
 
     override fun nameOf(pkg: String): String = names.getOrPut(pkg) {

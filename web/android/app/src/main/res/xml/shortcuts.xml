@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A long press on Ambiance's icon (ui/AmbianceActivity, DO) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="speak" android:enabled="true" android:icon="@drawable/ic_shortcut_mic" android:shortcutShortLabel="@string/do_speak">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.ambiance.hycross" android:targetClass="com.ambiance.hycross.ui.AmbianceActivity">
+            <extra android:name="do" android:value="speak" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="lights" android:enabled="true" android:icon="@drawable/ic_shortcut_power" android:shortcutShortLabel="@string/do_lights">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.ambiance.hycross" android:targetClass="com.ambiance.hycross.ui.AmbianceActivity">
+            <extra android:name="do" android:value="lights" />
+        </intent>
+    </shortcut>
+</shortcuts>

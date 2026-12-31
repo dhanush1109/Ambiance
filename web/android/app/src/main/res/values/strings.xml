@@ -8,4 +8,6 @@
     <string name="tile_lights">Cabin lights</string>
     <string name="tile_on">On</string>
     <string name="tile_off">Off</string>
+    <string name="do_speak">Speak to the lights</string>
+    <string name="do_lights">Lights on or off</string>
 </resources>

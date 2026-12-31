@@ -127,7 +127,7 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                     SwitchRow("Also outside the car", "To try it at home. It then changes earbuds and speakers too.", s.everywhere) { CarSound.everywhere(it) }
                     if (s.bluetooth.isNotEmpty()) for (name in s.bluetooth) {
                         Line()
-                        SwitchRow("“$name” is my car", "The sound works when the music goes there.", s.car == name) { CarSound.car(if (it) name else null) }
+                        SwitchRow("“$name” is my car", "The sound works when the music goes there.", s.car == name) { CarSound.car(if (it) name else "") }
                     }
                     Line()
                     SwitchRow("Simple sound", "If bass sounds rough on this phone. It cannot hold loud bass back.", s.simple) { CarSound.simple(it) }

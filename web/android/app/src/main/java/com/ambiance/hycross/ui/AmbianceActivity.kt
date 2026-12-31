@@ -1,6 +1,7 @@
 package com.ambiance.hycross.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -70,7 +71,24 @@ class AmbianceActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides (calm || s.settings.reduceMotion)) { Stage(resumed, ::allow, ::microphone) }
         }
-        if (savedInstanceState == null) AppPermissions.toAsk(this).takeIf { it.isNotEmpty() }?.let(ask::launch)
+        if (savedInstanceState != null) return
+        AppPermissions.toAsk(this).takeIf { it.isNotEmpty() }?.let(ask::launch)
+        obey(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        obey(intent)
+    }
+
+    /** What a long press on the icon asks for (res/xml/shortcuts.xml). Once: not again when the screen is made anew. */
+    private fun obey(intent: Intent) {
+        val what = intent.getStringExtra(DO) ?: return
+        intent.removeExtra(DO)
+        when (what) {
+            "speak" -> window.decorView.postDelayed({ if (!isFinishing) Speaking.of(this).talk() }, OPENING_MS)
+            "lights" -> Cabin.state.value.let { Cabin.core.power(!(it.scene.power || it.music)) }
+        }
     }
 
     /** The lights are reached through "Nearby devices"; on older phones through the location. */
@@ -108,5 +126,11 @@ class AmbianceActivity : ComponentActivity() {
         Speaking.ears.ask = null
         Cabin.inFront(false)
         super.onStop()
+    }
+
+    private companion object {
+        const val DO = "do"
+        /** The car's light has come up by then. */
+        const val OPENING_MS = 900L
     }
 }

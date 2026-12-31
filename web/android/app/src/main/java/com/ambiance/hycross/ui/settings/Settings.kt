@@ -1,11 +1,15 @@
 package com.ambiance.hycross.ui.settings
 
 import android.app.Activity
+import android.app.StatusBarManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon as GraphicIcon
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -36,7 +40,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.BuildConfig
 import com.ambiance.hycross.CarInstall
+import com.ambiance.hycross.LightsTile
 import com.ambiance.hycross.MainActivity
+import com.ambiance.hycross.R
 import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.LightsCheck
@@ -114,6 +120,10 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
             Line()
             GoRow("Dash cam", "Your clips and their upload.", Icon.Camera) { classic(ctx, "dashcam") }
             Line()
+            if (Build.VERSION.SDK_INT >= 33) {
+                GoRow("A switch in the quick panel", "The lights on and off from anywhere, with a swipe from the top.", Icon.Power) { quickSwitch(ctx) { say(it) } }
+                Line()
+            }
             GoRow("The Ambiance of before", "The screens you know, with everything they had.", Icon.Clock) { classic(ctx, null) }
         }
 
@@ -233,6 +243,17 @@ fun open(ctx: Context, go: Intent, otherwise: () -> Unit) {
 private fun neverSleep(ctx: Context) {
     val samsung = Intent("com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY").setPackage("com.samsung.android.lool").putExtra("activity_type", 2)
     open(ctx, samsung) { open(ctx, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) {} }
+}
+
+/** Android asks the owner whether to put Ambiance's switch into the panel (LightsTile). */
+@RequiresApi(33)
+private fun quickSwitch(ctx: Context, say: (String) -> Unit) {
+    ctx.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
+        ComponentName(ctx, LightsTile::class.java), ctx.getString(R.string.tile_lights), GraphicIcon.createWithResource(ctx, R.drawable.ic_tile_cabin), ctx.mainExecutor,
+    ) { how ->
+        if (how == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) say("It is there already: swipe down from the top")
+        else if (how == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) say("Swipe down from the top, and there it is")
+    }
 }
 
 /** Version 1's page, opened on [tab]. */
