@@ -1,0 +1,6 @@
+HSPLcom/ambiance/hycross/ui/**->**(**)**
+HSPLcom/ambiance/hycross/cabin/**->**(**)**
+HSPLcom/ambiance/hycross/lights/**->**(**)**
+Lcom/ambiance/hycross/ui/**;
+Lcom/ambiance/hycross/cabin/**;
+Lcom/ambiance/hycross/lights/**;

@@ -1,5 +1,7 @@
 package com.ambiance.hycross.ui.parts
 
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -51,9 +54,14 @@ val LocalSay = staticCompositionLocalOf<Say> { error("nobody to say it") }
 @Composable
 fun Said(say: Say, modifier: Modifier = Modifier) {
     val type = LocalType.current
+    val ctx = LocalContext.current
     LaunchedEffect(say.count) {
-        if (say.word == null) return@LaunchedEffect
-        delay(if (say.word?.action == null) 2_600 else 5_000)
+        val w = say.word ?: return@LaunchedEffect
+        val usual = if (w.action == null) 2_600 else 6_500
+        // longer for whoever has asked the phone for more time (Accessibility, "Time to take action")
+        val asked = if (Build.VERSION.SDK_INT < 29) usual else ctx.getSystemService(AccessibilityManager::class.java)
+            ?.getRecommendedTimeoutMillis(usual, AccessibilityManager.FLAG_CONTENT_TEXT or if (w.action == null) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: usual
+        delay(asked.toLong())
         say.word = null
     }
     AnimatedVisibility(

@@ -68,10 +68,11 @@ private const val WHEEL = """
  *
  * @param from where it opens, and where it goes back to
  * @param other the colour of the part that is not being coloured, shown small for comparison
+ * @param beside the screen was touched beside the wheel
  */
 @Composable
 fun Wheel(
-    from: Offset, middle: Offset, radius: Float, hex: String, other: String?, open: Boolean, gone: () -> Unit, close: () -> Unit,
+    from: Offset, middle: Offset, radius: Float, hex: String, other: String?, open: Boolean, gone: () -> Unit, beside: (Offset) -> Unit,
     change: (String, moving: Boolean) -> Unit,
 ) {
     val grown = remember { Animatable(0f) }
@@ -83,7 +84,7 @@ fun Wheel(
     val thumb = remember { Animatable(place, Offset.VectorConverter) }
     val big = remember { Animatable(0f) }
     val tell = rememberUpdatedState(change)
-    val shut = rememberUpdatedState(close)
+    val away = rememberUpdatedState(beside)
     LaunchedEffect(open) {
         if (open) grown.animateTo(1f, if (still) androidx.compose.animation.core.snap() else Motion.lively())
         else {
@@ -111,7 +112,7 @@ fun Wheel(
                     val down = awaitFirstDown()
                     fun at(p: Offset) = (p - middle) / radius
                     if (at(down.position).getDistance() > 1.12f) {
-                        shut.value()
+                        away.value(down.position)
                         return@awaitEachGesture
                     }
                     down.consume()

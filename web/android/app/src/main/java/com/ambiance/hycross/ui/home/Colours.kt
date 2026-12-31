@@ -64,12 +64,13 @@ object Colours {
     fun name(hex: String): String {
         val (h, rich) = hueAndRichness(hex)
         if (rich < 0.1f) return "White"
-        if (rich < 0.3f) return if (h < 70 || h > 330) "Warm white" else "Cool white"
+        if (h > 15 && h < 70 && rich < 0.36f) return "Warm white"
+        if (rich < 0.2f) return if (h < 70 || h > 330) "Warm white" else "Cool white"
         val n = when {
-            h < 12 -> "Red"
-            h < 28 -> if (rich < 0.75f) "Coral" else "Orange red"
-            h < 45 -> if (rich < 0.8f) "Amber" else "Orange"
-            h < 58 -> "Gold"
+            h < 10 -> "Red"
+            h < 20 -> if (rich < 0.7f) "Coral" else "Orange red"
+            h < 42 -> if (rich < 0.85f) "Amber" else "Orange"
+            h < 56 -> "Gold"
             h < 70 -> "Yellow"
             h < 95 -> "Lime"
             h < 150 -> "Green"
@@ -84,7 +85,7 @@ object Colours {
             h < 352 -> "Rose"
             else -> "Red"
         }
-        return n
+        return if (rich < 0.36f) "Pale ${n.lowercase()}" else n
     }
 }
 

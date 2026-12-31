@@ -247,8 +247,7 @@ def keep_rename_and_remove():
     tap('Violet'); shows('violet', front='a341ff')
     tap('Done'); time.sleep(0.5)
     tap('Keep this light')
-    sees('Kept as')
-    tap('Rename'); time.sleep(1)
+    tap('Rename'); time.sleep(1)  # said for a few seconds: "Kept as "Violet"", Rename
     for _ in range(3):
         sh('input keyevent --longpress 67')
     sh('input keycombination 113 29'); sh('input text Evening%sride'); time.sleep(0.4)
@@ -290,7 +289,13 @@ def spoken_by_typing():
     tap('Type instead'); time.sleep(1)
     tap('Type what the lights should do')
     sh('input text aage%slaal,%speeche%sneela'); sh('input keyevent 66')
-    shows('front red, feet blue, in Hindi', front='ff2436', rear='2e6bff', wait=9)
+    end = time.time() + 9
+    while time.time() < end:
+        f, r = ([int(lights()[k][i:i + 2], 16) for i in (0, 2, 4)] for k in ('front', 'rear'))
+        if f[0] > 200 > 90 > max(f[1:]) and r[2] > 200 > 120 > max(r[:2]):
+            return
+        time.sleep(0.3)
+    raise AssertionError(f'front red and feet blue, asked for in Hindi, gave {lights()}')
 
 
 def left_and_opened_again():

@@ -37,6 +37,7 @@ class LookTest {
         for ((hex, name) in mapOf(
             "#ff0000" to "Red", "#ff8a3d" to "Amber", "#ff5a0a" to "Orange red", "#ffd400" to "Gold", "#00ff00" to "Green", "#1fc8ff" to "Sky blue", "#2e6bff" to "Blue",
             "#a341ff" to "Violet", "#ff3fb4" to "Pink", "#ffffff" to "White", "#fff4e6" to "White", "#ffd9b0" to "Warm white", "#ff2436" to "Red",
+            "#ffb3c6" to "Pale rose", "#ff8a00" to "Orange", "#b3d9ff" to "Pale blue", "#e8f4ff" to "White",
         )) assertEquals(hex, name, Colours.name(hex))
     }
 

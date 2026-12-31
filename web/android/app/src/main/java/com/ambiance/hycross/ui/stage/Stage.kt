@@ -250,7 +250,18 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 val s = cabin.scene
                 Wheel(
                     p.from, middle, r, s.light(p.part).hex, if (p.part == Part.ALL) null else s.light(if (p.part == Part.FRONT) Part.FEET else Part.FRONT).hex,
-                    p.open, gone = { painting = null }, close = { painting = p.copy(open = false) },
+                    p.open, gone = { painting = null },
+                    beside = { at ->
+                        // another part of the car: that one now; anywhere else: done
+                        val pic = picture
+                        val touched = pic?.let { place().inPicture(at, it.width, it.height).let { (x, y) -> pic.partAt(x, y) } }
+                        if (touched == null || touched == p.part) painting = p.copy(open = false)
+                        else {
+                            touch.click()
+                            light.pulse(touched)
+                            painting = p.copy(part = touched)
+                        }
+                    },
                 ) { hex, moving ->
                     dragging = moving
                     core.colour(p.part, hex)
