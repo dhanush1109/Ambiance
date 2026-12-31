@@ -29,8 +29,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -90,7 +90,7 @@ private fun Plain(s: CabinState, core: CabinCore, cols: List<Color>, paint: (Par
             Modifier.size(52.dp).press("Choose a colour", give = 0.88f) { touch.click(); paint(Part.ALL) }
                 .semantics { contentDescription = "Colour"; stateDescription = Colours.name(s.scene.front.hex) },
         ) { Orb(cols) }
-        Brightness(s, core, Part.ALL, cols, dragging, Modifier.weight(1f).height(52.dp))
+        Brightness(s, core, Part.ALL, cols, dragging, Modifier.weight(1f).height(52.dp), balanced = true)
         PowerButton(s.scene.power || s.music, cols.first()) {
             touch.thud()
             if (s.music) core.power(false) else core.togglePower()
@@ -116,8 +116,11 @@ fun Orb(cols: List<Color>, modifier: Modifier = Modifier) {
     }
 }
 
+/** [balanced]: both parts at once, each as bright beside the other as before. Otherwise [part], or both alike. */
 @Composable
-private fun Brightness(s: CabinState, core: CabinCore, part: Part, lights: List<Color>, dragging: (Boolean) -> Unit, modifier: Modifier) {
+private fun Brightness(
+    s: CabinState, core: CabinCore, part: Part, lights: List<Color>, dragging: (Boolean) -> Unit, modifier: Modifier, balanced: Boolean = false,
+) {
     var start by remember { mutableStateOf<Balance?>(null) }
     val shown = when (part) {
         Part.ALL -> Balance(s.scene.front, s.scene.feet).shown
@@ -129,7 +132,7 @@ private fun Brightness(s: CabinState, core: CabinCore, part: Part, lights: List<
         modifier,
     ) { level, moving ->
         dragging(moving)
-        if (part == Part.ALL) {
+        if (balanced) {
             val b = start ?: Balance(s.scene.front, s.scene.feet)
             start = if (moving) b else null
             val (front, feet) = b.at(level)
@@ -215,17 +218,26 @@ fun Choice(names: List<String>, chosen: Int, modifier: Modifier = Modifier, choo
     }
 }
 
-/** What the light is called, or what to do with the car, quietly above the controls. */
+/**
+ * What the light is called, or what to do with the car, quietly above the controls; and a heart to keep it by.
+ * @param kept null: there is nothing to keep
+ */
 @Composable
-fun Caption(text: String, modifier: Modifier = Modifier) {
+fun LightName(text: String, kept: Boolean?, modifier: Modifier = Modifier, keep: () -> Unit) {
     val type = LocalType.current
     AnimatedContent(
-        text, modifier, contentAlignment = Alignment.Center, label = "caption",
+        text, modifier.fillMaxWidth(), contentAlignment = Alignment.Center, label = "name",
         transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
-    ) {
-        BasicText(
-            it, Modifier.fillMaxWidth().padding(horizontal = 24.dp).graphicsLayer {},
-            style = type.label.copy(textAlign = TextAlign.Center, shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), Offset.Zero, 14f)), maxLines = 2,
-        )
+    ) { name ->
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 20.dp), Arrangement.Center, Alignment.CenterVertically) {
+            BasicText(
+                name, Modifier.weight(1f, fill = false), maxLines = 2,
+                style = type.label.copy(textAlign = TextAlign.Center, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset.Zero, 14f)),
+            )
+            if (kept != null) Box(
+                Modifier.press(if (kept) "Kept" else "Keep this light", give = 0.8f, press = keep).size(44.dp, 48.dp).semantics { contentDescription = if (kept) "Kept" else "Keep this light" },
+                Alignment.Center,
+            ) { Glyph(Icon.Heart, size = 21.dp, solid = kept) }
+        }
     }
 }

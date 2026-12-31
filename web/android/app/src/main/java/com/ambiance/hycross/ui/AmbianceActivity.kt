@@ -1,11 +1,13 @@
 package com.ambiance.hycross.ui
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -28,6 +30,8 @@ import com.ambiance.hycross.ui.stage.appPage
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Type
+import com.ambiance.hycross.ui.voice.Speaking
+import com.ambiance.hycross.voice.Buzz
 
 /** What the icon opens. Everything on it is drawn by [Stage]; the lights are [Cabin]'s. */
 class AmbianceActivity : ComponentActivity() {
@@ -39,6 +43,13 @@ class AmbianceActivity : ComponentActivity() {
         again = false
     }
     private var again = false
+    private var heard: (() -> Unit)? = null
+    private val askMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        // refused for good: only Ambiance's own page in the phone's settings is left
+        if (!ok && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) say(getString(com.ambiance.hycross.R.string.microphone_refused))
+        heard?.invoke()
+        heard = null
+    }
     private var resumed by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,12 +61,13 @@ class AmbianceActivity : ComponentActivity() {
             val type = remember { Type(assets) }
             val touch = remember { Touch(this) }
             touch.on = s.settings.haptics
+            Speaking.buzz = { if (it == Buzz.TAP) touch.click() else touch.thud() }
             val calm = remember { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
             LaunchedEffect(s.settings.keepAwake) {
                 if (s.settings.keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides (calm || s.settings.reduceMotion)) { Stage(resumed, ::allow) }
+            CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides (calm || s.settings.reduceMotion)) { Stage(resumed, ::allow, ::microphone) }
         }
         if (savedInstanceState == null) AppPermissions.toAsk(this).takeIf { it.isNotEmpty() }?.let(ask::launch)
     }
@@ -69,6 +81,14 @@ class AmbianceActivity : ComponentActivity() {
         )
     }
 
+    private fun microphone(then: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return then()
+        heard = then
+        askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
     override fun onResume() {
         super.onResume()
         resumed++
@@ -77,9 +97,13 @@ class AmbianceActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Cabin.inFront(true)
+        Speaking.of(this)
+        Speaking.ears.ask = ::microphone
     }
 
     override fun onStop() {
+        Speaking.of(this).left()
+        Speaking.ears.ask = null
         Cabin.inFront(false)
         super.onStop()
     }

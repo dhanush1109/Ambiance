@@ -28,6 +28,7 @@ import './services/sharedStores'
 import { initVoice } from './services/voice'
 import { initSmart } from './services/smart'
 import { initAutoEq } from './services/autoEq'
+import { initOpenTab } from './services/openTab'
 import { isCarShell } from './services/carShell'
 import { scrollInstant, settleReplays } from './services/motion'
 import { initKeepAwake, initStatusBar } from './services/nativeShell'
@@ -76,6 +77,7 @@ export default function App() {
     initVoice()
     initSmart()
     initAutoEq()
+    initOpenTab()
     initKeepAwake()
     initStatusBar()
     initTimeOfDayScheduler()

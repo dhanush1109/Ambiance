@@ -39,7 +39,10 @@ data class CabinState(
     val looks: List<SavedLook> = emptyList(),
     /** There is a look before this one to go back to. */
     val canGoBack: Boolean = false,
-)
+) {
+    /** The light of the moment, if the owner keeps it already. */
+    fun kept(): SavedLook? = looks.firstOrNull { it.front == scene.front && it.feet == scene.feet && it.effect?.id == scene.effect?.id }
+}
 
 /**
  * The lights, for the screens on the phone: the one place that knows what they show and what may change it.
@@ -87,6 +90,9 @@ class CabinCore(private val phone: Phone) {
     private var now: CabinState
         get() = shown.value
         set(v) { shown.value = v }
+
+    /** Told of every choice by hand, on whichever screen (voice/VoiceSession.chosenByHand). */
+    var onHand: () -> Unit = {}
 
     private var inFront = false
     /** A control was touched, or "try again": the lights are wanted even where they are not reached for by themselves. */
@@ -313,6 +319,7 @@ class CabinCore(private val phone: Phone) {
             }
         }
         keep()
+        onHand()
     }
 
     // ------------------------------------------------------------- sending --
@@ -371,9 +378,11 @@ class CabinCore(private val phone: Phone) {
             stop(Why.HAND_ELSEWHERE)
             if (c.by != GREETING) touchedSinceLinked = true
         }
+        val byHand = news && c.at != newest && c.by != GREETING && now.ready
         newest = c.at
         now = now.copy(scene = c.scene)
         if (earlier.isEmpty()) earlier += c.scene
+        if (byHand) onHand()
     }
 
     // -------------------------------------------------------------- music --

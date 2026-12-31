@@ -151,6 +151,13 @@ class LightState {
         wake()
     }
 
+    /** Someone speaks: the cabin's light moves with the voice, 0 to 1. */
+    fun voice(level: Float) {
+        if (still || level < 0.04f) return
+        engine.speak(level)
+        wake()
+    }
+
     /** For whoever draws the same light again: told when it moves on. */
     fun watch() { frame }
 
@@ -164,7 +171,10 @@ class LightState {
         awake = true
     }
 
-    /** Runs only while something moves. */
+    /**
+     * Runs only while something moves. What answers a finger is drawn as often as the screen can; an effect going round by
+     * itself is as smooth at sixty a second, and at thirty once nobody has touched the phone for a while.
+     */
     @Composable
     internal fun Run() {
         if (!awake) return
@@ -172,10 +182,16 @@ class LightState {
             var last = withFrameNanos { it }
             while (true) {
                 val more = withFrameNanos { t ->
-                    // after a pause the light goes on from where it was, not from where it would be by now
-                    val dt = ((t - last) / 1e9f).coerceIn(0f, 0.05f)
+                    val gone = (t - last) / 1e9f
+                    val rest = when {
+                        engine.answering -> 0f
+                        android.os.SystemClock.uptimeMillis() - fromAt > ALONE_MS -> 0.030f
+                        else -> 0.0145f
+                    }
+                    if (gone < rest) return@withFrameNanos true
                     last = t
-                    engine.step(dt).also { frame++ }
+                    // after a pause the light goes on from where it was, not from where it would be by now
+                    engine.step(gone.coerceIn(0f, 0.05f)).also { frame++ }
                 }
                 if (!more) break
             }
@@ -185,6 +201,7 @@ class LightState {
 
     companion object {
         private const val TOUCH_MS = 700L
+        private const val ALONE_MS = 40_000L
         private const val LIGHT_S = 1.05f
         private const val DARK_S = 0.7f
         private const val FIRST_S = 1.6f

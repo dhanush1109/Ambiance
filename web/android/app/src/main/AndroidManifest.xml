@@ -26,6 +26,19 @@
             </intent-filter>
         </activity>
 
+        <!-- The lights among the phone's quick switches -->
+        <service
+            android:name=".LightsTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_cabin"
+            android:label="@string/tile_lights"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+
         <!-- Version 1's page, "Classic": the dash cam lives there, and the car's screen shows the same page (car/CarWebHost). -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"

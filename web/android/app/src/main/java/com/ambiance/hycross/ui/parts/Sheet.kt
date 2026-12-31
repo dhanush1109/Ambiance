@@ -76,9 +76,10 @@ import kotlinx.coroutines.launch
  * down, when the screen beside it is touched, with Back, or with its own button.
  *
  * @param tall fills the screen to just under the clock, for much to scroll through
+ * @param dim how much the screen behind steps back
  */
 @Composable
-fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false, dim: Float = 0.5f, content: @Composable ColumnScope.() -> Unit) {
     var there by remember { mutableStateOf(open) }
     val at = remember { Animatable(1f) } // 0 up, 1 out of sight
     var high by remember { mutableStateOf(0) }
@@ -124,7 +125,7 @@ fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false
 
     Box(Modifier.fillMaxSize()) {
         Spacer(
-            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - at.value }.background(Color.Black.copy(alpha = 0.5f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - at.value }.background(Color.Black.copy(alpha = dim))
                 .pointerInput(Unit) { detectTapGestures { shut.value() } }.semantics { contentDescription = "Close"; },
         )
         Column(

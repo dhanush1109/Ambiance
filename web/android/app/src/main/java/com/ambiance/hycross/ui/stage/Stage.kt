@@ -1,10 +1,13 @@
 package com.ambiance.hycross.ui.stage
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -32,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,16 +62,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Link
 import com.ambiance.hycross.cabin.Part
 import com.ambiance.hycross.cabin.SavedLook
+import com.ambiance.hycross.cabin.SceneJson
 import com.ambiance.hycross.smart.Habits
 import com.ambiance.hycross.ui.effects.EffectBar
 import com.ambiance.hycross.ui.effects.Effects
 import com.ambiance.hycross.ui.glass.LocalBackdrop
 import com.ambiance.hycross.ui.glass.behindGlass
 import com.ambiance.hycross.ui.glass.rememberBackdrop
-import com.ambiance.hycross.ui.home.Caption
+import com.ambiance.hycross.ui.home.LightName
 import com.ambiance.hycross.ui.home.Dock
 import com.ambiance.hycross.ui.home.Wheel
 import com.ambiance.hycross.ui.home.lights
@@ -89,7 +95,13 @@ import com.ambiance.hycross.ui.settings.VoiceSettings
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.Motion
+import com.ambiance.hycross.ui.voice.Asks
+import com.ambiance.hycross.ui.voice.Speaking
+import com.ambiance.hycross.ui.voice.VoiceBody
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.ln
@@ -112,7 +124,7 @@ private data class Painting(val part: Part, val from: Offset, val open: Boolean 
  * is chosen there is seen on it at once.
  */
 @Composable
-fun Stage(resumed: Int, allow: () -> Unit) {
+fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Unit) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val touch = LocalTouch.current
@@ -120,6 +132,8 @@ fun Stage(resumed: Int, allow: () -> Unit) {
     val core = Cabin.core
     val cabin by Cabin.state.collectAsState()
     val catalogue = remember { Catalogue.of(ctx) }
+    val speech = remember { Speaking.of(ctx) }
+    val voice by speech.state.collectAsState()
     val song by Cabin.musicLight.collectAsState()
     val cols = lights(cabin, catalogue, song)
     val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
@@ -133,13 +147,18 @@ fun Stage(resumed: Int, allow: () -> Unit) {
         if (o != null) last = o
     }
     // Fixed while the app is open: a row must not change its order under a finger
-    val favourites = remember { Habits.state(ctx).optJSONArray("favourites").let { a -> List(a?.length() ?: 0) { a!!.getString(it) } } }
+    val habits = remember { Habits.state(ctx) }
+    val favourites = remember { habits.optJSONArray("favourites").let { a -> List(a?.length() ?: 0) { a!!.getString(it) } } }
+    var offer by remember { mutableStateOf(Offer.of(habits, catalogue)) }
     light.still = still
+    LaunchedEffect(voice.level) { light.voice(voice.level) }
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var painting by remember { mutableStateOf<Painting?>(null) }
+    var found by rememberKept(ctx, "found_the_car")
     var dragging by remember { mutableStateOf(false) }
     val scrolls = Scrolls(rememberLazyGridState(), rememberLazyGridState(), rememberScrollState())
+    val dawn = remember { Animatable(0f) }
     val turned = remember { Animatable(if (tab == Tab.HOME) 0f else 1f) }
     LaunchedEffect(tab) {
         val to = if (tab == Tab.HOME) 0f else 1f
@@ -154,7 +173,10 @@ fun Stage(resumed: Int, allow: () -> Unit) {
         Modifier.fillMaxSize().background(Ink.Black).pointerInput(Unit) {
             // Whoever is touched, a change that follows spreads from the finger
             awaitPointerEventScope {
-                while (true) for (c in awaitPointerEvent(PointerEventPass.Initial).changes) if (c.pressed || c.changedToDownIgnoreConsumed()) light.touched(c.position)
+                while (true) for (c in awaitPointerEvent(PointerEventPass.Initial).changes) {
+                    if (c.pressed || c.changedToDownIgnoreConsumed()) light.touched(c.position)
+                    if (c.changedToDownIgnoreConsumed()) speech.touched()
+                }
             }
         },
     ) {
@@ -176,12 +198,16 @@ fun Stage(resumed: Int, allow: () -> Unit) {
             return Place(
                 w / 2, home.y + (headY - home.y) * t - away * density.density * 0.42f * t.coerceIn(0f, 1f),
                 exp(ln(big) + (ln(small) - ln(big)) * t), t * PI.toFloat() / 2,
-                show = 1f - 0.92f * (away / 190f).coerceIn(0f, 1f) * t.coerceIn(0f, 1f),
+                show = (1f - 0.92f * (away / 190f).coerceIn(0f, 1f) * t.coerceIn(0f, 1f)) * dawn.value,
                 room = 0.055f - 0.022f * t.coerceIn(0f, 1f),
             )
         }
 
+        // The car comes up out of the dark, and then its light goes on
         LaunchedEffect(picture == null) {
+            if (picture == null) return@LaunchedEffect
+            launch { if (still) dawn.snapTo(1f) else dawn.animateTo(1f, tween(900, easing = LinearOutSlowInEasing)) }
+            if (!still) delay(260)
             combine(Cabin.state, Cabin.musicLight) { s, m -> s to m }.collect { (s, m) ->
                 if (!s.ready) return@collect
                 if (s.music && m != null) light.show(m)
@@ -202,6 +228,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                 ) { t ->
                     when (t) {
                         Tab.HOME -> CarToTouch(::place, picture) { part, at ->
+                            found = true
                             touch.click()
                             light.pulse(part)
                             painting = Painting(part, at)
@@ -219,8 +246,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                 val r = with(density) { minOf(134.dp.toPx(), w * 0.40f) }
                 val lowest = h - with(density) { (bottom + 8.dp + 64.dp + 8.dp + 190.dp + 14.dp).toPx() } - r
                 val highest = with(density) { (top + 66.dp).toPx() } + r
-                val gap = with(density) { 14.dp.toPx() }
-                val middle = Offset(p.from.x.coerceIn(r + gap, w - r - gap), p.from.y.coerceIn(minOf(highest, lowest), maxOf(highest, lowest)))
+                val middle = Offset(w / 2, p.from.y.coerceIn(minOf(highest, lowest), maxOf(highest, lowest)))
                 val s = cabin.scene
                 Wheel(
                     p.from, middle, r, s.light(p.part).hex, if (p.part == Part.ALL) null else s.light(if (p.part == Part.FRONT) Part.FEET else Part.FRONT).hex,
@@ -234,7 +260,7 @@ fun Stage(resumed: Int, allow: () -> Unit) {
             // ---- the controls
             val bare by animateFloatAsState(if (painting?.open == true) 0f else 1f, Motion.smooth(), label = "bar")
             TopBar(
-                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin), status = { show(Over.Status) }, listen = {}, settings = { show(Over.Settings) },
+                if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin), status = { show(Over.Status) }, listen = { speech.talk() }, settings = { show(Over.Settings) },
                 Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
             )
             Shades(top, bottom) { if (tab == Tab.HOME) 0f else (scrolls.of(tab) / density.density / 130f).coerceIn(0f, 1f) }
@@ -246,7 +272,14 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                 ) {
                     Column {
                         AnimatedVisibility(painting?.open != true, enter = fadeIn(Motion.smooth()), exit = fadeOut(Motion.quick())) {
-                            Caption(catalogue.caption(cabin), Modifier.fillMaxWidth().padding(bottom = 12.dp))
+                            LightName(
+                                if (found) catalogue.caption(cabin) else "Touch the car to colour it", cabin.takeIf { found && it.scene.power && !it.music }?.let { c -> c.kept() != null },
+                            ) {
+                                val kept = cabin.kept()
+                                touch.click()
+                                if (kept != null) say("You have this one already: ${kept.name}")
+                                else core.saveLook(catalogue.caption(cabin)).let { look -> say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) } }
+                            }
                         }
                         Dock(
                             cabin, core, cols, painting?.takeIf { it.open }?.part,
@@ -270,15 +303,29 @@ fun Stage(resumed: Int, allow: () -> Unit) {
                 }
             }
 
+            // ---- questions that may be left unanswered
+            val teach = voice.teach
+            val ask = teach?.let { "Show this light whenever you say “${it.text}”?" } ?: offer?.question
+            Asks(ask.takeIf { over == null && painting == null }, "Yes", "No", Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 84.dp, start = 12.dp, end = 12.dp)) { yes ->
+                touch.click()
+                if (teach != null) speech.answerTeach(yes)
+                else offer?.let {
+                    Habits.answer(ctx, it.part, it.key, yes)
+                    offer = null
+                    if (yes) say(it.promise)
+                }
+            }
+
             // ---- what comes up over everything, one at a time
             val shut = { over = null }
             Sheet(over == Over.Settings, "Settings", shut, tall = true) {
-                SettingsBody(cabin, core, resumed, test = { show(Over.Check) }) { VoiceSettings(cabin, core, 0, {}, {}) }
+                SettingsBody(cabin, core, resumed, test = { show(Over.Check) }) { VoiceSettings(cabin, core, voice.can, speech, resumed) { microphone {} } }
             }
             Sheet(over == Over.Check, "Test my lights", shut) { LightsCheckBody(core, shut) }
             Sheet(over == Over.Status, if (cabin.link == Link.ON) "Your lights are connected" else statusWord(cabin), shut) {
                 StatusBody(cabin, core, allow, test = { show(Over.Check) }, close = shut)
             }
+            Sheet(voice.open, "", { speech.close() }, dim = 0.18f) { VoiceBody(voice, speech, cols) { microphone { speech.talk() } } }
             Sheet(over is Over.Look, "Your look", shut) { (last as? Over.Look)?.let { LookBody(it.look, core, shut) } }
         }
     }
@@ -297,6 +344,30 @@ private fun BoxScope.Shades(top: Dp, bottom: Dp, under: () -> Float) {
         },
     )
     Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom + 96.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Ink.Black.copy(alpha = 0.62f)))))
+}
+
+/** One thing Ambiance has noticed: the look usually chosen at this time of day, for when the car connects (smart/Habits). */
+private class Offer(val part: String, val key: String, name: String) {
+    private val whenever = mapOf("morning" to "In the morning", "day" to "By day", "evening" to "In the evening", "night" to "At night")[part] ?: "Now"
+    val question = "$whenever you mostly choose $name. Start with it when you get in the car?"
+    val promise = "$whenever, the cabin starts in $name"
+
+    companion object {
+        fun of(habits: JSONObject, catalogue: Catalogue): Offer? {
+            val o = habits.optJSONObject("offer") ?: return null
+            val look = SceneJson.read(o.optJSONObject("look")?.toString())?.scene ?: return null
+            return Offer(o.optString("part"), o.optString("key"), catalogue.caption(CabinState(scene = look)))
+        }
+    }
+}
+
+/** A yes that is kept on the phone. */
+@Composable
+private fun rememberKept(ctx: Context, key: String): MutableState<Boolean> {
+    val prefs = remember { ctx.applicationContext.getSharedPreferences("ambiance_ui", Context.MODE_PRIVATE) }
+    val state = remember { mutableStateOf(prefs.getBoolean(key, false)) }
+    LaunchedEffect(state.value) { if (state.value) prefs.edit().putBoolean(key, true).apply() }
+    return state
 }
 
 /** The car on Home: touch any of it to colour it. */

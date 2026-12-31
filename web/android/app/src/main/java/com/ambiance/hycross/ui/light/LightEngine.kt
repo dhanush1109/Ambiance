@@ -54,8 +54,10 @@ class LightEngine {
     private var glideFront: FloatArray? = null
     private var glideFeet: FloatArray? = null
 
-    /** The colour of the moment, for controls that show it. */
     val top: Wave? get() = waves.lastOrNull()
+
+    /** Something moves because it was asked to, not only an effect going round. */
+    var answering = false; private set
 
     /** [level] 0 to 9 as light: the steps of the car's lamps are even to the eye, not to a meter. */
     fun amount(level: Int): Float = (level.coerceIn(0, 9) / 9f).pow(1.6f)
@@ -100,6 +102,13 @@ class LightEngine {
         if (feet) feetPulse = 1f
     }
 
+    /** The voice lifts the light, and never lets it down under what it is. */
+    fun speak(level: Float) {
+        val lift = 1.3f * level.coerceIn(0f, 1f)
+        if (lift > frontPulse) frontPulse += (lift - frontPulse) * 0.5f
+        if (lift > feetPulse) feetPulse += (lift - feetPulse) * 0.5f
+    }
+
     /** Move on by [dt] seconds. True while there is more to come. */
     fun step(dt: Float): Boolean {
         var more = false
@@ -121,6 +130,7 @@ class LightEngine {
             glideFront?.let { if (glide(t.front, it, dt)) more = true else glideFront = null }
             glideFeet?.let { if (glide(t.feet, it, dt)) more = true else glideFeet = null }
         }
+        answering = more
         if (pace > 0f && waves.any { it.moving }) {
             phase = (phase + pace * dt) % ROUNDS
             more = true

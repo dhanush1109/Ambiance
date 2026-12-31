@@ -76,7 +76,7 @@ fun Moods(
     val moods = remember(favourites) { catalogue.moods.sortedBy { m -> favourites.indexOf(m.id).let { if (it < 0) 99 else it } } }
     val c = s.scene
     val lit = c.power && !s.music
-    val kept = s.looks.firstOrNull { it.front == c.front && it.feet == c.feet && it.effect?.id == c.effect?.id }
+    val kept = s.kept()
     clock.Run(s.looks.any { it.effect != null })
 
     LazyVerticalGrid(

@@ -3,6 +3,9 @@ package com.ambiance.hycross.ui.light
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import com.ambiance.hycross.cabin.Part
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -10,6 +13,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 import kotlin.math.hypot
 
 /** One lamp of the car, in the picture's own measure (0 to 1 each way). */
@@ -63,22 +67,31 @@ class CabinPicture(
     }
 
     companion object {
+        private const val TAG = "AmbiancePicture"
         @Volatile private var loaded: CabinPicture? = null
         /** The one that is there already, or null. */
         val now: CabinPicture? get() = loaded
 
-        suspend fun load(ctx: Context): CabinPicture = loaded ?: withContext(Dispatchers.IO) {
-            val began = android.os.SystemClock.uptimeMillis()
+        /** Null when it cannot be read (no memory left): then there is only the light in the room. */
+        suspend fun load(ctx: Context): CabinPicture? = loaded ?: withContext(Dispatchers.IO) {
+            val began = SystemClock.uptimeMillis()
             val assets = ctx.applicationContext.assets
             fun picture(name: String): Bitmap = assets.open("cabin/$name").use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false })!!
+                // The shaders read them from the graphics memory: then they need not be in the app's as well
+                val where = if (Build.VERSION.SDK_INT >= 33) Bitmap.Config.HARDWARE else Bitmap.Config.ARGB_8888
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = where; inScaled = false }) ?: throw IOException(name)
             }
-            val o = JSONObject(assets.open("cabin/cabin.json").use { String(it.readBytes(), Charsets.UTF_8) })
             // side by side: the large ones take a moment, and the car should be there as the screen opens
-            coroutineScope {
-                val all = listOf("cabin_a.webp", "cabin_b.webp", "cabin_a_small.webp", "cabin_b_small.webp").map { n -> async { picture(n) } }.awaitAll()
-                read(o, all[0], all[1], all[2], all[3])
-            }.also { android.util.Log.i("AmbiancePicture", "there after ${android.os.SystemClock.uptimeMillis() - began} ms") }
+            try {
+                coroutineScope {
+                    val o = JSONObject(assets.open("cabin/cabin.json").use { String(it.readBytes(), Charsets.UTF_8) })
+                    val all = listOf("cabin_a.webp", "cabin_b.webp", "cabin_a_small.webp", "cabin_b_small.webp").map { n -> async { picture(n) } }.awaitAll()
+                    read(o, all[0], all[1], all[2], all[3])
+                }.also { Log.i(TAG, "there after ${SystemClock.uptimeMillis() - began} ms") }
+            } catch (e: IOException) {
+                Log.w(TAG, "the picture of the car could not be read", e)
+                null
+            }
         }.also { loaded = it }
 
         private fun read(o: JSONObject, a: Bitmap, b: Bitmap, sa: Bitmap, sb: Bitmap): CabinPicture {

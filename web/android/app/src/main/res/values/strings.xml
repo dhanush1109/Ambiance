@@ -4,4 +4,8 @@
     <string name="title_activity_main">Ambiance</string>
     <string name="package_name">com.ambiance.hycross</string>
     <string name="custom_url_scheme">com.ambiance.hycross</string>
+    <string name="microphone_refused">Allow Microphone for Ambiance in your phone’s settings, under Permissions</string>
+    <string name="tile_lights">Cabin lights</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
 </resources>

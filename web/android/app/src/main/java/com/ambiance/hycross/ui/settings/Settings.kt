@@ -56,6 +56,10 @@ import com.ambiance.hycross.ui.parts.SwitchRow
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Motion
+import com.ambiance.hycross.ui.voice.Fetch
+import com.ambiance.hycross.ui.voice.Speaking
+import com.ambiance.hycross.voice.Languages
+import com.ambiance.hycross.voice.VoiceSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -145,10 +149,12 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
 }
 
 @Composable
-fun VoiceSettings(s: CabinState, core: CabinCore, taught: Int, forget: () -> Unit, microphone: () -> Unit) {
+fun VoiceSettings(s: CabinState, core: CabinCore, can: Languages?, session: VoiceSession, resumed: Int, microphone: () -> Unit) {
     val touch = LocalTouch.current
     val set = s.settings
     val type = LocalType.current
+    var taught by remember(resumed) { mutableIntStateOf(Speaking.phrases.taught().size) }
+    val missing = can?.possible.orEmpty().filter { it !in can?.ready.orEmpty() }
     Group("Speaking to the lights", note = "Ambiance listens only after you tap the microphone, and what you say is understood on this phone.") {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             BasicText("I speak", Modifier.padding(start = 4.dp, bottom = 8.dp), style = type.body)
@@ -164,7 +170,14 @@ fun VoiceSettings(s: CabinState, core: CabinCore, taught: Int, forget: () -> Uni
         }
         if (taught > 0) {
             Line()
-            GoRow("Forget my own words", if (taught == 1) "One phrase you taught." else "$taught phrases you taught.") { forget() }
+            GoRow("Forget my own words", if (taught == 1) "One phrase you taught." else "$taught phrases you taught.") {
+                Speaking.phrases.forget()
+                taught = 0
+            }
+        }
+        if (missing.isNotEmpty()) {
+            Line()
+            Column(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp)) { Fetch(can, session) }
         }
     }
 }
