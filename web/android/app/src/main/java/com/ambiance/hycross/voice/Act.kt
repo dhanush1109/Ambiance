@@ -16,6 +16,9 @@ interface LightHands {
     /** What the lights show. */
     fun now(): Scene
 
+    /** How bright a part really is: after dark, light that came by itself is held below what was chosen. */
+    fun lit(part: Part): Int = now().light(part).level
+
     fun power(on: Boolean)
 
     /** Turns the lights on and ends moving light, as [mood], [saved] and [effect] do too. */
@@ -107,7 +110,7 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
             return
         }
         // "dimmer" is never "off"
-        for (part in d.part.each) hands.level(part, (d.to ?: maxOf(1, hands.now().light(part).level + d.by)).coerceIn(0, 9))
+        for (part in d.part.each) hands.level(part, (d.to ?: maxOf(1, hands.lit(part) + d.by)).coerceIn(0, 9))
         // "full brightness" in a dark car
         if (!hands.now().power && (d.by > 0 || (d.to ?: 0) > 0)) hands.power(true)
     }

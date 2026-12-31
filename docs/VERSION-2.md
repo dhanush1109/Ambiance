@@ -48,6 +48,12 @@ sound/                     CarSound is all a screen needs; SoundCore brings the 
 - `cabin/` is the one source of truth for the screens. It sends through `lights/LightsLink`, and saves in the page's own store
   (`PageStore`) in the page's own formats, so the car's screen and the phone stay one app. What someone chooses by hand is
   kept; what the app does by itself is not.
+- The lights are told how bright the cabin **is** (`CabinState.lit`), not how bright the look was chosen (`scene`): after dark,
+  light that comes by itself is held below that, and "dimmer", off and on again, going back and the end of the music all start
+  from what is there. A brightness chosen by hand, or a look with its own, is the only thing that raises it. What the car's
+  screen and the greeting send is listened to (`CabinCore.told`), so both numbers stay true.
+- The start of a drive is welcomed once. With the app in front it does that itself; out of sight it is `smart/CarArrival`, except
+  for "Follow the time of day", which only `CabinCore` knows.
 - `assets/ambiance.json` (moods, effects by the names people use, colours) is written by `web/scripts/native-data.mjs` from the
   page's own lists; `assets/car-catalog.json` has the commands.
 - `assets/cabin/` holds the picture of the car: not a photograph but maps of light, one for each group of lamps, rendered with
