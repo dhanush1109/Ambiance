@@ -27,6 +27,7 @@ import { initBackButton } from './services/backButton'
 import './services/sharedStores'
 import { initVoice } from './services/voice'
 import { initSmart } from './services/smart'
+import { initAutoEq } from './services/autoEq'
 import { isCarShell } from './services/carShell'
 import { scrollInstant, settleReplays } from './services/motion'
 import { initKeepAwake, initStatusBar } from './services/nativeShell'
@@ -74,6 +75,7 @@ export default function App() {
     followCarScreen()
     initVoice()
     initSmart()
+    initAutoEq()
     initKeepAwake()
     initStatusBar()
     initTimeOfDayScheduler()

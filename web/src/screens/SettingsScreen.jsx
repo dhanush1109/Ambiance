@@ -5,6 +5,7 @@ import CarInstallCard from '../components/CarInstallCard'
 import LightsCheckCard from '../components/LightsCheckCard'
 import VoiceCard from '../components/VoiceCard'
 import SmartCard from '../components/SmartCard'
+import AutoEqCard from '../components/AutoEqCard'
 import { BUILD } from '../services/build'
 import { useSettingsStore, SETTING_META } from '../state/settingsStore'
 import { useConnectionStore, isConnected } from '../state/connectionStore'
@@ -118,6 +119,9 @@ export default function SettingsScreen() {
           </button>
         </div>
       </Card>
+
+      {/* High up: on the car's screen it is in view without scrolling */}
+      <AutoEqCard />
 
       <section className="section">
         <VoiceCard />

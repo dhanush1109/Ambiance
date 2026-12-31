@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(com.ambiance.hycross.lights.LightsPlugin.class);
         registerPlugin(com.ambiance.hycross.voice.VoicePlugin.class);
         registerPlugin(com.ambiance.hycross.smart.SmartPlugin.class);
+        registerPlugin(com.ambiance.hycross.sound.AutoEqPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) {
             String[] missing = AppPermissions.toAsk(this);

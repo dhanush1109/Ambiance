@@ -140,10 +140,12 @@ const SCENARIOS = {
     await controller('wr'); await app(); await until('linked', async () => (await pill()) === 'On')
     await mood('Kinetic Red'); await until_shows('Kinetic Red', 3000)
   },
+  /** It starts out moving to its own microphone, and would ignore every colour: that has to be ended first. */
   async microphone() {
     await controller('nr', 'mic'); await app(); await until('linked', async () => (await pill()) === 'On')
-    if (!lights().listening) throw new Error('the test controller should be listening')
     await mood('Kinetic Red'); await until_shows('Kinetic Red', 3000)
+    const said = readFileSync(join(HERE, 'box.log'), 'utf8'); const off = said.indexOf('<040500>'); const colour = said.search(/<(10|09|06)[0-9a-f]{6}>/)
+    if (off < 0 || off > colour) throw new Error('a colour went out before its microphone was switched off')
   },
   async engineStart() {
     await controller('nr'); await app(); await until('linked', async () => (await pill()) === 'On')
@@ -203,6 +205,25 @@ const SCENARIOS = {
     if (await musicOn()) throw new Error('Music Sync should be off')
     await setMusic(true); await until('the music again', () => lights().front !== 'ff2436', 8000)
     await wait(1500); await closeAfterglow(); await setMusic(false); console.log('    the look is back in', await until_shows('Kinetic Red', 3000), 'ms')
+    song('x', 'y', '#ff2200', '#0033ff', '--ez pause true')
+  },
+  /**
+   * How many beats Ambiance hears in the player's own sound, 30 s at a time. BEFORE="name=command;name=command": run on the
+   * phone before each count, such as another app's equaliser switched on. Only when named.
+   */
+  async beats() {
+    await controller('nr'); await app(); await until('linked', async () => (await pill()) === 'On')
+    song('Kick Test One Nobody Wrote', 'Nobody', '#ff2200', '#0033ff'); await wait(1500)
+    await setMusic(true); await wait(2500); sh('input keyevent HOME')
+    const lines = () => sh(`logcat -d -s AfterglowLights:I | grep " beats " || true`).split('\n').filter(Boolean)
+    for (const step of (process.env.BEFORE ?? 'as it is=true').split(';')) {
+      const [name, cmd] = [step.slice(0, step.indexOf('=')), step.slice(step.indexOf('=') + 1)]
+      sh(cmd); const n = lines().length; const seen = new Set(); let rises = 0; let was = lights().bright[0]; let t0 = Date.now()
+      await until('a count that began before', () => lines().length > n, 45000) // half of it is from before: not counted
+      t0 = Date.now(); const m = lines().length
+      while (lines().length === m && Date.now() - t0 < 45000) for (let i = 0; i < 40; i += 1) { const l = lights(); seen.add(l.bright.join('/')); if (l.bright[0] > was) rises += 1; was = l.bright[0]; await wait(25) }
+      console.log(`    ${name}: ${lines().at(-1).replace(/^.*?: /, '')} | rises a second ${(rises / ((Date.now() - t0) / 1000)).toFixed(2)}, levels ${[...seen].length}`)
+    }
     song('x', 'y', '#ff2200', '#0033ff', '--ez pause true')
   },
   async musicOff() {
@@ -371,7 +392,7 @@ Object.assign(SCENARIOS, {
     await carOff()
   },
 })
-const ONLY_NAMED = new Set(['fortyTries', 'arrive', 'tapFirst', 'musicWaits', 'speak', 'carListens'])
+const ONLY_NAMED = new Set(['fortyTries', 'arrive', 'tapFirst', 'musicWaits', 'speak', 'carListens', 'beats'])
 
 const names = process.argv.slice(2)
 let failed = 0

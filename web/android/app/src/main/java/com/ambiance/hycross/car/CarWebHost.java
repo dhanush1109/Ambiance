@@ -47,6 +47,7 @@ import com.ambiance.hycross.afterglow.AfterglowLights;
 import com.ambiance.hycross.lights.LightsLink;
 import com.ambiance.hycross.smart.CarArrival;
 import com.ambiance.hycross.smart.Habits;
+import com.ambiance.hycross.sound.AutoEq;
 import com.ambiance.hycross.voice.Ears;
 import com.ambiance.hycross.voice.Voice;
 
@@ -200,6 +201,7 @@ final class CarWebHost implements SurfaceCallback {
     };
 
     private final LightsLink.Listener onLights = now -> emit("lights", lightsJson(now));
+    private final AutoEq.Listener onAutoEq = now -> emit("autoEq", now.json().toString());
     /** The page asked for the lights and has not let them go (Music Sync has them otherwise). */
     private boolean pageWantsLights;
 
@@ -228,6 +230,7 @@ final class CarWebHost implements SurfaceCallback {
         MusicSyncBridge.addListener(onMusicSync);
         saved().registerOnSharedPreferenceChangeListener(onSaved);
         LightsLink.addListener(onLights);
+        AutoEq.addListener(car, onAutoEq);
         trip = new TripMeter(car);
         trip.setListener(t -> {
             if (afterglow != null) afterglow.trip(t.toBundle());
@@ -281,6 +284,7 @@ final class CarWebHost implements SurfaceCallback {
         MusicSyncBridge.removeListener(onMusicSync);
         saved().unregisterOnSharedPreferenceChangeListener(onSaved);
         LightsLink.removeListener(onLights);
+        AutoEq.removeListener(car, onAutoEq);
         if (trip != null) trip.stop();
         closeAfterglow("the car screen closed");
         try {
@@ -997,6 +1001,20 @@ final class CarWebHost implements SurfaceCallback {
         @JavascriptInterface
         public String smartState() {
             return Habits.state(car).toString();
+        }
+
+        /** AutoEQ's switch (sound/AutoEq), as last heard. It is asked again now: news comes as an 'autoEq' event. */
+        @JavascriptInterface
+        public String autoEqState() {
+            AutoEq.look(car, null);
+            return AutoEq.getNow().json().toString();
+        }
+
+        /** Answered by an 'autoEqTurned' event {id, now}; now is null when AutoEQ does not answer. */
+        @JavascriptInterface
+        public void autoEqTurn(boolean on, int id) {
+            AutoEq.turn(car, on, now -> emit("autoEqTurned",
+                    "{\"id\":" + id + ",\"now\":" + (now == null ? "null" : now.json().toString()) + "}"));
         }
 
         // ---- voice (web/src/services/voice.js) ----

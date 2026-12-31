@@ -244,6 +244,27 @@
   animation: amb-pulse var(--dur-breathe-fast) var(--ease-loop) infinite;
 }
 
+/* What the song is tuned as, beside AutoEQ's name */
+.autoeq-sound {
+  margin-left: var(--s2);
+  font-size: var(--t-label);
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+/* What AutoEQ says of itself: news, and so a step brighter than the hint above it. The line is
+   held while it has nothing to say. */
+.autoeq-now {
+  min-height: 1.5em;
+  color: var(--text-dim);
+}
+
+/* In the car only the news: the explanation is for reading on the phone. On the half screen it
+   pushed the news behind the tab bar. */
+html[data-shell='car'] #autoeq-what {
+  display: none;
+}
+
 /* ---------------- advanced ---------------- */
 
 .disclosure {

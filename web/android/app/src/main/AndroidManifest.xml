@@ -175,6 +175,8 @@
          Android 11+ hides other apps unless named. -->
     <queries>
         <package android:name="com.phoneserver.ctl" />
+        <!-- The app that shapes the car's sound: Ambiance shows its switch (sound/AutoEq) -->
+        <package android:name="com.hycross.autoeq" />
         <!-- The phone's own speech recogniser (voice/Ears) -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

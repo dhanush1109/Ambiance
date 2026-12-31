@@ -981,6 +981,34 @@ the words on in the car.**
   and reports error 5. `Ears.kt` then reads the whole recording once more. Not yet reproduced with the change in.
 - **Titles ran under the round buttons** on phones up to 384px wide, once the microphone is there: `App.css`.
 
+## 9o. AutoEQ's switch — `android/.../sound/AutoEq.kt`, `src/services/autoEq.js`, `src/components/AutoEqCard.jsx`
+
+The car's sound is shaped for each song by **AutoEQ**, an app of its own (`Desktop/HycrossAutoEQ`,
+`com.hycross.autoeq`). The owner chose this on 2026-12-31: AutoEQ does the sound, Ambiance has its switch.
+
+- **There is one equaliser, and it is not here.** Two on the same player's stream take it from each other. Do not add
+  one to Ambiance.
+- **Why a switch at all:** Android Auto shows only apps made for it. AutoEQ is not one, and Ambiance is.
+- **The agreement.** Content provider `com.hycross.autoeq.remote`, exported; `call()` refuses an app signed with
+  another key, and Ambiance ignores a provider of that name that is not signed with its own. `call("state")` and
+  `call("switch", "on"|"off")` return a Bundle: `v` = 1, `ready`, `on`, `works`, `status`, `sound`. `state` may take 2 s
+  when AutoEQ has to start; `switch` answers once it is so. A notice on `content://com.hycross.autoeq.remote/state`
+  says that something changed. A later version may add to it, and must go on saying these things.
+- **AutoEQ's own words are shown** (`status`), never something made up here, and AutoEQ never names a button of its own
+  in them. `works` means it has the player's stream, not that anyone hears it. The song's sound stands beside the name,
+  so the line below fits in one row and the card keeps its height from song to song.
+- On the car's screen each tap has a number, and so has its answer (`autoEqTurned` {id, now}): a late one is not taken
+  for the answer to the next tap.
+- Every question is asked off the main thread, through an unstable client: AutoEQ may be updated, stopped or frozen in
+  the middle, and Ambiance is to notice no more than a missing answer. It asks again after 0.7 s: Android lets the first
+  question through before a freshly started AutoEQ is ready for it.
+- Not installed: the card is not there. Installed and silent: a card that was there stays, and says so. In Settings it comes right after the controller, so that on both
+  of the car's screens the switch and its line are in view without scrolling; Home is as it was.
+
+Tests: `autoEq.test.jsx`, `AutoEqTest.kt`. Tried on the emulator against the real AutoEQ, and against a stand-in that is
+slow, hangs, dies or is signed by someone else (2026-12-31). The lights follow the beat the same with AutoEQ on and off.
+Not yet on a phone, nor in the car.
+
 ## 10. Conventions
 
 - The app is called **Ambiance** in every user-visible string.
