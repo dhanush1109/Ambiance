@@ -13,17 +13,18 @@ import { useUiStore } from '../state/uiStore'
  * Pure decision, split out so it can be tested without Capacitor.
  * @returns {'close-sheet'|'go-home'|'minimize'}
  */
-export function backAction({ sheetCount, tab }) {
+export function backAction({ sheetCount, tab, openedFor = null }) {
   if (sheetCount > 0) return 'close-sheet'
-  if (tab !== 'home') return 'go-home'
+  // Opened for the dash cam alone: from there Back leads out, not to a home nobody asked for
+  if (tab !== 'home' && tab !== openedFor) return 'go-home'
   return 'minimize'
 }
 
 /** @param {{minimizeApp: () => Promise<void>}} appApi */
 export function handleBackButton(appApi) {
-  const { sheets, tab, setTab } = useUiStore.getState()
+  const { sheets, tab, setTab, openedFor } = useUiStore.getState()
 
-  switch (backAction({ sheetCount: sheets.length, tab })) {
+  switch (backAction({ sheetCount: sheets.length, tab, openedFor })) {
     case 'close-sheet':
       // The sheet's own onClose, so the parent's state clears properly
       sheets[sheets.length - 1].close()

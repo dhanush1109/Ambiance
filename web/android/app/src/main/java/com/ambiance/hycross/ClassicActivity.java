@@ -47,12 +47,20 @@ public class ClassicActivity extends BridgeActivity {
         open(intent);
     }
 
+    /** The page puts the app away on Back from its first screen. Here that leads back to the new screens. */
+    @Override
+    public boolean moveTaskToBack(boolean nonRoot) {
+        if (isTaskRoot()) return super.moveTaskToBack(nonRoot);
+        finish();
+        return true;
+    }
+
     /** The page goes to that tab: once it is there, or at once when it runs already (web/src/services/openTab.js). */
     private void open(Intent intent) {
         String tab = intent.getStringExtra(TAB);
         if (tab == null || !tab.matches("[a-z]+") || bridge == null) return;
         intent.removeExtra(TAB);
-        String go = "window.dispatchEvent(new CustomEvent('ambiance:open',{detail:'" + tab + "'}))";
+        String go = "window.ambianceTab='" + tab + "';window.dispatchEvent(new CustomEvent('ambiance:open',{detail:'" + tab + "'}))";
         bridge.getWebView().evaluateJavascript(go, null);
         bridge.addWebViewListener(new WebViewListener() {
             @Override

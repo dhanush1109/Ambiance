@@ -6,6 +6,8 @@ let toastSeq = 0
 /** Ephemeral shell state: which tab is showing, and the current toast. */
 export const useUiStore = create((set) => ({
   tab: 'home',
+  /** The tab version 2 opened this page for (services/openTab.js); null when it opened by itself. */
+  openedFor: null,
   toast: null,
   /** Open sheets, oldest first. The hardware back button closes the top one. */
   sheets: [],

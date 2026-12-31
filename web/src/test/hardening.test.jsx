@@ -19,6 +19,7 @@ import { hslToHex, hexToHsl, rotateHue, mixHex } from '../engine/color'
 import { hexToRgb } from '../protocol/hex'
 import { MOODS } from '../data/moods'
 import { backAction, handleBackButton } from '../services/backButton'
+import { initOpenTab } from '../services/openTab'
 import { shouldReapply } from '../engine/timeOfDayScheduler'
 import { controller } from '../services/controller'
 import { mockTransport, sentLog } from '../services/mockTransport'
@@ -58,6 +59,23 @@ describe('hardware back button', () => {
     expect(backAction({ sheetCount: 1, tab: 'home' })).toBe('close-sheet')
     expect(backAction({ sheetCount: 0, tab: 'effects' })).toBe('go-home')
     expect(backAction({ sheetCount: 0, tab: 'home' })).toBe('minimize')
+  })
+
+  it('leads out of the page again from the tab version 2 opened it for', () => {
+    expect(backAction({ sheetCount: 0, tab: 'dashcam', openedFor: 'dashcam' })).toBe('minimize')
+    expect(backAction({ sheetCount: 1, tab: 'dashcam', openedFor: 'dashcam' })).toBe('close-sheet')
+    expect(backAction({ sheetCount: 0, tab: 'moods', openedFor: 'dashcam' })).toBe('go-home')
+  })
+
+  it('opens on the tab version 2 asks for, whether asked before or after it listens', () => {
+    window.ambianceTab = 'dashcam'
+    const end = initOpenTab()
+    expect(useUiStore.getState().tab).toBe('dashcam')
+    window.dispatchEvent(new CustomEvent('ambiance:open', { detail: 'settings' }))
+    expect(useUiStore.getState()).toMatchObject({ tab: 'settings', openedFor: 'settings' })
+    end()
+    delete window.ambianceTab
+    useUiStore.setState({ tab: 'home', openedFor: null })
   })
 
   it('closes an open sheet instead of leaving the app', async () => {
