@@ -84,7 +84,7 @@ fun CabinView(
 ) {
     if (picture == null) return Spacer(modifier)
     if (Build.VERSION.SDK_INT >= 33) {
-        val painter = remember(picture) { LookShader(picture) }
+        val painter = remember(picture) { LookShader.of(picture) }
         Spacer(modifier.drawBehind { painter.draw(this, front, feet, view, movement, time(), glow()) })
     } else {
         val still by produceState<Bitmap?>(null, picture, front, feet, view, movement) {
@@ -111,12 +111,21 @@ private fun where(p: CabinPicture, view: View): Pair<Pair<Float, Float>, Float> 
     return (p.width / 2f to (dash + 0.105f) * p.height) to 0.84f
 }
 
+/**
+ * One for all the small pictures: a page of them would else prepare the same program eight times over. What is drawn keeps
+ * the numbers it was drawn with.
+ */
 @RequiresApi(33)
-private class LookShader(private val picture: CabinPicture) {
+private class LookShader private constructor(private val picture: CabinPicture) {
     private val shader = RuntimeShader(Shaders.LOOK)
     private val paint = Paint().also { it.shader = shader }
     private var small: Boolean? = null
     private var moved: Movement? = null
+
+    companion object {
+        private var last: LookShader? = null
+        fun of(picture: CabinPicture): LookShader = last?.takeIf { it.picture === picture } ?: LookShader(picture).also { last = it }
+    }
 
     private fun raw(b: Bitmap, tile: Shader.TileMode = Shader.TileMode.CLAMP) =
         BitmapShader(b, tile, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }

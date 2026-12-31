@@ -53,12 +53,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -259,6 +261,13 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
         backdrop.solid = cabin.settings.reduceGlass
         CompositionLocalProvider(LocalBackdrop provides backdrop, LocalSay provides say) {
             Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
+                Rehearsal(picture != null, busy = { tab != Tab.HOME || painting != null || over != null || voice.open }) { n ->
+                    val list = rememberLazyGridState()
+                    when (n) {
+                        0 -> Moods(cabin, core, catalogue, picture, favourites, remember { PictureClock() }, list, top + PAGE, bottom + 96.dp) {}
+                        1 -> Effects(cabin, core, catalogue, picture, remember { PictureClock() }, list, top + PAGE, bottom + 210.dp)
+                    }
+                }
                 LightField(light, picture, ::place, Modifier.fillMaxSize())
                 val pages = rememberSaveableStateHolder() // each is as it was left
                 AnimatedContent(
@@ -402,6 +411,36 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             // over everything, the sheets too: what they answer would else be said behind them
             Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = if (over != null || voice.open) bottom + 16.dp else clear, start = 16.dp, end = 16.dp))
         }
+    }
+}
+
+/**
+ * Whatever is drawn for the first time, the phone has to prepare for, and that takes longer than a picture may: the first
+ * way to Moods would begin with a jolt. So once the car stands still and nobody touches anything, each page is drawn for a
+ * moment, a hair high and behind the light.
+ */
+@Composable
+private fun Rehearsal(ready: Boolean, busy: () -> Boolean, page: @Composable (Int) -> Unit) {
+    var now by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        delay(2_600)
+        for (n in 0..1) {
+            if (busy()) return@LaunchedEffect // too late: it is being seen already
+            now = n
+            delay(350)
+            now = null
+            delay(150)
+        }
+    }
+    now?.let {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                scaleX = 0.02f
+                scaleY = 0.02f
+                transformOrigin = TransformOrigin(0f, 0f)
+            }.clearAndSetSemantics {},
+        ) { page(it) }
     }
 }
 
