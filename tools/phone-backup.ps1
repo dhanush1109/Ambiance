@@ -1,13 +1,14 @@
 # Keeps a copy of what Ambiance has saved on a phone (looks, settings, habits, songs), and puts it back.
 #
-# Version 2 has the same application id as version 1 and a higher number. It takes over everything that is saved, but going
-# back to version 1 means uninstalling, and that wipes it. So: save before version 2 goes on a phone for the first time.
+# Version 2 takes over everything that version 1 has saved. Save it all the same before version 2 goes on a phone for the
+# first time: it is what somebody has made over months.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\phone-backup.ps1 [-Serial id]              saves, and prints the file
 #   powershell -ExecutionPolicy Bypass -File tools\phone-backup.ps1 -Restore <file> [-Serial id]
 #
 # Android opens an app's own files only for a debug build, which version 1 on the phones is and version 2's release is not.
-# To go back: uninstall version 2, install version 1, open it once, then -Restore.
+# To go back to version 1 none of this is needed: build it anew and install it over version 2 (docs/VERSION-2.md). -Restore
+# is for a phone that has lost everything: install version 1, open it once, then -Restore.
 param([string]$Restore = "", [string]$Serial = "", [string]$Folder = "")
 
 $ErrorActionPreference = "Stop"

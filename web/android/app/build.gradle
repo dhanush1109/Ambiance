@@ -39,10 +39,14 @@ android {
             }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            testProguardFiles 'proguard-test.pro'
+            if (project.hasProperty('testRelease')) proguardFile 'proguard-testrelease.pro'
             // This PC's own key. Android refuses an update signed with another one.
             signingConfig signingConfigs.debug
         }
     }
+    // gradlew assembleReleaseAndroidTest -PtestRelease: the tests on a phone, against the shrunk build that goes out
+    testBuildType project.hasProperty('testRelease') ? 'release' : 'debug'
     buildFeatures {
         compose true
         buildConfig true
@@ -80,7 +84,9 @@ dependencies {
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion"
     testImplementation "org.json:json:20240303" // the phone has its own; a plain JVM has none
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.car.app:app-testing:1.4.0" // a car that shares nothing, for TripMeterTest
+    androidTestImplementation("androidx.car.app:app-testing:1.4.0") { // a car that shares nothing
+        exclude group: 'org.robolectric' // for tests on a PC; 170 MB
+    }
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }

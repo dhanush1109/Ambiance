@@ -44,8 +44,10 @@ sound/                     CarSound is all a screen needs; SoundCore brings the 
 - `ui/AmbianceActivity` is what the icon opens. The page of version 1 (`ClassicActivity`) stays inside as "Classic": it still
   draws the car's screen (Android Auto), and the dash cam. It holds the lights as `CLASSIC`, the new screens as `PHONE`.
 - The icon keeps version 1's name for its screen, `.MainActivity`, as an alias: icons already on a home screen point to it.
-- Same application id and signing key as version 1, so looks, settings and permissions stay. The version code is
-  higher, and going back would mean uninstalling, which wipes the looks: back up `shared_prefs` before the first install.
+- Same application id and signing key as version 1, so looks, settings and permissions stay. The number of a build is the time it
+  was made, in both versions. So **going back is an update too**: build version 1 again (`npm run android:apk` in its web folder)
+  and install it over version 2; its number is then the higher one, and all that is saved stays. Never uninstall: that wipes the
+  looks. `tools/phone-backup.ps1` saves them as well, but only from a debug build, as version 1 on the phones is.
 - `cabin/` is the one source of truth for the screens. It sends through `lights/LightsLink`, and saves in the page's own store
   (`PageStore`) in the page's own formats, so the car's screen and the phone stay one app. What someone chooses by hand is
   kept; what the app does by itself is not.
@@ -76,8 +78,19 @@ cd android
 ./gradlew assembleRelease                  what goes on the phones: shrunk, and signed with this PC's key
 ```
 
+`tools/release.ps1` makes the release, puts it in `Desktop\Ambient Light` and keeps its map: only with that can a crash of the shrunk
+code be read back to its line.
+
 Use a release build to judge how it moves: a debug one stutters. On a phone, `cmd package compile -m speed -f com.ambiance.hycross`
-once after installing makes it start and move at its best at once.
+makes it start and move at its best at once. Every install undoes that, also the one after "Show Ambiance in the car".
+
+The car's screen without a car: `CarPageTest` puts the page on the surface Android Auto would give it, touches it and listens to
+what the lights are told, against the shrunk build too:
+
+```
+./gradlew assembleRelease assembleReleaseAndroidTest -Pdesk -PtestRelease        "Ambiance test", beside the real one
+adb install both, then: adb shell am instrument -w -e class com.ambiance.hycross.car.CarPageTest com.ambiance.hycross.desk.test/androidx.test.runner.AndroidJUnitRunner
+```
 
 On the emulator, with the pretend lights of `tools/car-sim` (`python box.py real`): `python screens.py` uses every screen as a
 person would and looks at what the cabin shows. It finds the controls by the words a screen reader says.

@@ -30,6 +30,7 @@ ADDRESS = '7B:F7:38:62:BA:8A'
 U = lambda n: f'0000{n}-0000-1000-8000-00805f9b34fb'
 lights = Lights()
 NAME = bytes([2, 1, 6, 13, 9]) + b'ATW-FWD-AAA6'  # a browser finds it by its name, not its address
+NAME += bytes([3, 3, 0xe0, 0xff])  # and "Ambiance test" (-Pdesk) by its service
 _Chip = ns.Chip
 ns.Chip = lambda **k: _Chip(address=ADDRESS, **k)
 

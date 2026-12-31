@@ -11,6 +11,6 @@
 # What is shown on a car's screen travels to the car by the names of its fields
 -keep class androidx.car.app.** { *; }
 
-# A fault in the car should say where it was
+# A fault in the car should say where it was: names stay, and the lines are in the map that tools/release.ps1 keeps with each build
 -dontobfuscate
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable

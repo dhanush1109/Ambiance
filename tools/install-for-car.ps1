@@ -57,6 +57,7 @@ for ($i = 0; $i -lt $WaitSeconds -and -not $done; $i++) {
   $done = $now -and $now -ne $was
 }
 Phone "rm -f /sdcard/Download/$name" | Out-Null
+if ($done) { Phone "cmd package compile -m speed -f $pkg" | Out-Null } # it starts and moves at its best at once
 if (-not $done) { throw "Nothing was installed in $WaitSeconds seconds." }
 
 $by = Get-Field "installerPackageName"
