@@ -188,6 +188,7 @@ class LightState {
     internal fun Run() {
         if (rounds == 0) return
         LaunchedEffect(rounds) {
+            val slow = slowness()
             var last = withFrameNanos { it }
             while (awake) withFrameNanos { t ->
                 val gone = (t - last) / 1e9f
@@ -199,7 +200,7 @@ class LightState {
                 if (gone < rest) return@withFrameNanos
                 last = t
                 // after a pause the light goes on from where it was, not from where it would be by now
-                awake = engine.step(gone.coerceIn(0f, 0.05f))
+                awake = engine.step((gone / slow).coerceIn(0f, 0.05f))
                 frame++
             }
         }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.IntSize
 import com.ambiance.hycross.cabin.Light
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.math.pow
 
@@ -54,10 +56,11 @@ class PictureClock {
     fun Run(on: Boolean) {
         LaunchedEffect(on, touched) {
             if (!on) return@LaunchedEffect
+            val slow = slowness()
             var last = withFrameNanos { it }
             var left = AWAKE_S
             while (left > 0f) withFrameNanos { t ->
-                val dt = ((t - last) / 1e9f).coerceIn(0f, 0.1f)
+                val dt = ((t - last) / 1e9f / slow).coerceIn(0f, 0.1f)
                 last = t
                 left -= dt
                 time = (time + dt * (left / 1.5f).coerceIn(0f, 1f)) % 840f // it comes to rest rather than freezing
@@ -69,6 +72,9 @@ class PictureClock {
         const val AWAKE_S = 25f
     }
 }
+
+/** How much slower the phone is set to show movement (its developer options): what moves by the clock follows it as well. */
+internal suspend fun slowness(): Float = currentCoroutineContext()[MotionDurationScale]?.scaleFactor?.takeIf { it > 0f } ?: 1f
 
 /** The cabin in one light. [glow] 1 is as it will look; a little more while it is pressed. */
 @Composable

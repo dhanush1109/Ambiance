@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.ui.glass.glass
 import com.ambiance.hycross.ui.glass.takesTouches
+import com.ambiance.hycross.ui.light.slowness
 import com.ambiance.hycross.ui.parts.BigButton
 import com.ambiance.hycross.ui.parts.Glyph
 import com.ambiance.hycross.ui.parts.Icon
@@ -264,9 +265,10 @@ private fun Ribbon(level: () -> Float, colours: List<Color>, thinking: Boolean, 
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(still) {
         if (still) return@LaunchedEffect
+        val slow = slowness()
         var last = withFrameNanos { it }
         while (true) withFrameNanos { t ->
-            time += (t - last) / 1e9f
+            time += (t - last) / 1e9f / slow
             last = t
         }
     }
