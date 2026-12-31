@@ -1,4 +1,4 @@
-import { ACTS, AMOUNTS, AND, COLOURS, DESIGNS, EFFECTS, FILLER, FLASHING, IDEAS, NOT, SAYINGS, THEMES, THINGS, ZONES } from './words'
+import { ACTS, AMOUNTS, AND, COLOURS, DESIGNS, EFFECTS, FILLER, FLASHING, IDEAS, NOT, OTHER, SAYINGS, THEMES, THINGS, ZONES } from './words'
 import { MOODS } from '../data/moods'
 import { hexToHsl, hslToHex } from '../engine/color'
 
@@ -9,6 +9,10 @@ import { hexToHsl, hslToHex } from '../engine/color'
  *
  * It would rather ask than guess. A word it does not know counts against the rest, so talk that only
  * happens to have a colour in it ("call my brother about the red car") does nothing.
+ *
+ * The phone's own screens read wishes in Kotlin, rule for rule the same (android/.../voice/Understanding.kt, Words.kt):
+ * what changes here changes there. scripts/voice-fixture.mjs writes down what the page makes of some thousands of
+ * wishes, and UnderstandingTest.kt compares.
  */
 
 // ------------------------------------------------------------------ text
@@ -68,7 +72,7 @@ function buildWords() {
   add('percent | per cent | level | प्रतिशत | परसेंट | लेवल', 'unit', true)
   const numbers = ['zero | शून्य', 'one | एक नंबर', 'two | do number | दो नंबर', 'three | teen | तीन', 'four | chaar | char | चार', 'five | paanch | panch | पांच', 'six | chhe | chhah | छह | छः', 'seven | saat | सात', 'eight | aath | आठ', 'nine | nau | नौ']
   numbers.forEach((n, i) => add(n, 'number', i))
-  for (const [n, w] of [[100, 'hundred | sau | सौ'], [50, 'fifty | pachas | पचास'], [70, 'seventy'], [80, 'eighty'], [30, 'thirty'], [20, 'twenty'], [10, 'ten | das | दस']]) add(w, 'number', n)
+  for (const [n, w] of [[100, 'hundred | sau | सौ'], [50, 'fifty | pachas | पचास'], [70, 'seventy'], [80, 'eighty'], [30, 'thirty'], [20, 'twenty'], [10, 'ten | das | दस | टेन']]) add(w, 'number', n)
   for (const m of MOODS) add(m.name, 'look', m.id)
   add(FILLER, 'filler', true)
   // a mood by its first word alone, where that word means nothing else
@@ -107,9 +111,12 @@ export function distance(a, b, max = 2) {
   return row[b.length]
 }
 
+const OTHERS = new Set(OTHER.split('|').map(normalise))
+
 /** The nearest known single words to one that is not known. */
 function near(word, max) {
   const out = []
+  if (OTHERS.has(word)) return out
   for (const [w, senses] of vocabulary()) {
     if (w.includes(' ') || senses.filler || w.length < 3 || HINDI.test(w) !== HINDI.test(word)) continue
     const d = distance(word, w, max)
@@ -154,15 +161,30 @@ const CONTENT = ['saying', 'colour', 'idea', 'zone', 'act', 'thing', 'effect', '
 const has = (t, type) => type in t.senses
 const isContent = (t) => CONTENT.some((c) => has(t, c))
 const clamp = (n) => Math.max(0, Math.min(9, Math.round(n)))
-const newClause = () => ({ zones: [], colours: [], ideas: [], looks: [], effects: [], things: [], act: null, amount: 0, number: null, unit: false, half: false, more: false, also: false, notColours: [], notIdeas: [], notAct: false, flashing: false, saying: null, designs: [], themes: [], text: [] })
+const newClause = () => ({ zones: [], colours: [], ideas: [], looks: [], effects: [], things: [], act: null, amount: 0, number: null, unit: false, percent: false, half: false, more: false, also: false, notColours: [], notIdeas: [], notAct: false, refused: false, isSo: false, moving: false, sets: false, flashing: false, saying: null, designs: [], themes: [], text: [] })
 const hasWish = (c) => !!(c.colours.length || c.ideas.length || c.looks.length || c.effects.length || c.act || c.saying || c.number !== null || c.half)
 
+/** Told not to, these end. */
+const SWITCHED = ['music', 'listen', 'drift', 'afterglow']
+/** How it is, and not how it should be: "light kam hai", "kam lag rahi hai" by what follows the word ... */
+const IT_IS = /^(?:(?:lag|aa|ho|लग|आ|हो) (?:raha|rahi|rahe|रहा|रही|रहे) )?(?:hai|hain|है|हैं)(?: |$)/
+/** ... and "the light is very dim" by what leads up to it. */
+const IS_IT = /(?:^| )(?:its|is|are)(?: (?:so|very|really|quite|still|a bit|a little))* (?:very )?(?:dark|dim|bright)$/
+const MUCH = 'bahut | bohot | zyada | jyada | बहुत | ज्यादा'.split(' | ')
+/** What puts a number to use ("10 kar do", "set it to 4"), and what it may be the number of ("make it two colours"). */
+const SETS = 'set | make | put | kar | karo | kardo | karna | kijiye | rakho | rakh | कर | करो | करदो | करना | कीजिए | रखो | रख'.split(' | ')
+const COUNTED = 'colour | colours | color | colors | tone | mood | mode | look | time | effect | effects | rang | रंग | कलर | मूड | मोड'.split(' | ')
+const MOVING = 'effect | effects | animation | pattern | इफेक्ट | एनिमेशन'.split(' | ')
+
 function clauses(tokens) {
+  const texts = tokens.map((t) => t.text)
+  const isSo = (i) => IT_IS.test(texts.slice(i + 1).join(' ')) || IS_IT.test(texts.slice(0, i + 1).join(' '))
   // English puts "not" before, Hindi after: "not green", "हरा नहीं"
   const negated = new Set()
+  // "no music", "गाने के साथ मत चलाओ"
+  const refused = new Set()
   tokens.forEach((t, i) => {
     if (!has(t, 'not')) return
-    const can = (k) => tokens[k] && (has(tokens[k], 'colour') || has(tokens[k], 'idea') || has(tokens[k], 'act') || has(tokens[k], 'effect'))
     const skip = (from, step) => {
       let k = from
       while (tokens[k] && !isContent(tokens[k]) && !has(tokens[k], 'not')) k += step
@@ -172,8 +194,19 @@ function clauses(tokens) {
     const beforeIt = skip(i - 1, -1)
     const hindi = HINDI.test(t.text) || /^(nahi|nahin|nai|na|naa|mat|ke alawa)$/.test(t.text)
     const order = hindi ? (/^(mat|मत|बिना|bina)$/.test(t.text) ? [after, beforeIt] : [beforeIt, after]) : [after, beforeIt]
-    const target = order.find(can)
-    if (target !== undefined) negated.add(target)
+    for (const k of order) {
+      const s = tokens[k]?.senses
+      if (!s) continue
+      if (s.colour || s.idea || s.act || s.effect) negated.add(k)
+      else if (SWITCHED.includes(s.thing) || s.saying === 'musicOn' || s.saying === 'surprise') refused.add(k)
+      else continue
+      break
+    }
+  })
+  // "too blue", "bahut neela hai": there is more of it than they like
+  tokens.forEach((t, i) => {
+    const much = texts[i - 1]
+    if (has(t, 'colour') && (much === 'too' || (MUCH.includes(much) && IT_IS.test(texts.slice(i + 1).join(' '))))) negated.add(i)
   })
 
   const out = [newClause()]
@@ -187,11 +220,12 @@ function clauses(tokens) {
   tokens.forEach((t, i) => {
     const s = t.senses
     let c = last()
+    if (MOVING.includes(t.text)) c.moving = true
     if (s.and && !s.more) { if (hasWish(c)) next(); return }
     if (s.not) return
     if (wantsDesign && s.design) { c.designs.push(s.design); return }
     if (wantsTheme && s.theme) { c.themes.push(s.theme); return }
-    if (s.saying) { if (hasWish(c)) next(); c = last(); c.saying = s.saying; return }
+    if (s.saying) { if (hasWish(c)) next(); c = last(); c.saying = s.saying; if (refused.has(i)) c.refused = true; return }
     if (s.zone) {
       // "aage laal | peeche neela", but "laal aage" is one wish
       if (c.zones.length && hasWish(c)) { next(); c = last() }
@@ -216,17 +250,28 @@ function clauses(tokens) {
     if (s.flashing) { c.flashing = true; return }
     if (s.act) {
       if (negated.has(i)) { c.notAct = true; return }
-      if (!c.act || c.act === 'on' || ['undo', 'off', 'max', 'min'].includes(s.act)) c.act = s.act
+      if (!c.act || c.act === 'on' || ['undo', 'off', 'max', 'min'].includes(s.act)) {
+        c.act = s.act
+        c.isSo = isSo(i)
+      }
       return
     }
-    if (s.thing) { c.things.push(s.thing); return }
+    if (s.thing) { c.things.push(s.thing); if (refused.has(i)) c.refused = true; return }
     if (s.number !== undefined && !(s.filler && !tokens.some((x) => x.senses.unit || x.senses.thing === 'brightness'))) { c.number = s.number; return }
-    if (s.unit) { c.unit = c.unit || (/perc|per c|प्रति|पर/.test(t.text) ? 'percent' : 'level'); return }
+    if (s.unit) {
+      const percent = /perc|per c|प्रति|पर/.test(t.text)
+      if (percent) c.percent = true
+      c.unit = c.unit || (percent ? 'percent' : 'level')
+      return
+    }
     if (s.half) { c.half = true; return }
     if (s.also) { c.also = true; return }
     if (s.more) { c.more = true; if (hasWish(c) && !['up', 'down'].includes(c.act)) next(); return }
     if (s.amount) c.amount = Math.max(c.amount, Number(s.amount))
   })
+  // "10 kar do", "set it to 4", "aage 5 karo": how bright, when there is nothing else it could be the number of
+  const sets = texts.some((w) => SETS.includes(w)) && tokens.every((t) => has(t, 'number') || has(t, 'zone') || (has(t, 'filler') && !COUNTED.includes(t.text)))
+  if (sets) for (const c of out) c.sets = true
   return out.filter((c) => hasWish(c) || c.zones.length || c.things.length || c.more || c.also || c.notColours.length || c.notIdeas.length || c.notAct || c.flashing || c.designs.length || c.themes.length || c.amount)
 }
 
@@ -264,8 +309,12 @@ function mean(list, ctx) {
   const add = (action, words) => { did.push(action); if (words) say.push(words) }
   const zonesNow = ctx.look?.zones ?? { 1: { hex: '#ffffff', brightness: 5 }, 2: { hex: '#ffffff', brightness: 5 } }
 
+  const painted = (c) => c.colours.length + c.ideas.length > 0
+
+  // "surprise me with something red" is no surprise
+  if (list.some((c) => painted(c) || c.looks.length)) list = list.filter((c) => c.saying !== 'surprise' || painted(c) || c.looks.length)
   // two bare colours or ideas in one breath are for the two parts: "red and blue"
-  const bare = list.filter((c) => !c.zones.length && c.colours.length + c.ideas.length > 0)
+  const bare = list.filter((c) => !c.zones.length && painted(c))
   if (bare.length > 1 && !list.some((c) => c.zones.length && hasWish(c))) {
     bare[0].colours.push(...bare.slice(1).flatMap((c) => c.colours))
     bare[0].ideas.push(...bare.slice(1).flatMap((c) => c.ideas))
@@ -275,7 +324,7 @@ function mean(list, ctx) {
     }
   } else if (bare.length === 1 && list.length > 1) {
     // "blue in front and green": the one left over is the other part's
-    const used = list.filter((c) => c !== bare[0] && c.colours.length + c.ideas.length > 0).flatMap((c) => c.zones)
+    const used = list.filter((c) => c !== bare[0] && painted(c)).flatMap((c) => c.zones)
     if (used.length === 1 && used[0] !== 3) bare[0].zones.push(3 - used[0])
   }
 
@@ -284,6 +333,9 @@ function mean(list, ctx) {
     const at = zone && zone !== 3 ? `, ${zoneName[zone]}` : ''
     const thing = (t) => c.things.includes(t)
     const step = c.amount || 2
+    const over = c.act === 'off' || c.act === 'stop'
+    const music = (on) => add({ do: 'music', on }, on ? 'The lights follow the music' : 'Music Sync off')
+    const putOut = () => (zone && zone !== 3 ? add({ do: 'bright', zone, to: 0 }, `Off${at}`) : add({ do: 'power', on: false }, 'Lights off'))
 
     if (c.notAct) { add({ do: 'nothing' }, 'Left as it is'); continue }
     if (c.act === 'help') { add({ do: 'help' }); continue }
@@ -291,8 +343,16 @@ function mean(list, ctx) {
     if (c.flashing) { add({ do: 'nothing' }, 'No flashing by voice: not while someone may be driving'); continue }
     if (c.designs.length) { add({ do: 'design', id: c.designs[0] }, 'Afterglow design changed'); continue }
     if (c.themes.length) { add({ do: 'theme', id: c.themes[0] }, 'Afterglow theme changed'); continue }
-    if (c.saying === 'musicOn') { add({ do: 'music', on: c.act !== 'off' }, c.act === 'off' ? 'Music Sync off' : 'The lights follow the music'); continue }
-    if (c.saying) { add({ do: 'bright', zone: zone ?? 3, by: c.saying === 'dimmer' ? -3 : 3 }, (c.saying === 'dimmer' ? 'Dimmer' : 'Brighter') + at); continue }
+    if (c.saying === 'musicOn') { music(c.act !== 'off' && !c.refused); continue }
+    if (c.saying === 'dimmer') { add({ do: 'bright', zone: zone ?? 3, by: -3 }, 'Dimmer' + at); continue }
+    if (c.saying === 'brighter') { add({ do: 'bright', zone: zone ?? 3, by: 3 }, 'Brighter' + at); continue }
+
+    // "turn off the blue light", "party mode off": no wish for blue, nor for a party
+    if (c.act === 'off' && list.length === 1 && c.colours.length + c.ideas.length + c.looks.length === 1 && !c.effects.length && c.things.every((t) => t === 'lights')) {
+      if (c.colours.length || c.things.length) putOut()
+      else add({ do: 'undo' }, 'Back to the look before')
+      continue
+    }
 
     if (c.looks.length) {
       const l = c.looks[0]
@@ -347,31 +407,40 @@ function mean(list, ctx) {
     }
 
     if (c.effects.length) {
-      if (c.act === 'off' || c.act === 'stop') { add({ do: 'still' }, 'Still again'); continue }
+      if (over) { add({ do: 'still' }, 'Still again'); continue }
       const [family, index, words] = EFFECTS[c.effects[0]]
       add({ do: 'effect', family, index, name: cap(words.split('|')[0].trim()) }, cap(c.effects[0]))
       continue
     }
-    if (thing('drift')) { add({ do: 'drift', on: !['off', 'stop'].includes(c.act) }, ['off', 'stop'].includes(c.act) ? 'Drift stopped' : 'Drifting'); continue }
-    if (thing('afterglow') && c.act !== 'off') { add({ do: 'afterglow' }, 'Afterglow'); continue }
-    if (thing('music') && !['up', 'down', 'max', 'min'].includes(c.act)) {
-      const on = !['off', 'stop'].includes(c.act)
-      add({ do: 'music', on }, on ? 'The lights follow the music' : 'Music Sync off')
+    const off = over || c.refused
+    if (c.saying === 'surprise') {
+      if (c.refused) add({ do: 'nothing' }, 'Left as it is')
+      else add({ do: 'surprise', zone: zone ?? 3 }) // act.js tells which look it was
       continue
     }
-    if (thing('listen')) { add(['off', 'stop'].includes(c.act) ? { do: 'still' } : { do: 'listen' }, ['off', 'stop'].includes(c.act) ? 'Still again' : 'The lights are listening'); continue }
+    if (thing('drift')) { add({ do: 'drift', on: !off }, off ? 'Drift stopped' : 'Drifting'); continue }
+    if (thing('afterglow') && !off) { add({ do: 'afterglow' }, 'Afterglow'); continue }
+    if (thing('music') && !['up', 'down', 'max', 'min'].includes(c.act)) { music(!off); continue }
+    if (thing('listen')) { add({ do: off ? 'still' : 'listen' }, off ? 'Still again' : 'The lights are listening'); continue }
+    if (thing('afterglow')) { add({ do: 'nothing' }, 'Left as it is'); continue } // it has a screen of its own to be closed on
 
-    if (c.act === 'off') {
-      if (zone && zone !== 3) add({ do: 'bright', zone, to: 0 }, `Off${at}`)
-      else add({ do: 'power', on: false }, 'Lights off')
+    // "effect band karo" is about the effect, not the light
+    if (c.act === 'stop' || (c.act === 'off' && c.moving && !zone && !thing('lights'))) { add({ do: 'still' }, 'Still again'); continue }
+    if (c.act === 'off') { putOut(); continue }
+    // "light kam hai": they would have it otherwise
+    const act = (c.isSo && { up: 'down', down: 'up', min: 'up' }[c.act]) || c.act
+    const pace = { faster: 1, slower: -1, ...(thing('speed') ? { up: 1, down: -1, max: 5, min: -5 } : null) }[act]
+    if (pace) { add({ do: 'speed', by: pace * (c.amount === 4 ? 2 : 1) }, pace > 0 ? 'Faster' : 'Slower'); continue }
+    if (asked && (c.unit || c.act || thing('brightness') || thing('lights') || c.half || c.sets)) { add({ do: 'bright', zone: zone ?? 3, to: level }, `Brightness ${level}${at}`); continue }
+    if (act === 'max' || act === 'min') { add({ do: 'bright', zone: zone ?? 3, to: act === 'max' ? 9 : 1 }, (act === 'max' ? 'Full brightness' : 'As dim as it goes') + at); continue }
+    if (act === 'up' || act === 'down') { add({ do: 'bright', zone: zone ?? 3, by: act === 'up' ? step : -step }, (act === 'up' ? 'Brighter' : 'Dimmer') + at); continue }
+    if (c.act === 'on') {
+      // after "turn off the back lights" they have no brightness to come back with
+      const dark = (zone && zone !== 3 ? [zone] : [1, 2]).every((z) => zonesNow[z].brightness === 0)
+      add({ do: 'power', on: true }, dark ? `Lights on${at}` : 'Lights on')
+      if (dark) add({ do: 'bright', zone: zone ?? 3, to: 5 })
       continue
     }
-    if (c.act === 'stop') { add({ do: 'still' }, 'Still again'); continue }
-    if (c.act === 'faster' || c.act === 'slower') { add({ do: 'speed', by: (c.act === 'faster' ? 1 : -1) * (c.amount === 4 ? 2 : 1) }, cap(c.act)); continue }
-    if (asked && (c.unit || c.act || thing('brightness') || thing('lights') || c.half)) { add({ do: 'bright', zone: zone ?? 3, to: level }, `Brightness ${level}${at}`); continue }
-    if (c.act === 'max' || c.act === 'min') { add({ do: 'bright', zone: zone ?? 3, to: c.act === 'max' ? 9 : 1 }, (c.act === 'max' ? 'Full brightness' : 'As dim as it goes') + at); continue }
-    if (c.act === 'up' || c.act === 'down') { add({ do: 'bright', zone: zone ?? 3, by: c.act === 'up' ? step : -step }, (c.act === 'up' ? 'Brighter' : 'Dimmer') + at); continue }
-    if (c.act === 'on') { add({ do: 'power', on: true }, 'Lights on'); continue }
 
     // "a bit more", "the back too": more of what was just done
     const was = ctx.last
@@ -381,10 +450,11 @@ function mean(list, ctx) {
   return { did, say: say.join(' · ') }
 }
 
-/** A brightness the way people say one: "5", "level 7", "50 percent", "half". */
+/** A brightness the way people say one: "5", "level 7", "50 percent", "half". "10" is all of it, but not in "level 10 percent", nor in "dim it to 10". */
 function levelOf(c) {
   if (c.half) return 5
-  if (c.unit === 'percent' || c.number > 9) return clamp((Math.min(100, c.number) / 100) * 9)
+  const most = c.percent || (c.act === 'down' && !c.isSo) ? 9 : 10
+  if (c.unit === 'percent' || c.number > most) return clamp((Math.min(100, c.number) / 100) * 9)
   return clamp(c.number)
 }
 

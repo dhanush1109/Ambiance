@@ -840,10 +840,15 @@ Tap, speak, done, in English or Hindi, on the phone, without internet.
   sound to the **on-device** recogniser. The other one refuses an app that is not in front on the phone
   (error 9), as in the car. It is woken only when speech begins: it takes a pause before it for the end.
 - `understand.js` is pure: words in `words.js` (English, Hindi script, Hinglish), rules for "not", "a bit more",
-  "the back too". It takes all the recogniser's guesses and uses the one that makes sense. When one language
-  makes none, the same recording is read in the other. `test/voice.test.js` is a table of 300 phrases:
-  add yours there first.
-- `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect.
+  "the back too", and for telling how it is ("light kam hai") from how it should be ("light kam karo"). It takes all
+  the recogniser's guesses and uses the one that makes sense. When one language makes none, the same recording is
+  read in the other. `test/voice.test.js` is a table of 400 phrases: add yours there first.
+- `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect. "Surprise me" is a
+  ready-made look other than the one there is; a test hands it its own way of drawing one.
+- **Both sides read the same.** The phone's screens do all this in Kotlin (`Understanding.kt`, `Words.kt`, `Act.kt`), the
+  car's screen here. A word or a rule goes into both, then `node scripts/voice-fixture.mjs` (what the page makes of
+  some ten thousand wishes, for `UnderstandingTest` to compare) and `node scripts/car-catalog.mjs` (the words for the
+  car's own voice button, `Wish.kt`).
 
 - **Listening as it opens in the car** (`carListens`, off by default): opened on the car screen, by hand or with
   "Hey Google, open Ambiance", the page listens for one wish with no tap. Google's own voice button cannot be used:

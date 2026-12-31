@@ -283,11 +283,12 @@ async function settle(r) {
 async function perform(r) {
   missed = null
   try {
-    await act(r.did)
+    const told = await act(r.did)
     last = remember(r.did)
     haptics.success()
-    put({ phase: 'done', failed: false, reply: r.say })
-    if (isCarShell()) carCall('say', r.say)
+    const reply = [told, r.say].filter(Boolean).join(' · ')
+    put({ phase: 'done', failed: false, reply })
+    if (isCarShell()) carCall('say', reply)
     closeSoon(DONE_MS)
   } catch (err) {
     haptics.error()
@@ -305,7 +306,7 @@ function closeSoon(ms) {
 export function pick(choice) {
   const text = voice().text
   perform(choice).then(() => {
-    if (text && !choice.did.some((d) => ['undo', 'nothing', 'help', 'music', 'power'].includes(d.do))) {
+    if (text && !choice.did.some((d) => ['undo', 'nothing', 'help', 'music', 'power', 'surprise'].includes(d.do))) {
       usePhrasesStore.getState().teach(text, { ...lookNow(), at: 0 })
     }
   })

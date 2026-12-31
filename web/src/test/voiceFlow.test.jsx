@@ -115,6 +115,28 @@ describe('telling the lights', () => {
     expect(light.getState().zones[1].hex).toBe('#1c55ff')
   })
 
+  it('surprises with a ready-made look, and says which', async () => {
+    const chance = vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    await speak({ 'en-IN': ['surprise me'] })
+    expect(sheet()).toContain('Midnight Ink')
+    expect(light.getState().activeMoodId).toBe('midnight-ink')
+    await speak({ 'en-IN': ['surprise me'] })
+    expect(sheet()).toContain('Ash Rose') // the one before it in the list: Midnight Ink is there, and Clear Cabin is for finding things
+    chance.mockRestore()
+
+    const { act } = await import('../voice/act')
+    const offered = []
+    const first = (looks) => { offered.push(looks.map((m) => m.id)); return looks[0] }
+    const surprise = async (zone) => { let told; await rtl.act(async () => { told = await act([{ do: 'surprise', zone }], first) }); return told }
+    expect(await surprise(3)).toBe('Ember Drift')
+    const { hex } = light.getState().zones[1]
+    expect(await surprise(2)).toBe('Copper Lounge')
+    expect(light.getState().zones[1].hex).toBe(hex)
+    expect(offered[1]).toHaveLength(12)
+    expect(offered.flat()).not.toContain('clear-cabin')
+    expect(offered[1]).not.toContain('ember-drift')
+  })
+
   it('does nothing with other talk', async () => {
     await speak({ 'en-IN': ['call my brother about the red car'], 'hi-IN': ['कॉल माय ब्रदर'] })
     expect(native.sent).toEqual([])

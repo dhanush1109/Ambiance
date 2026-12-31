@@ -1,5 +1,5 @@
 import { controller } from '../services/controller'
-import { adopt, choose, lookBefore } from '../services/chosenLook'
+import { adopt, choose, lookBefore, lookNow } from '../services/chosenLook'
 import { startDrift } from '../services/cabin'
 import { openAfterglow, startMusicSync, stopMusicSync } from '../services/musicSync'
 import { ambient } from '../engine/ambientEngine'
@@ -78,7 +78,27 @@ function show(look) {
   choose()
 }
 
-export async function act(did) {
+const any = (list) => list[Math.floor(Math.random() * list.length)]
+
+/** A ready-made look, and not the one there is. Not the bright white one either: that is for finding things. */
+function surprise(d, draw) {
+  const { moodId } = lookNow()
+  const m = draw(MOODS.filter((x) => x.id !== moodId && x.id !== 'clear-cabin'))
+  controller.applyMood(m, { zone: d.zone ?? 3 })
+  return m.name
+}
+
+/**
+ * @param {object[]} did
+ * @param {(looks: object[]) => object} [draw]  picks the look for "surprise me"
+ * @returns {Promise<string>} what only the doing tells: which look the surprise was. Otherwise nothing.
+ */
+export async function act(did, draw = any) {
+  const told = []
   // a colour for one part must not be repainted by a sheet of others: in the order they were said
-  for (const d of did) await ACTIONS[d.do]?.(d)
+  for (const d of did) {
+    if (d.do === 'surprise') told.push(surprise(d, draw))
+    else await ACTIONS[d.do]?.(d)
+  }
+  return told.join(' · ')
 }

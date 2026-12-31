@@ -36,6 +36,7 @@ class ActTest {
         assertEquals("Brightness 3: FRONT 3, FEET 3", say("brightness 3"))
         assertEquals("dimmer is never off", "Dimmer: FRONT 1, FEET 1", say("much dimmer"))
         assertEquals("Off, handles & feet: FEET 0", say("turn off the back lights"))
+        assertEquals("and they come back", "Lights on, handles & feet: on, FEET 5", say("turn on the back lights"))
         hands.scene = hands.scene.copy(front = Light("#112233", 8))
         assertEquals("nor more than there is", "Brighter, front: FRONT 9", say("front brighter"))
     }

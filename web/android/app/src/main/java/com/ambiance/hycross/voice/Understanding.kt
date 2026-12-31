@@ -18,8 +18,8 @@ import kotlin.math.sign
  * colour in it ("call my brother about the red car") does nothing.
  *
  * This is web/src/voice/understand.js, rule for rule and under the same names, because the car's screen is still the page
- * and must take the same words the same way. UnderstandingTest compares the two on some thousands of wishes. Only here:
- * "surprise me"; that "no music" does not start the music ([Clause.refused]); and that "afterglow off" is not "lights off".
+ * and must take the same words the same way: what changes here changes there. UnderstandingTest compares the two on some
+ * thousands of wishes.
  *
  * Regular expressions are kept to what a plain JVM, Android and JavaScript read alike: on Android \w, \d and \b take in
  * Hindi letters and digits, elsewhere they do not.
@@ -118,7 +118,7 @@ object Understanding {
         numbers.forEachIndexed { i, w -> add(w) { copy(number = number ?: i.toDouble()) } }
         val tens = listOf(
             100 to "hundred | sau | सौ", 50 to "fifty | pachas | पचास", 70 to "seventy", 80 to "eighty", 30 to "thirty", 20 to "twenty",
-            10 to "ten | das | दस",
+            10 to "ten | das | दस | टेन",
         )
         for ((n, w) in tens) add(w) { copy(number = number ?: n.toDouble()) }
         for ((id, name) in Words.MOODS) add(name) { copy(mood = mood ?: id) }
@@ -129,11 +129,6 @@ object Understanding {
             if (first !in words) add(first) { copy(mood = id) }
         }
         return words
-    }
-
-    /** What the page does not know: known when said as it is written, and nothing is ever taken for it. */
-    private val ours: Map<String, Senses> by lazy {
-        Words.SURPRISE.split('|').associate { normalise(it) to Senses(saying = Saying.SURPRISE) }
     }
 
     /** How many letters differ, up to [max] and one more for anything over it; two swapped neighbours count as one. */
@@ -160,11 +155,13 @@ object Understanding {
         words.filter { (w, senses) -> ' ' !in w && !senses.filler && w.length >= 3 }.toList().groupBy { (w, _) -> isHindi(w) }
     }
 
+    private val others by lazy { Words.OTHER.split('|').map(::normalise).toSet() }
+
     private class Near(val far: Int, val word: String, val senses: Senses)
 
     /** The nearest known single words to one that is not known. */
     private fun near(word: String, max: Int): List<Near> {
-        if (max == 0) return emptyList()
+        if (max == 0 || word in others) return emptyList()
         val out = ArrayList<Near>()
         for ((w, senses) in single.getValue(isHindi(word))) {
             val d = distance(word, w, max)
@@ -196,7 +193,7 @@ object Understanding {
             var hit: Token? = null
             for (n in min(max(longest, 6), all.size - i) downTo 1) {
                 val phrase = all.subList(i, i + n).joinToString(" ")
-                val senses = words[phrase] ?: ours[phrase]
+                val senses = words[phrase]
                 // the owner's own names for looks come before anything else they may mean
                 if (phrase in own && !(n == 1 && senses?.filler == true)) hit = Token((senses ?: Senses()).copy(saved = own[phrase]), phrase, n)
                 else if (senses != null) hit = Token(senses, phrase, n)
@@ -236,13 +233,22 @@ object Understanding {
         var amount = 0
         var number: Double? = null
         var unit: Scale? = null
+        /** It was said, before or after another unit: "level 10 percent". */
+        var percent = false
         var half = false
         var more = false
         var also = false
         val notColours = ArrayList<String>()
         val notIdeas = ArrayList<String>()
         var notAct = false
+        /** "No music": what was named is to end. */
         var refused = false
+        /** [act] is how it is, and not how it should be. */
+        var isSo = false
+        /** It names moving light: an effect, an animation. */
+        var moving = false
+        /** [number] is what something is to be set to. */
+        var sets = false
         var flashing = false
         var saying: Saying? = null
         val designs = ArrayList<String>()
@@ -259,13 +265,26 @@ object Understanding {
     /** These Hindi ones come before, too: "बिना लाल". */
     private val NOT_FIRST = setOf("mat", "मत", "बिना", "bina")
     private val PERCENT = listOf("perc", "per c", "प्रति", "पर")
+    /** Told not to, these end. */
     private val SWITCHED = setOf(Thing.MUSIC, Thing.LISTEN, Thing.DRIFT, Thing.AFTERGLOW)
 
+    /** How it is, and not how it should be: "light kam hai", "kam lag rahi hai" by what follows the word ... */
+    private val IT_IS = Regex("^(?:(?:lag|aa|ho|लग|आ|हो) (?:raha|rahi|rahe|रहा|रही|रहे) )?(?:hai|hain|है|हैं)(?: |$)")
+    /** ... and "the light is very dim" by what leads up to it. */
+    private val IS_IT = Regex("(?:^| )(?:its|is|are)(?: (?:so|very|really|quite|still|a bit|a little))* (?:very )?(?:dark|dim|bright)$")
+    private val MUCH = "bahut | bohot | zyada | jyada | बहुत | ज्यादा".split(" | ")
+    /** What puts a number to use ("10 kar do", "set it to 4"), and what it may be the number of ("make it two colours"). */
+    private val SETS = "set | make | put | kar | karo | kardo | karna | kijiye | rakho | rakh | कर | करो | करदो | करना | कीजिए | रखो | रख".split(" | ")
+    private val COUNTED = "colour | colours | color | colors | tone | mood | mode | look | time | effect | effects | rang | रंग | कलर | मूड | मोड".split(" | ")
+    private val MOVING = "effect | effects | animation | pattern | इफेक्ट | एनिमेशन".split(" | ")
+
     private fun clauses(tokens: List<Token>): MutableList<Clause> {
+        val texts = tokens.map { it.text }
+        fun itIs(i: Int) = IT_IS.containsMatchIn(texts.drop(i + 1).joinToString(" "))
+        fun isSo(i: Int) = itIs(i) || IS_IT.containsMatchIn(texts.take(i + 1).joinToString(" "))
         // English puts "not" before, Hindi after: "not green", "हरा नहीं"
         val negated = HashSet<Int>()
-        // "no music", "गाने के साथ मत चलाओ". The page knows no "not" for what is switched: it switches it on, and for
-        // "red and no music" it takes the red away
+        // "no music", "गाने के साथ मत चलाओ"
         val refused = HashSet<Int>()
         tokens.forEachIndexed { i, t ->
             if (!t.senses.not) return@forEachIndexed
@@ -286,6 +305,11 @@ object Understanding {
                 break
             }
         }
+        // "too blue", "bahut neela hai": there is more of it than they like
+        tokens.forEachIndexed { i, t ->
+            val much = texts.getOrNull(i - 1)
+            if (t.senses.colour != null && (much == "too" || much in MUCH && itIs(i))) negated += i
+        }
 
         val out = arrayListOf(Clause())
         fun next() {
@@ -300,6 +324,7 @@ object Understanding {
         tokens.forEachIndexed { i, t ->
             val s = t.senses
             var c = out.last()
+            if (t.text in MOVING) c.moving = true
             when {
                 s.and && !s.more -> if (c.hasWish) next()
                 s.not -> {}
@@ -329,14 +354,21 @@ object Understanding {
                 s.flashing -> c.flashing = true
                 s.act != null -> when {
                     i in negated -> c.notAct = true
-                    c.act == null || c.act == Verb.ON || s.act == Verb.UNDO || s.act == Verb.OFF || s.act == Verb.MAX || s.act == Verb.MIN -> c.act = s.act
+                    c.act == null || c.act == Verb.ON || s.act == Verb.UNDO || s.act == Verb.OFF || s.act == Verb.MAX || s.act == Verb.MIN -> {
+                        c.act = s.act
+                        c.isSo = isSo(i)
+                    }
                 }
                 s.thing != null -> {
                     c.things += s.thing
                     if (i in refused) c.refused = true
                 }
                 s.number != null && !(s.filler && !countsLevels) -> c.number = s.number
-                s.unit -> c.unit = c.unit ?: if (PERCENT.any { it in t.text }) Scale.PERCENT else Scale.LEVEL
+                s.unit -> {
+                    val percent = PERCENT.any { it in t.text }
+                    if (percent) c.percent = true
+                    c.unit = c.unit ?: if (percent) Scale.PERCENT else Scale.LEVEL
+                }
                 s.half -> c.half = true
                 s.also -> c.also = true
                 s.more -> {
@@ -346,6 +378,9 @@ object Understanding {
                 s.amount != null -> c.amount = max(c.amount, s.amount)
             }
         }
+        // "10 kar do", "set it to 4", "aage 5 karo": how bright, when there is nothing else it could be the number of
+        val sets = texts.any { it in SETS } && tokens.all { t -> t.senses.run { number != null || zone != null || (filler && t.text !in COUNTED) } }
+        if (sets) for (c in out) c.sets = true
         return out.filterTo(ArrayList()) { it.saysAnything }
     }
 
@@ -439,16 +474,17 @@ object Understanding {
             val used = list.filter { it !== bare[0] && it.isPainted }.flatMap { it.zones }
             if (used.size == 1 && used[0] != Part.ALL) bare[0].zones += if (used[0] == Part.FRONT) Part.FEET else Part.FRONT
         }
-        return Meant().apply { for (c in list) mean(c, ctx) }
+        return Meant().apply { for (c in list) mean(c, ctx, alone = list.size == 1) }
     }
 
-    private fun Meant.mean(c: Clause, ctx: WishContext) {
+    private fun Meant.mean(c: Clause, ctx: WishContext, alone: Boolean) {
         val zone = if (c.zones.size > 1) Part.ALL else c.zones.firstOrNull()
         val all = zone ?: Part.ALL
         val at = if (all == Part.ALL) "" else ", ${all.spoken}"
         val step = if (c.amount != 0) c.amount else 2
         val over = c.act == Verb.OFF || c.act == Verb.STOP
         fun music(on: Boolean) = add(Action.Music(on), if (on) "The lights follow the music" else "Music Sync off")
+        fun putOut() = if (all == Part.ALL) add(Action.Power(false), "Lights off") else add(Action.Bright(all, to = 0), "Off$at")
 
         when {
             c.notAct -> return add(Action.None, "Left as it is")
@@ -460,6 +496,12 @@ object Understanding {
             c.saying == Saying.MUSIC_ON -> return music(c.act != Verb.OFF && !c.refused)
             c.saying == Saying.DIMMER -> return add(Action.Bright(all, by = -3), "Dimmer$at")
             c.saying == Saying.BRIGHTER -> return add(Action.Bright(all, by = 3), "Brighter$at")
+        }
+
+        // "turn off the blue light", "party mode off": no wish for blue, nor for a party
+        val one = alone && c.colours.size + c.ideas.size + c.looks.size == 1 && c.effects.isEmpty() && c.things.all { it == Thing.LIGHTS }
+        if (one && c.act == Verb.OFF) {
+            return if (c.colours.isNotEmpty() || c.things.isNotEmpty()) putOut() else add(Action.Undo, "Back to the look before")
         }
 
         c.looks.firstOrNull()?.let {
@@ -537,19 +579,42 @@ object Understanding {
         if (Thing.LISTEN in c.things) return if (off) add(Action.Still, "Still again") else add(Action.Run(Effect.LISTEN), "The lights are listening")
         if (Thing.AFTERGLOW in c.things) return add(Action.None, "Left as it is") // it has a screen of its own to be closed on
 
+        // "light kam hai": they would have it otherwise
+        val act = if (!c.isSo) c.act else when (c.act) {
+            Verb.UP -> Verb.DOWN
+            Verb.DOWN, Verb.MIN -> Verb.UP
+            else -> c.act
+        }
+        val pace = when {
+            act == Verb.FASTER -> 1
+            act == Verb.SLOWER -> -1
+            Thing.SPEED !in c.things -> 0
+            else -> when (act) {
+                Verb.UP -> 1
+                Verb.DOWN -> -1
+                Verb.MAX -> 5
+                Verb.MIN -> -5
+                else -> 0
+            }
+        }
         when {
-            c.act == Verb.OFF && zone != null && zone != Part.ALL -> return add(Action.Bright(zone, to = 0), "Off$at")
-            c.act == Verb.OFF -> return add(Action.Power(false), "Lights off")
-            c.act == Verb.STOP -> return add(Action.Still, "Still again")
-            c.act == Verb.FASTER -> return add(Action.Speed(if (c.amount == 4) 2 else 1), "Faster")
-            c.act == Verb.SLOWER -> return add(Action.Speed(if (c.amount == 4) -2 else -1), "Slower")
-            level != null && (c.unit != null || c.act != null || Thing.BRIGHTNESS in c.things || Thing.LIGHTS in c.things || c.half) ->
+            // "effect band karo" is about the effect, not the light
+            c.act == Verb.STOP || c.act == Verb.OFF && c.moving && zone == null && Thing.LIGHTS !in c.things -> return add(Action.Still, "Still again")
+            c.act == Verb.OFF -> return putOut()
+            pace != 0 -> return add(Action.Speed(if (c.amount == 4) pace * 2 else pace), if (pace > 0) "Faster" else "Slower")
+            level != null && (c.unit != null || c.act != null || Thing.BRIGHTNESS in c.things || Thing.LIGHTS in c.things || c.half || c.sets) ->
                 return add(Action.Bright(all, to = level), "Brightness $level$at")
-            c.act == Verb.MAX -> return add(Action.Bright(all, to = 9), "Full brightness$at")
-            c.act == Verb.MIN -> return add(Action.Bright(all, to = 1), "As dim as it goes$at")
-            c.act == Verb.UP -> return add(Action.Bright(all, by = step), "Brighter$at")
-            c.act == Verb.DOWN -> return add(Action.Bright(all, by = -step), "Dimmer$at")
-            c.act == Verb.ON -> return add(Action.Power(true), "Lights on")
+            act == Verb.MAX -> return add(Action.Bright(all, to = 9), "Full brightness$at")
+            act == Verb.MIN -> return add(Action.Bright(all, to = 1), "As dim as it goes$at")
+            act == Verb.UP -> return add(Action.Bright(all, by = step), "Brighter$at")
+            act == Verb.DOWN -> return add(Action.Bright(all, by = -step), "Dimmer$at")
+            act == Verb.ON -> {
+                // after "turn off the back lights" they have no brightness to come back with
+                val dark = all.each.all { ctx.now?.light(it)?.level == 0 }
+                add(Action.Power(true), if (dark) "Lights on$at" else "Lights on")
+                if (dark) add(Action.Bright(all, to = 5))
+                return
+            }
         }
 
         // "a bit more", "the back too": more of what was just done
@@ -560,11 +625,12 @@ object Understanding {
         }
     }
 
-    /** A brightness the way people say one: "5", "level 7", "50 percent", "half". */
+    /** A brightness the way people say one: "5", "level 7", "50 percent", "half". "10" is all of it, but not in "level 10 percent", nor in "dim it to 10". */
     private fun levelOf(c: Clause): Int {
         val n = c.number
         if (c.half || n == null) return 5
-        if (c.unit == Scale.PERCENT || n > 9) return clamp(min(100.0, n) / 100 * 9)
+        val most = if (c.percent || c.act == Verb.DOWN && !c.isSo) 9 else 10
+        if (c.unit == Scale.PERCENT || n > most) return clamp(min(100.0, n) / 100 * 9)
         return clamp(n)
     }
 

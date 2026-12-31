@@ -64,7 +64,7 @@ class UnderstandingTest {
         is Action.Undo -> "undo"
         is Action.None -> "nothing"
         is Action.Help -> "help"
-        is Action.Surprise -> "surprise"
+        is Action.Surprise -> "surprise ${part.zone}"
     }
 
     private fun does(text: String, ctx: WishContext = contexts[1]) = Understanding.understand(text, ctx).let { if (it.sure >= Understanding.SURE) it.did.line() else "?" }
@@ -93,6 +93,7 @@ class UnderstandingTest {
         assertEquals(words.getString("AND"), Words.AND)
         assertEquals(words.getString("FILLER"), Words.FILLER)
         assertEquals(words.getString("FLASHING"), Words.FLASHING)
+        assertEquals(words.getString("OTHER"), Words.OTHER)
         val moods = page.getJSONObject("moods")
         assertEquals(moods.keys().asSequence().associateWith { moods.getString(it) }, Words.MOODS)
     }
@@ -107,24 +108,9 @@ class UnderstandingTest {
         }
     }
 
-    private fun List<String>.say(words: String) = any { s -> words.split('|').any { " ${Understanding.normalise(it)} " in " ${Understanding.normalise(s)} " } }
-
-    /**
-     * Where the page has it wrong: a "not" near something that is switched ("no music" starts it, "red and no music" takes the
-     * red away), and "afterglow off" puts the lights out. [neverStartsWhatItIsToldNotTo] has what is right.
-     */
-    private fun pageMayBeWrong(said: List<String>, page: String): Boolean {
-        fun things(vararg t: Thing) = t.joinToString("|") { Words.THINGS.getValue(it) }
-        val switched = things(Thing.MUSIC, Thing.LISTEN, Thing.DRIFT, Thing.AFTERGLOW) + "|" + Words.SAYINGS.getValue(Saying.MUSIC_ON)
-        val ends = Words.ACTS.getValue(Verb.OFF) + "|" + Words.ACTS.getValue(Verb.STOP)
-        return said.say(Words.NOT) && (said.say(switched) || listOf("music on", "listen", "drift on", "afterglow").any { it in page }) ||
-            said.say(ends) && said.say(things(Thing.AFTERGLOW))
-    }
-
     @Test
     fun takesEveryWishAsThePageDoes() {
         val other = ArrayList<String>()
-        var wrong = 0
         val cases = rows("cases")
         for (c in cases) {
             val said = c.get(1).let { if (it is JSONArray) it.texts() else listOf(it as String) }
@@ -132,15 +118,14 @@ class UnderstandingTest {
             val choices = c.optJSONArray(5) ?: JSONArray()
             val theirs = listOf(c.getDouble(2), c.getString(3), c.getString(4), List(choices.length()) { choices.getJSONArray(it).texts() })
             val ours = listOf(r.sure, r.say, r.did.line(), r.choices.map { listOf(it.say, it.did.line()) })
-            if (ours == theirs) continue
-            if (pageMayBeWrong(said, "$theirs")) wrong++ else other += "$said in ${c.getInt(0)}\n  page: $theirs\n  here: $ours"
+            if (ours != theirs) other += "$said in ${c.getInt(0)}\n  page: $theirs\n  here: $ours"
         }
-        println("${cases.size} wishes, ${other.size} differ, and $wrong where the page is wrong")
+        println("${cases.size} wishes, ${other.size} differ")
+        assertTrue("${cases.size} wishes", cases.size > 9_000)
         assertEquals("${other.size} of ${cases.size} differ:\n${other.take(20).joinToString("\n")}\n", 0, other.size)
-        assertTrue("those are few: $wrong", wrong in 1..cases.size / 50)
     }
 
-    // ------------------------------------------------------------- only here
+    // ------------------------------------- what the page's test/voice.test.js says of it, too
 
     @Test
     fun neverStartsWhatItIsToldNotTo() {
@@ -164,6 +149,69 @@ class UnderstandingTest {
         assertEquals("a wish is no surprise", "colour 3 #1c55ff - blue", does("surprise me with something blue"))
         assertEquals("nothing", does("don't surprise me"))
         assertEquals("?", does("my brother has a surprise party tomorrow evening"))
+        for (p in listOf("change the colour", "colour change karo", "rang badlo", "रंग बदल दो")) assertEquals(p, "surprise 3", does(p))
+        assertEquals("nothing", does("dont change the colour"))
+    }
+
+    private fun all(does: String, vararg said: String) {
+        for (p in said) assertEquals(p, does, does(p))
+    }
+
+    @Test
+    fun knowsTheWordsOfEverydayWishes() {
+        all("colour 3 #1230a8 - navy", "navy blue", "navy blue kar do", "dark blue", "गहरा नीला")
+        all("colour 3 #ff1a2e 3 red", "gehra laal", "गहरा लाल", "gehri laal light")
+        assertEquals("colour 3 #ff1a2e 3 red", does("deep red", contexts[0])) // elsewhere the owner has a look called "Red"
+        all("colour 2 #1c55ff - blue", "door handles blue", "darwaze ke handle neele karo", "दरवाजे के हैंडल नीले")
+        all("power off", "लाइटें बंद करो", "dono band karo", "bilkul band kar do")
+        all("colour 1 #b5501a 2 sleep + colour 2 #3a1530 1 sleep", "नींद आ रही है", "neend aa rahi hai")
+        all("colour 3 #ff4fa5 - pink", "hot pink", "baby pink")
+        all("colour 3 #ffa07a - peach", "rose gold")
+        all("colour 1 #ff1a2e - red + colour 2 #1c55ff - blue", "both red and blue")
+        all("music on", "gaane ke hisaab se chalao", "गाना बजाओ")
+        all("colour 1 #ff9a4a 5 warm + colour 2 #b5471a 3 warm", "thand lag rahi hai", "i am cold")
+    }
+
+    @Test
+    fun tenIsAllOfIt() {
+        all("bright 3 to 9", "brightness 10", "brightness ten", "level 10", "10 kar do", "दस कर दो", "set it to 10", "100 kar do")
+        all("bright 3 to 1", "brightness 10 percent", "10%", "brightness level 10 percent", "brightness 12", "dim it to 10")
+        all("bright 3 to 5", "5 kar do", "make it 5", "brightness 50")
+        all("bright 1 to 5 + bright 2 to 3", "aage 5 peeche 3 karo")
+        all("?", "make it two colours", "set the mood for two", "speed 5 karo", "ek do teen")
+    }
+
+    @Test
+    fun tellsHowItIsFromHowItShouldBe() {
+        all("bright 3 by 2", "light kam hai", "roshni kam lag rahi hai", "लाइट कम है", "it is dark in here", "the light is dim", "अंधेरा हो रहा है")
+        all("bright 3 by -2", "light zyada hai", "roshni zyada hai kam karo", "लाइट ज्यादा है", "its so bright", "light kam karni hai", "make it darker")
+        all("bright 3 by -3", "not so bright", "itna tez nahi")
+        all("colour 1 #ff1fb0 9 party + colour 2 #2b3cff 7 party + bright 3 by -3", "party but not too bright")
+        assertTrue("less of the blue", does("its too blue").startsWith("colour 2 #") && does("bahut neela hai") == does("its too blue"))
+    }
+
+    @Test
+    fun endsWhatIsNamedAndDoesNotStartIt() {
+        all("undo", "party mode off", "party mode band karo", "velvet hour off")
+        all("power off", "turn off the blue light", "neeli light band karo", "party lights off")
+        all("still", "effect band karo", "turn off the animation")
+        all("speed -1", "speed kam karo", "स्पीड कम करो")
+        all("speed 1", "speed badhao", "increase the speed")
+        all("bright 2 to 0", "turn off the blue at the back")
+    }
+
+    @Test
+    fun bringsBackThePartThatWasTurnedOff() {
+        val now = contexts[1].now!!
+        val dark = WishContext(now.copy(feet = now.feet.copy(level = 0)))
+        assertEquals("power on + bright 2 to 5", does("turn on the back lights", dark))
+        assertEquals("the back is off because someone wanted that", "power on", does("lights on", dark))
+        assertEquals("power on", does("turn on the back lights"))
+    }
+
+    @Test
+    fun leavesOtherTalkAlone() {
+        all("?", "turn right", "bhook lag rahi hai", "pyaas lag rahi hai", "प्यास लग रही है", "kaise ho", "chalo", "खाना लगा दो")
     }
 
     // ------------------------------------------------- one wish after another

@@ -351,11 +351,11 @@ class VoiceSessionTest {
 
     @Test
     fun remembersOnlyWhatALookCanHoldAndWhatWasDone() = test {
-        speak("something else", "कुछ और बात")
+        speak("the usual one", "कुछ और बात")
         session.pick(Choice(listOf(Action.Bright(Part.ALL, by = -2)), "Dimmer"))
         assertEquals(listOf("FRONT 4", "FEET 3"), hands.told)
         assertNull("dimmer is not the look it led to", kept)
-        speak("something else", "कुछ और बात")
+        speak("the usual one", "कुछ और बात")
         hands.fails = CannotDo("no")
         session.pick(Choice(listOf(Action.Colour(Part.ALL, "#1c55ff")), "Blue"))
         assertTrue(now.failed)
