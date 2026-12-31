@@ -8,5 +8,8 @@
             android:exported="true"
             android:permission="android.permission.DUMP"
             tools:targetApi="28" />
+
+        <!-- tools/car-sim/drive.mjs opens the old page by its name. In a release only Ambiance itself can. -->
+        <activity android:name=".ClassicActivity" android:exported="true" tools:replace="android:exported" />
     </application>
 </manifest>

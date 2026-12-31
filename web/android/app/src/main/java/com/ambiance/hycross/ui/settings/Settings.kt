@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.BuildConfig
 import com.ambiance.hycross.CarInstall
 import com.ambiance.hycross.LightsTile
-import com.ambiance.hycross.MainActivity
+import com.ambiance.hycross.ClassicActivity
 import com.ambiance.hycross.R
 import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
@@ -258,7 +258,7 @@ private fun quickSwitch(ctx: Context, say: (String) -> Unit) {
 
 /** Version 1's page, opened on [tab]. */
 fun classic(ctx: Context, tab: String?) {
-    ctx.startActivity(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.TAB, tab))
+    ctx.startActivity(Intent(ctx, ClassicActivity::class.java).putExtra(ClassicActivity.TAB, tab))
 }
 
 // ------------------------------------------------------------ test my lights --

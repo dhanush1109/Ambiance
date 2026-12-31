@@ -87,8 +87,10 @@ import com.ambiance.hycross.ui.light.LightState
 import com.ambiance.hycross.ui.light.PictureClock
 import com.ambiance.hycross.ui.light.Place
 import com.ambiance.hycross.ui.moods.Moods
+import com.ambiance.hycross.ui.music.GlowBody
 import com.ambiance.hycross.ui.music.Music
 import com.ambiance.hycross.ui.music.SoundCard
+import com.ambiance.hycross.ui.music.glow
 import com.ambiance.hycross.ui.parts.LocalSay
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.Said
@@ -120,6 +122,7 @@ private sealed interface Over {
     data object Settings : Over
     data object Check : Over
     data object Status : Over
+    data object Glow : Over
     data class Look(val look: SavedLook) : Over
 }
 
@@ -147,6 +150,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     val song by remember { Cabin.musicLight.map { it?.copy(frontLevel = 0, feetLevel = 0) }.distinctUntilChanged() }.collectAsState(Cabin.musicLight.value)
     val cols = lights(cabin, catalogue, song)
     val sound by CarSound.state.collectAsState()
+    val glow = glow()
     val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
     val light = remember { LightState() }
     val clock = remember { PictureClock() }
@@ -273,7 +277,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                         }
                         Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp) { show(Over.Look(it)) }
                         Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
-                        Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) { SoundCard(sound, cols) }
+                        Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, glow, { show(Over.Glow) }, follow = { core.music(it) }) { SoundCard(sound, cols) }
                     }
                 } }
             }
@@ -391,6 +395,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             Sheet(over == Over.Status, if (cabin.link == Link.ON) "Your lights are connected" else statusWord(cabin), shut) {
                 StatusBody(cabin, core, allow, test = { show(Over.Check) }, close = shut)
             }
+            Sheet(over == Over.Glow, "How Afterglow looks", shut) { GlowBody(glow, cols) }
             Sheet(voice.open, "", { speech.close() }, dim = 0.18f) { VoiceBody(voice, speech, cols) { microphone { speech.talk() } } }
             Sheet(over is Over.Look, "Your mood", shut) { (last as? Over.Look)?.let { LookBody(it.look, core, shut) } }
 

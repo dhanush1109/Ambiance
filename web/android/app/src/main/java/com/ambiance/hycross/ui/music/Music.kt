@@ -84,7 +84,8 @@ private data class Song(val title: String, val artist: String, val playing: Bool
  */
 @Composable
 fun Music(
-    s: CabinState, core: CabinCore, lights: List<Color>, scroll: ScrollState, resumed: Int, top: Dp, bottom: Dp, follow: (Boolean) -> Unit, sound: @Composable () -> Unit,
+    s: CabinState, core: CabinCore, lights: List<Color>, scroll: ScrollState, resumed: Int, top: Dp, bottom: Dp, glow: Glow, looks: () -> Unit, follow: (Boolean) -> Unit,
+    sound: @Composable () -> Unit,
 ) {
     val ctx = LocalContext.current
     val access = remember(resumed) { MusicSyncBridge.hasAccess(ctx) }
@@ -105,6 +106,8 @@ fun Music(
             }
             Line()
             GoRow("Afterglow", "The words of the song, large, in its own colours.", Icon.Expand) { ctx.startActivity(Intent(ctx, AfterglowActivity::class.java)) }
+            Line()
+            GoRow("How Afterglow looks", glow.words, Icon.Sparkle, go = looks)
         }
         sound()
     }

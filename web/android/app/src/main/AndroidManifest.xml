@@ -21,12 +21,25 @@
             android:screenOrientation="userPortrait"
             android:theme="@style/AppTheme.Ambiance"
             android:windowSoftInputMode="adjustResize">
+            <!-- The quick switch, touched and held -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The icon. Its name has to stay version 1's for ever: the icon on a home screen points to it, and would go with it. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_label"
+            android:targetActivity=".ui.AmbianceActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-        </activity>
+        </activity-alias>
 
         <!-- The lights among the phone's quick switches -->
         <service
@@ -44,7 +57,7 @@
         <!-- Version 1's page, "Classic": the dash cam lives there, and the car's screen shows the same page (car/CarWebHost). -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
-            android:name=".MainActivity"
+            android:name=".ClassicActivity"
             android:label="@string/app_label"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTop"

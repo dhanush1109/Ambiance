@@ -248,18 +248,19 @@ def an_effect_its_speed_and_its_end():
 
 def lights_listen():
     everything()
-    tap('Done'); tap('Effects')
-    # "Music" is a group here and a page below: the upper one, once both are there
-    for _ in range(12):
-        n = [n for n in nodes() if n['name'] == 'Music']
-        if len(n) > 1: break
-        time.sleep(0.5)
-    x, y = middle(min(n, key=lambda n: n['box'][1]))
-    sh(f'input tap {x} {y}'); time.sleep(0.6)
+    tap('Done'); tap('Effects'); tap_still('Listening')
     tap('Let the lights listen')
     shows('listening', listening=True)
     tap('Let the lights listen')
     shows('not any more', listening=False, front='fff4e6')
+
+
+def how_afterglow_looks():
+    home()
+    tap('Music'); tap('How Afterglow looks'); tap_still('Galaxy'); tap('Trip')
+    tap('Close'); sees('Galaxy. In the car: Trip.')
+    tap('How Afterglow looks'); tap_still('Full mix'); tap_still('Music. The words of the song.')
+    tap('Close'); sees('Full mix. In the car: Music.')
 
 
 def keep_rename_and_remove():
@@ -335,7 +336,7 @@ def left_and_opened_again():
 
 
 ALL = [colour_for_each_part, touch_the_car, brightness, a_mood_and_its_balance, off_and_on, an_effect_its_speed_and_its_end, lights_listen,
-       keep_rename_and_remove, chosen_out_of_reach_arrives_later, forgets_all_and_is_told_again, spoken_by_typing, left_and_opened_again]
+       how_afterglow_looks, keep_rename_and_remove, chosen_out_of_reach_arrives_later, forgets_all_and_is_told_again, spoken_by_typing, left_and_opened_again]
 
 if __name__ == '__main__':
     words = sys.argv[1:]

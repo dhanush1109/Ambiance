@@ -3,12 +3,12 @@ package com.ambiance.hycross.cabin
 import android.content.Context
 import android.content.Intent
 import com.ambiance.hycross.MusicSyncBridge
-import com.ambiance.hycross.PageStore
 import com.ambiance.hycross.afterglow.AfterglowActivity
+import com.ambiance.hycross.afterglow.AfterglowDesigns
+import com.ambiance.hycross.afterglow.AfterglowThemes
 import com.ambiance.hycross.ui.stage.Catalogue
 import com.ambiance.hycross.voice.CannotDo
 import com.ambiance.hycross.voice.LightHands
-import org.json.JSONObject
 
 /** What a spoken wish does to the car: the same calls a finger makes ([CabinCore]). */
 class CabinHands(private val app: Context, private val core: CabinCore) : LightHands {
@@ -49,10 +49,6 @@ class CabinHands(private val app: Context, private val core: CabinCore) : LightH
     override fun afterglow() = app.startActivity(Intent(app, AfterglowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     // in the page's own places (web/src/state/afterglowDesignStore.js, afterglowThemeStore.js); an Afterglow on screen follows
-    override fun design(id: String) = keep("ambiance.afterglowDesign", "design", id)
-    override fun theme(id: String) = keep("ambiance.afterglowTheme", "theme", id)
-
-    private fun keep(key: String, name: String, id: String) {
-        PageStore.of(app).edit().putString(key, JSONObject().put("state", JSONObject().put(name, id)).put("version", 1).toString()).apply()
-    }
+    override fun design(id: String) = AfterglowDesigns.choose(app, id)
+    override fun theme(id: String) = AfterglowThemes.choose(app, id)
 }

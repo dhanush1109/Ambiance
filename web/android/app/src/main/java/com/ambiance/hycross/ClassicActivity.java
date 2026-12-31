@@ -13,8 +13,10 @@ import com.getcapacitor.WebViewListener;
 /**
  * "Classic": version 1's page. The new screens (ui/AmbianceActivity) open it for the dash cam, and for who misses the
  * old look. The car's screen shows the same page, without this (car/CarWebHost).
+ *
+ * Until version 2 this was MainActivity. That name now belongs to the icon (AndroidManifest), and must not be used again.
  */
-public class MainActivity extends BridgeActivity {
+public class ClassicActivity extends BridgeActivity {
     /** Which of the page's tabs to open on. */
     public static final String TAB = "tab";
 

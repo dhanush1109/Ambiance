@@ -77,13 +77,15 @@ fun Moods(
     val type = LocalType.current
     val touch = LocalTouch.current
     val say = LocalSay.current
+    // the newest first: what was kept a moment ago is what is looked for
+    val yours = remember(s.looks) { s.looks.asReversed() }
     val moods = remember(favourites) { catalogue.moods.sortedBy { m -> favourites.indexOf(m.id).let { if (it < 0) 99 else it } } }
     val c = s.scene
     val lit = c.power && !s.music
     val kept = s.kept()
     // made on the wheel and not kept: one tap on a mood would lose it
     val mine = lit && kept == null && c.moodId == null && c.effect == null
-    fun offerBack(name: String) { if (mine) say(name, "Undo") { core.take(c) } }
+    fun offerBack(name: String) { if (mine) say(name, "Undo") { core.take(c, s.lit) } }
     clock.Run(!LocalStill.current && s.looks.any { it.effect != null })
     // the entrance is played as the page opens, and not again for what comes back into sight
     var arrived by remember { mutableStateOf(false) }
@@ -107,11 +109,11 @@ fun Moods(
                 }
             }
         }
-        if (s.looks.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+        if (yours.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
             BasicText(
                 "When you like the light, tap the heart. It waits for you here.", Modifier.padding(horizontal = 4.dp).padding(bottom = 6.dp), style = type.label.copy(color = Ink.Mid),
             )
-        } else itemsIndexed(s.looks, key = { _, l -> l.id }) { i, l ->
+        } else itemsIndexed(yours, key = { _, l -> l.id }) { i, l ->
             LookCard(
                 l.name, l.front, l.feet, l.effect, lit && kept?.id == l.id, if (arrived) 99 else i, picture, catalogue, clock, Modifier.animateItem(),
                 more = { touch.click(); more(l) },

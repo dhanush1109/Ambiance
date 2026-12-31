@@ -108,7 +108,7 @@ async function app({ fresh = true } = {}) {
   if (fresh) sh(`run-as ${PKG} rm -f shared_prefs/ambiance_lights.xml`)
   await wait(500)
   sh('input keyevent WAKEUP'); sh('wm dismiss-keyguard')
-  sh(`am start -W -n ${PKG}/com.ambiance.hycross.MainActivity`)
+  sh(`am start -W -n ${PKG}/com.ambiance.hycross.ClassicActivity`)
   await attach()
   await until('Home is up', () => page(`!!document.querySelector('[aria-label="Apply Ember Drift"]')`), 15000)
   await wait(1500) // the saved settings are in
@@ -161,7 +161,7 @@ const SCENARIOS = {
     await controller('nr'); await app(); await until('linked', async () => (await pill()) === 'On')
     await mood('Blush Drive'); await until_shows('Blush Drive', 3000); await wait(600)
     sh(`am force-stop ${PKG}`); ctl('blink'); await until('it lost its power', () => lights().dark, 4000); await wait(2500)
-    sh(`am start -W -n ${PKG}/com.ambiance.hycross.MainActivity`)
+    sh(`am start -W -n ${PKG}/com.ambiance.hycross.ClassicActivity`)
     console.log('    your look again after', await until_shows('Blush Drive', 20000), 'ms')
   },
   /** Bluetooth switched off and on: the page must say so, and the lights come back by themselves. */
@@ -199,7 +199,7 @@ const SCENARIOS = {
     if (m.risesASecond > 3) throw new Error('more than three rises a second')
     ctl('blink'); await until('it lost its power', () => lights().dark, 4000)
     console.log('    the music is back after', await until('the music lights them again', () => { const l = lights(); return l.power && l.front !== 'ffffff' }, 20000), 'ms')
-    sh(`am start -n ${PKG}/com.ambiance.hycross.MainActivity`); await wait(1500); await attach()
+    sh(`am start -n ${PKG}/com.ambiance.hycross.ClassicActivity`); await wait(1500); await attach()
     await mood('Kinetic Red'); console.log('    taken back in', await until_shows('Kinetic Red', 2500), 'ms')
     await wait(4000); if (!shows('Kinetic Red')) throw new Error('something painted over the look')
     if (await musicOn()) throw new Error('Music Sync should be off')
@@ -302,7 +302,7 @@ const nextMorning = async () => {
   await until('its listener runs again', () => sh(`pidof ${PKG} || true`), 20000); await wait(1500)
 }
 const chosen = () => JSON.parse(sh(`run-as ${PKG} cat shared_prefs/CapacitorStorage.xml`).match(/ambiance\.chosen">(.*?)</)[1].replaceAll('&quot;', '"'))
-const openPhone = async () => { sh(`am start -W -n ${PKG}/com.ambiance.hycross.MainActivity`); await attach(); await until('Home is up', () => page(`!!document.querySelector('[aria-label="Apply Ember Drift"]')`), 15000); await wait(1200) }
+const openPhone = async () => { sh(`am start -W -n ${PKG}/com.ambiance.hycross.ClassicActivity`); await attach(); await until('Home is up', () => page(`!!document.querySelector('[aria-label="Apply Ember Drift"]')`), 15000); await wait(1200) }
 /** The brightness of the front as it goes, until [ms] are over. */
 const levelsFor = async (ms) => { const seen = []; const t0 = Date.now(); while (Date.now() - t0 < ms) { const b = lights().bright[0]; if (b !== seen.at(-1)) seen.push(b); await wait(30) } return seen }
 

@@ -41,8 +41,9 @@ voice/                     Understanding (what was meant), Act (doing it), Voice
 sound/                     CarSound is all a screen needs; SoundCore brings the parts together; engine/ and brain/ came from AutoEQ
 ```
 
-- `ui/AmbianceActivity` is what the icon opens. The page of version 1 (`MainActivity`) stays inside as "Classic": it still
+- `ui/AmbianceActivity` is what the icon opens. The page of version 1 (`ClassicActivity`) stays inside as "Classic": it still
   draws the car's screen (Android Auto), and the dash cam. It holds the lights as `CLASSIC`, the new screens as `PHONE`.
+- The icon keeps version 1's name for its screen, `.MainActivity`, as an alias: icons already on a home screen point to it.
 - Same application id and signing key as version 1, so looks, settings and permissions stay. The version code is
   higher, and going back would mean uninstalling, which wipes the looks: back up `shared_prefs` before the first install.
 - `cabin/` is the one source of truth for the screens. It sends through `lights/LightsLink`, and saves in the page's own store

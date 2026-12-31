@@ -1,5 +1,7 @@
 package com.ambiance.hycross.ui
 
+import com.ambiance.hycross.afterglow.AfterglowDesigns
+import com.ambiance.hycross.afterglow.AfterglowThemes
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Effect
 import com.ambiance.hycross.cabin.Light
@@ -8,7 +10,9 @@ import com.ambiance.hycross.ui.effects.inShade
 import com.ambiance.hycross.ui.home.Balance
 import com.ambiance.hycross.ui.home.Colours
 import com.ambiance.hycross.ui.light.LightEngine
+import com.ambiance.hycross.ui.music.Glow
 import com.ambiance.hycross.ui.stage.Catalogue
+import com.ambiance.hycross.voice.Words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,6 +43,14 @@ class LookTest {
             "#a341ff" to "Purple", "#ff3fb4" to "Pink", "#ffffff" to "White", "#fff4e6" to "Warm white", "#ffd9b0" to "Warm white", "#ff2436" to "Red",
             "#d8b34a" to "Gold", "#ffb3c6" to "Pale rose", "#ff8a00" to "Orange", "#b3d9ff" to "Pale blue", "#e8f4ff" to "White",
         )) assertEquals(hex, name, Colours.name(hex))
+    }
+
+    @Test fun everyWayAfterglowCanLookHasAName() {
+        assertEquals("Aurora. In the car: Lyrics & speed.", Glow("aurora", "mix").words)
+        for (d in AfterglowDesigns.IDS) for (t in AfterglowThemes.IDS) assertTrue(Glow(d, t).words.length > 15)
+        // what can be said is what can be chosen
+        assertEquals(AfterglowDesigns.IDS.toSet(), Words.DESIGNS.keys)
+        assertEquals(AfterglowThemes.IDS.toSet(), Words.THEMES.keys + "music")
     }
 
     @Test fun oneSliderKeepsTheBalanceOfAMood() {
