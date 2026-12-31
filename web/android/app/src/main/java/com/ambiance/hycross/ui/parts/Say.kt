@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.ui.glass.glass
+import com.ambiance.hycross.ui.glass.takesTouches
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Motion
 import kotlinx.coroutines.delay
@@ -73,7 +74,7 @@ fun Said(say: Say, modifier: Modifier = Modifier) {
     ) {
         val w = say.last ?: return@AnimatedVisibility
         Row(
-            Modifier.widthIn(max = 380.dp).heightIn(min = 48.dp).glass(24.dp, tint = 0.6f).padding(start = 20.dp, end = if (w.action == null) 20.dp else 8.dp, top = 6.dp, bottom = 6.dp)
+            Modifier.widthIn(max = 380.dp).heightIn(min = 48.dp).takesTouches().glass(24.dp, tint = 0.6f).padding(start = 20.dp, end = if (w.action == null) 20.dp else 8.dp, top = 6.dp, bottom = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,6 +48,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.ambiance.hycross.MusicSyncBridge
 import com.ambiance.hycross.afterglow.AfterglowActivity
 import com.ambiance.hycross.afterglow.NowPlaying
@@ -70,7 +72,6 @@ import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Motion
 import com.ambiance.hycross.ui.theme.Smooth
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** The song, as far as the screen shows it. */
@@ -120,17 +121,15 @@ private fun follows(s: CabinState, song: Song?, access: Boolean): String = when 
     else -> "Looking for your car’s lights. They join in by themselves."
 }
 
+/** What plays, for as long as this page is on a screen someone sees. */
 @Composable
 private fun song(ctx: Context, access: Boolean): Song? {
-    val who = remember { Any() }
-    DisposableEffect(access) {
-        if (access) NowPlaying.hold(ctx, who, true)
-        onDispose { NowPlaying.hold(ctx, who, false) }
-    }
-    val song by produceState<Song?>(null, access) {
-        while (access) {
-            value = NowPlaying.current()?.let { Song(it.title, it.artist, it.playing, it.artId) }
-            delay(400)
+    val life = LocalLifecycleOwner.current.lifecycle
+    val song by produceState<Song?>(null, access, life) {
+        val who = Any()
+        if (access) life.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            NowPlaying.hold(ctx, who, true)
+            try { NowPlaying.song.collect { t -> value = t?.let { Song(it.title, it.artist, it.playing, it.artId) } } } finally { NowPlaying.hold(ctx, who, false) }
         }
     }
     return song

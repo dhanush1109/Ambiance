@@ -1,7 +1,6 @@
 package com.ambiance.hycross.ui.home
 
 import com.ambiance.hycross.cabin.Hues
-import com.ambiance.hycross.cabin.Light
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -98,6 +97,4 @@ class Balance(private val front: Int, private val feet: Int) {
         fun part(of: Int) = if (level == 0) 0 else if (of == 0) 0 else (level * of / shown.toFloat()).roundToInt().coerceIn(1, 9)
         return part(front) to part(feet)
     }
-
-    constructor(front: Light, feet: Light) : this(front.level, feet.level)
 }

@@ -29,6 +29,7 @@ import android.util.Log
 import com.ambiance.hycross.car.CardiFrames
 import com.ambiance.hycross.car.WriteRoutes
 import com.ambiance.hycross.smart.Look
+import com.ambiance.hycross.smart.SmartSettings
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
@@ -578,8 +579,9 @@ object LightsLink {
         pump()
     }
 
+    /** After dark no brighter than light may be that nobody has just asked for. */
     private fun savedLook(): List<Pair<Kind, ByteArray>> = try {
-        app?.let { a -> Look.chosen(a)?.whole(a) }.orEmpty().mapNotNull { f -> LightRules.kindOf(f)?.let { it to f } }
+        app?.let { a -> SmartSettings.ceiling(a).let { m -> Look.chosen(a)?.whole(a, m[0], m[1]) } }.orEmpty().mapNotNull { f -> LightRules.kindOf(f)?.let { it to f } }
     } catch (e: RuntimeException) {
         note("saved look: ${e.javaClass.simpleName}")
         emptyList()

@@ -2,10 +2,14 @@ package com.ambiance.hycross.ui.theme
 
 import android.content.res.AssetManager
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -80,16 +84,23 @@ fun Bounded(content: @Composable () -> Unit) {
 
 private const val MOST = 1.3f
 
-/** How things move. Springs, so whatever is moving can be caught and turned round at any moment. */
+/**
+ * How things move. Springs, so whatever is moving can be caught and turned round at any moment. With [still] nothing
+ * moves: it is simply there ("remove animations" on the phone, "Less movement" here).
+ */
 object Motion {
+    var still by mutableStateOf(false)
+
+    private fun <T> moves(damping: Float, stiffness: Float): FiniteAnimationSpec<T> = if (still) snap() else spring(damping, stiffness)
+
     /** For what answers a finger: there at once, no swing. */
-    fun <T> quick(): SpringSpec<T> = spring(dampingRatio = 0.9f, stiffness = 900f)
+    fun <T> quick(): FiniteAnimationSpec<T> = moves(0.9f, 900f)
     /** For what comes and goes. */
-    fun <T> smooth(): SpringSpec<T> = spring(dampingRatio = 0.96f, stiffness = 300f)
+    fun <T> smooth(): FiniteAnimationSpec<T> = moves(0.96f, 300f)
     /** For the car turning, and other things with weight. */
-    fun <T> heavy(): SpringSpec<T> = spring(dampingRatio = 0.86f, stiffness = 110f)
+    fun <T> heavy(): FiniteAnimationSpec<T> = moves(0.86f, 110f)
     /** For what is thrown open: a little past, and back. */
-    fun <T> lively(): SpringSpec<T> = spring(dampingRatio = 0.68f, stiffness = 420f)
+    fun <T> lively(): FiniteAnimationSpec<T> = moves(0.68f, 420f)
     /** Light: quick off the mark, long to settle. */
     val Light = CubicBezierEasing(0.16f, 0.84f, 0.3f, 1f)
 }

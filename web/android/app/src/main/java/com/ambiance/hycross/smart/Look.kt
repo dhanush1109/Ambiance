@@ -38,10 +38,11 @@ class Look private constructor(val json: JSONObject) {
         return CarCatalog.animation(ctx, m.optString("family"), m.optInt("index"), json.optInt("speed", 3))
     }
 
-    /** All of it at once, or only "off" for lights that were switched off. */
-    fun whole(ctx: Context): List<ByteArray> =
+    /** All of it at once, no brighter than [front] and [rear]; or only "off" for lights that were switched off. */
+    @JvmOverloads
+    fun whole(ctx: Context, front: Int = 9, rear: Int = 9): List<ByteArray> =
         if (!power) listOf(CardiFrames.power(false))
-        else listOf(CardiFrames.power(true)) + colours() + levels(frontLevel, rearLevel) + effect(ctx)
+        else listOf(CardiFrames.power(true)) + colours() + levels(minOf(frontLevel, front), minOf(rearLevel, rear)) + effect(ctx)
 
     private fun rgb(hex: String, zone: Int) = CardiFrames.hexToRgb(hex).let { CardiFrames.rgb(it[0], it[1], it[2], zone) }
 

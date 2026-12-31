@@ -87,6 +87,7 @@ fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false
     val scope = rememberCoroutineScope()
     val still = LocalStill.current
     val shut = rememberUpdatedState(close)
+    val up = rememberUpdatedState(open)
     val type = LocalType.current
     LaunchedEffect(open) {
         if (open) there = true
@@ -96,8 +97,10 @@ fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false
     if (!there) return
     BackHandler(open) { shut.value() }
 
-    fun drag(by: Float) { if (high > 0) scope.launch { at.snapTo((at.value + by / high).coerceIn(0f, 1f)) } }
+    // one that is leaving is no longer held by a finger, or it would stay half way and cover the app
+    fun drag(by: Float) { if (up.value && high > 0) scope.launch { at.snapTo((at.value + by / high).coerceIn(0f, 1f)) } }
     fun settle(speed: Float) {
+        if (!up.value) return
         val away = at.value > 0.3f && speed > -200f || speed > 1_400f
         if (away) shut.value() else scope.launch { at.animateTo(0f, Motion.lively()) }
     }

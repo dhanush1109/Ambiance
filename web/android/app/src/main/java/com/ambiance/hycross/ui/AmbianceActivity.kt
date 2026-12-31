@@ -36,6 +36,7 @@ import com.ambiance.hycross.ui.stage.Stage
 import com.ambiance.hycross.ui.stage.appPage
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.LocalType
+import com.ambiance.hycross.ui.theme.Motion
 import com.ambiance.hycross.ui.theme.Type
 import com.ambiance.hycross.ui.voice.Speaking
 import com.ambiance.hycross.voice.Buzz
@@ -77,7 +78,9 @@ class AmbianceActivity : ComponentActivity() {
                 if (s.settings.keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides (calm || s.settings.reduceMotion)) { Stage(resumed, ::allow, ::microphone) }
+            val still = calm || s.settings.reduceMotion
+            Motion.still = still
+            CompositionLocalProvider(LocalType provides type, LocalTouch provides touch, LocalStill provides still) { Stage(resumed, ::allow, ::microphone) }
         }
         if (savedInstanceState != null) return
         AppPermissions.toAsk(this).takeIf { it.isNotEmpty() }?.let(ask::launch)

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Link
 import com.ambiance.hycross.ui.glass.glass
+import com.ambiance.hycross.ui.glass.takesTouches
 import com.ambiance.hycross.ui.parts.Glyph
 import com.ambiance.hycross.ui.parts.Icon
 import com.ambiance.hycross.ui.parts.LocalTouch
@@ -76,7 +77,7 @@ fun TopBar(title: String, s: CabinState, light: String, status: () -> Unit, list
     val type = LocalType.current
     val touch = LocalTouch.current
     val shade = Shadow(Color.Black.copy(alpha = 0.7f), Offset.Zero, 16f)
-    Row(modifier.fillMaxWidth().height(60.dp).padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(60.dp).takesTouches().padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         // the name and the state together are one button: large enough for a thumb
         Column(Modifier.weight(1f).press("see how the lights stand", give = 0.98f) { touch.tick(); status() }) {
             AnimatedContent(
@@ -126,7 +127,7 @@ fun TabBar(tab: Tab, modifier: Modifier = Modifier, go: (Tab) -> Unit) {
     LaunchedEffect(tab) { if (still) at.snapTo(tab.ordinal.toFloat()) else at.animateTo(tab.ordinal.toFloat(), Motion.lively()) }
     val n = Tab.entries.size
     Row(
-        modifier.fillMaxWidth().height(64.dp).glass(32.dp).drawBehind {
+        modifier.fillMaxWidth().height(64.dp).takesTouches().glass(32.dp).drawBehind {
             val g = 5.dp.toPx()
             val w = (size.width - 2 * g) / n
             val stretch = (abs(at.velocity) * 0.018f).coerceAtMost(0.45f)

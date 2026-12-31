@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.ui.glass.glass
+import com.ambiance.hycross.ui.glass.takesTouches
 import com.ambiance.hycross.ui.parts.BigButton
 import com.ambiance.hycross.ui.parts.Glyph
 import com.ambiance.hycross.ui.parts.Icon
@@ -305,7 +306,7 @@ fun Asks(question: String?, yes: String, no: String, modifier: Modifier = Modifi
         question != null, modifier, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.lively()) { it / 2 }, exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.smooth()) { it / 3 },
     ) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().glass(28.dp, tint = 0.6f).padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp),
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().takesTouches().glass(28.dp, tint = 0.6f).padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp),
         ) {
             BasicText(last, style = type.body)
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(10.dp)) {

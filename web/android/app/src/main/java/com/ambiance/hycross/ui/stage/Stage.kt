@@ -44,6 +44,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +107,8 @@ import com.ambiance.hycross.ui.voice.Speaking
 import com.ambiance.hycross.ui.voice.VoiceBody
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import kotlin.math.PI
@@ -140,7 +143,8 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     val catalogue = remember { Catalogue.of(ctx) }
     val speech = remember { Speaking.of(ctx) }
     val voice by speech.state.collectAsState()
-    val song by Cabin.musicLight.collectAsState()
+    // only its colours: the brightness changes with every beat, and is the light's alone
+    val song by remember { Cabin.musicLight.map { it?.copy(frontLevel = 0, feetLevel = 0) }.distinctUntilChanged() }.collectAsState(Cabin.musicLight.value)
     val cols = lights(cabin, catalogue, song)
     val sound by CarSound.state.collectAsState()
     val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
@@ -157,6 +161,8 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     val habits = remember { Habits.state(ctx) }
     val favourites = remember { habits.optJSONArray("favourites").let { a -> List(a?.length() ?: 0) { a!!.getString(it) } } }
     var offer by remember { mutableStateOf(Offer.of(habits, catalogue)) }
+    // asked in the evening about the evening, though the screen may be days old
+    LaunchedEffect(resumed) { if (offer == null) offer = Offer.of(Habits.state(ctx), catalogue) }
     light.still = still
     LaunchedEffect(voice.level) { light.voice(voice.level) }
 
@@ -173,7 +179,11 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     val scope = rememberCoroutineScope()
     fun away() = left + ((if (tab == Tab.HOME) 0f else scrolls.of(tab)) - left) * back.value
     fun go(to: Tab) {
-        if (to == tab) return
+        if (to == tab) {
+            // the page one is on, tapped again: back to its top
+            scope.launch { scrolls.top(to, still) }
+            return
+        }
         val from = away()
         scope.launch {
             back.snapTo(if (still) 1f else 0f)
@@ -198,7 +208,10 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             awaitPointerEventScope {
                 while (true) for (c in awaitPointerEvent(PointerEventPass.Initial).changes) {
                     if (c.pressed || c.changedToDownIgnoreConsumed()) light.touched(c.position)
-                    if (c.changedToDownIgnoreConsumed()) speech.touched()
+                    if (c.changedToDownIgnoreConsumed()) {
+                        dragging = false // a new touch is not yet a drag
+                        speech.touched()
+                    }
                 }
             }
         },
@@ -217,7 +230,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             val big = maxOf(h / ph * 0.97f, minOf(w / pw, h / ph * 1.2f))
             val long = if (p == null) 0.9f else p.car[3] - p.car[1]
             val small = minOf(w * 0.93f, 470.dp.value * density.density) / (long * ph)
-            val away = minOf(away(), 4_000f) / density.density // dp
+            val away = minOf(away() / density.density, 260f) // dp: further up nothing changes any more
             return Place(
                 w / 2, home.y + (headY - home.y) * t - away * density.density * 0.42f * t.coerceIn(0f, 1f),
                 exp(ln(big) + (ln(small) - ln(big)) * t), t * PI.toFloat() / 2,
@@ -234,7 +247,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             combine(Cabin.state, Cabin.musicLight) { s, m -> s to m }.collect { (s, m) ->
                 if (!s.ready) return@collect
                 if (s.music && m != null) light.show(m)
-                else light.show(s.scene, catalogue::movement, place().let { Offset(it.x, it.y) }, dragging)
+                else light.show(s.real, catalogue::movement, place().let { Offset(it.x, it.y) }, dragging)
             }
         }
 
@@ -243,12 +256,13 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
         CompositionLocalProvider(LocalBackdrop provides backdrop, LocalSay provides say) {
             Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
                 LightField(light, picture, ::place, Modifier.fillMaxSize())
+                val pages = rememberSaveableStateHolder() // each is as it was left
                 AnimatedContent(
                     tab, Modifier.fillMaxSize(), label = "screen",
                     transitionSpec = {
                         (fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 14 }) togetherWith (fadeOut(Motion.quick()) + slideOutVertically(Motion.quick()) { it / 24 })
                     },
-                ) { t ->
+                ) { t -> pages.SaveableStateProvider(t.name) {
                     when (t) {
                         // One colour for all of it is what is wanted most. A part is chosen below, or touched beside the open wheel
                         Tab.HOME -> CarToTouch(::place, picture) { at ->
@@ -261,7 +275,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                         Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
                         Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) { SoundCard(sound, cols) }
                     }
-                }
+                } }
             }
 
             Shades(top, bottom) { (away() / density.density / 130f).coerceIn(0f, 1f) }
@@ -269,7 +283,8 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             // ---- the wheel, over the car and under the controls
             val p = painting
             if (p != null) {
-                val r = with(density) { minOf(134.dp.toPx(), w * 0.40f) }
+                val room = h - with(density) { (top + 66.dp + bottom + 284.dp).toPx() }
+                val r = with(density) { minOf(134.dp.toPx(), w * 0.40f, room / 2).coerceAtLeast(84.dp.toPx()) }
                 val lowest = h - with(density) { (bottom + 8.dp + 64.dp + 8.dp + 190.dp + 14.dp).toPx() } - r
                 val highest = with(density) { (top + 66.dp).toPx() } + r
                 val middle = Offset(w / 2, p.from.y.coerceIn(minOf(highest, lowest), maxOf(highest, lowest)))
@@ -325,7 +340,10 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                                     val kept = cabin.kept()
                                     touch.click()
                                     if (kept != null) say("You have this one already: ${kept.name}")
-                                    else core.saveLook(catalogue.caption(cabin)).let { look -> say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) } }
+                                    else core.saveLook(catalogue.caption(cabin)).let { look ->
+                                        scrolls.moods.requestScrollToItem(0) // it stands first there: seen as Moods opens
+                                        say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) }
+                                    }
                                 }
                             }
                         }
@@ -458,6 +476,15 @@ class Scrolls(
         Tab.MUSIC -> music.value.toFloat()
     }
 
+    suspend fun top(tab: Tab, still: Boolean) {
+        when (tab) {
+            Tab.HOME -> {}
+            Tab.MOODS -> if (still) moods.scrollToItem(0) else moods.animateScrollToItem(0)
+            Tab.EFFECTS -> if (still) effects.scrollToItem(0) else effects.animateScrollToItem(0)
+            Tab.MUSIC -> if (still) music.scrollTo(0) else music.animateScrollTo(0)
+        }
+    }
+
     /** Changes with every px, also far down. */
     fun moving(tab: Tab): Int = when (tab) {
         Tab.HOME -> 0
@@ -466,7 +493,10 @@ class Scrolls(
         Tab.MUSIC -> music.value
     }
 
-    private fun androidx.compose.foundation.lazy.grid.LazyGridState.far() = if (firstVisibleItemIndex > 0) 4_000f else firstVisibleItemScrollOffset.toFloat()
+    private fun androidx.compose.foundation.lazy.grid.LazyGridState.far(): Float =
+        if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat()
+        // the first row is still laid out for a while after it has gone under the car
+        else layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { -it.offset.y.toFloat() } ?: 4_000f
 }
 
 /** From the top of the screen (below the clock) to the middle of the small car. */

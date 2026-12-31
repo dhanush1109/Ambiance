@@ -9,6 +9,13 @@ enum class Part(val zone: Int) { ALL(3), FRONT(1), FEET(2) }
 /** A colour as "#rrggbb", and how bright, 0 to 9. */
 data class Light(val hex: String, val level: Int)
 
+/** How bright the two parts are, 0 to 9. */
+data class Levels(val front: Int, val feet: Int) {
+    fun of(part: Part): Int = if (part == Part.FEET) feet else front
+    fun with(part: Part, level: Int) = Levels(if (part == Part.FEET) front else level, if (part == Part.FRONT) feet else level)
+    fun atMost(most: IntArray) = Levels(minOf(front, most[0]), minOf(feet, most[1]))
+}
+
 /** Light that moves by itself: one of the car's 199 effects, or its lamps listening to the cabin ([LISTEN]). */
 data class Effect(val family: String, val index: Int, val name: String) {
     val id: String get() = "$family:$index"
@@ -30,6 +37,9 @@ data class Scene(
     val speed: Int = 3,
 ) {
     fun light(part: Part): Light = if (part == Part.FEET) feet else front
+
+    val levels: Levels get() = Levels(front.level, feet.level)
+    fun at(l: Levels): Scene = if (l == levels) this else copy(front = front.copy(level = l.front), feet = feet.copy(level = l.feet))
 
     fun with(part: Part, change: (Light) -> Light): Scene = copy(
         front = if (part == Part.FEET) front else change(front),

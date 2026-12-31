@@ -10,6 +10,8 @@ import com.ambiance.hycross.car.CarCatalog
 import com.ambiance.hycross.lights.LightsLink
 import com.ambiance.hycross.smart.CarArrival
 import com.ambiance.hycross.smart.Daylight
+import com.ambiance.hycross.smart.Habits
+import com.ambiance.hycross.smart.Look
 import com.ambiance.hycross.smart.SmartSettings
 import com.ambiance.hycross.smart.Sun
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,10 +50,10 @@ object Cabin {
         PageStore.of(app).registerOnSharedPreferenceChangeListener(onSaved)
         LightsLink.addListener { core.onLights(it.state, it.trouble, it.link) }
         LightsLink.watch({ who, frame ->
-            if (who == LightsLink.Who.MUSIC && core.state.value.music) {
+            if (who == LightsLink.Who.MUSIC) {
                 val s = core.state.value.scene
-                music.value = (music.value ?: MusicLight(s.front.hex, s.feet.hex, 4, 3)).after(frame)
-            }
+                if (core.state.value.music) music.value = (music.value ?: MusicLight(s.front.hex, s.feet.hex, 4, 3)).after(frame)
+            } else if (who != LightsLink.Who.PHONE) core.told(frame, greeting = who == LightsLink.Who.GREETING)
         }, true)
         MusicSyncBridge.addListener { _, _ ->
             val on = MusicSyncBridge.isOn(app) // as it is now: told of two quick changes, the first is already old
@@ -71,6 +73,7 @@ object Cabin {
         override fun want(on: Boolean) = LightsLink.want(app, LightsLink.Who.PHONE, on)
         override fun retry() = LightsLink.near()
         override fun claimWelcome() = LightsLink.claimWelcome()
+        override fun keepPromise() { Habits.greeting(app)?.let { Look.nowShowing(app, it) } }
         override fun read(key: String): String? = PageStore.of(app).getString(key, null)
         override fun write(key: String, value: String) {
             written[key] = value

@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,7 +113,8 @@ fun Wheel(
                     val down = awaitFirstDown()
                     fun at(p: Offset) = (p - middle) / radius
                     if (at(down.position).getDistance() > 1.12f) {
-                        away.value(down.position)
+                        // as the finger lifts: a swipe back from the edge begins here too, and Android then takes it away
+                        waitForUpOrCancellation()?.let { away.value(down.position) }
                         return@awaitEachGesture
                     }
                     down.consume()

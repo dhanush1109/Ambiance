@@ -56,6 +56,7 @@ import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Effect
 import com.ambiance.hycross.ui.glass.glass
+import com.ambiance.hycross.ui.glass.takesTouches
 import com.ambiance.hycross.ui.home.Choice
 import com.ambiance.hycross.ui.home.PowerButton
 import com.ambiance.hycross.ui.home.colour
@@ -105,10 +106,13 @@ fun Effects(
     val shown = if (few || all) found else found.take(catalogue.first)
     val on = if (s.scene.power && !s.music) s.scene.effect else null
     clock.Run(!LocalStill.current)
+    // the entrance is played as a list opens, and not again for what comes back into sight
+    var arrived by remember(kind, tint) { mutableStateOf(false) }
+    LaunchedEffect(kind, tint) { delay(700); arrived = true }
     LaunchedEffect(list.isScrollInProgress) { clock.touch() }
 
     LazyVerticalGrid(
-        GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(14.dp),
+        GridCells.Adaptive(138.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "kind", span = { GridItemSpan(maxLineSpan) }) {
@@ -149,7 +153,7 @@ fun Effects(
             }
         }
         itemsIndexed(shown, key = { _, e -> e.effect.id }) { i, e ->
-            Tile(e, on?.id == e.effect.id, i, picture, catalogue, clock, Modifier.animateItem()) {
+            Tile(e, on?.id == e.effect.id, if (arrived) 99 else i, picture, catalogue, clock, Modifier.animateItem()) {
                 touch.click()
                 clock.touch()
                 if (on?.id == e.effect.id) core.still() else core.effect(e.effect)
@@ -249,7 +253,7 @@ fun EffectBar(s: CabinState, core: CabinCore, lights: List<Color>, modifier: Mod
         on, modifier, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 }, exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.smooth()) { it / 2 },
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().glass(36.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.Top) {
+            Row(Modifier.fillMaxWidth().takesTouches().glass(36.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.Top) {
                 Box(
                     Modifier.size(52.dp).press(give = 0.86f) {
                         touch.click()

@@ -29,6 +29,8 @@ class CabinCoreTest {
         override fun want(on: Boolean) { wanted = on }
         override fun retry() { retried++ }
         override fun claimWelcome() = fresh.also { fresh = false }
+        var promised: String? = null
+        override fun keepPromise() { promised?.let { store[CabinCore.CHOSEN] = it } }
         override fun read(key: String) = store[key]
         override fun write(key: String, value: String) { store[key] = value }
         override fun clock() = time
@@ -340,11 +342,49 @@ class CabinCoreTest {
         phone.took()
         phone.pass(20_000)
         assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun driftGoesOnWithThePhonePutAway() {
+        open()
         core.drift(true)
         core.inFront(false)
+        assertTrue("it holds the lights for as long as it wanders", phone.wanted)
         phone.took()
+        phone.pass(8_000)
+        assertEquals(4, phone.took().size)
+        core.drift(false)
+        assertFalse(phone.wanted)
         phone.pass(20_000)
-        assertEquals("not with the app out of sight", emptyList<String>(), phone.took())
+        assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun driftSurvivesTheEngineStartButNotTheNight() {
+        open()
+        core.drift(true)
+        core.inFront(false)
+        phone.pass(4_000)
+        drop()
+        assertEquals(Auto.NONE, now.auto)
+        assertTrue("looked for a while longer", phone.wanted)
+        phone.pass(10_000)
+        phone.took()
+        link(2)
+        assertEquals(Auto.DRIFT, now.auto)
+        phone.pass(4_000)
+        assertEquals(2, phone.took().size)
+        drop()
+        phone.pass(3 * 60_000L)
+        assertFalse("then the search ends", phone.wanted)
+        link(3)
+        assertEquals(Auto.NONE, now.auto)
+        // and a choice in the car meanwhile ends it too
+        core.inFront(true)
+        core.drift(true)
+        drop()
+        phone.store[CabinCore.CHOSEN] = SceneJson.write(Scene(true, Light("#00ffff", 3), Light("#0000ff", 2)), 9_999)
+        core.savedElsewhere(CabinCore.CHOSEN)
+        link(4)
+        assertEquals(Auto.NONE, now.auto)
     }
 
     @Test fun driftAskedForWithoutALinkBeginsWithIt() {
@@ -471,6 +511,266 @@ class CabinCoreTest {
         assertEquals(MusicLight("#000000", "#000000", 5, 5), m.after("<020005>".toByteArray()))
         assertEquals(m, m.after("<0701>".toByteArray()))
         assertEquals(m, m.after("<040500>".toByteArray()))
+    }
+
+    // ---- what a second pair of eyes found (1 January 2027)
+
+    private fun levels(from: List<String> = phone.took()) = from.filter { it.startsWith("<01") || it.startsWith("<02") }
+
+    /** The start of a drive after dark, with the look chosen brighter than the night may be. */
+    private fun atNight() {
+        phone.dark = true
+        phone.most = intArrayOf(3, 2)
+        phone.fresh = true
+        phone.store[CabinCore.CHOSEN] = AMBER
+        core.begin()
+        core.inFront(true)
+        link()
+        phone.pass(2_400)
+        phone.took()
+    }
+
+    @Test fun outOfSightANewDriveIsTheGreetings() {
+        phone.store[CabinCore.CHOSEN] = AMBER
+        core.begin()
+        phone.fresh = true
+        link()
+        assertEquals(emptyList<String>(), phone.took())
+        assertTrue("left for the greeting to claim", phone.fresh)
+    }
+
+    @Test fun butTheLightOfTheHourIsOnlyKnownHere() {
+        phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true},"version":1}"""
+        phone.store[CabinCore.CHOSEN] = AMBER
+        core.begin()
+        phone.fresh = true
+        link()
+        assertFalse(phone.fresh)
+        phone.pass(2_400)
+        assertEquals("#cfe4ff", now.scene.front.hex)
+    }
+
+    @Test fun aDriveBeginsWithTheLookPromisedForTheHour() {
+        phone.store[CabinCore.CHOSEN] = AMBER
+        phone.promised = SceneJson.write(Scene(true, Light("#2e6bff", 6), Light("#0b2b8a", 3), null, "cobalt-cruise"), 50)
+        phone.fresh = true
+        core.begin()
+        core.inFront(true)
+        link()
+        assertEquals("cobalt-cruise", now.scene.moodId)
+        phone.pass(2_400)
+        assertEquals(listOf("<102e6bff>", "<010106>", "<090b2b8a>", "<010203>"), phone.took().takeLast(4))
+    }
+
+    @Test fun aLookJustChosenIsNotTakenOverByThePromisedOne() {
+        open(linked = false)
+        core.colour(Part.ALL, "#00ff00")
+        phone.pass(250)
+        phone.promised = AMBER
+        phone.fresh = true
+        phone.took()
+        link()
+        assertEquals("#00ff00", now.scene.front.hex)
+        assertFalse("nobody else is to welcome over it", phone.fresh)
+    }
+
+    @Test fun afterDarkOffAndOnAgainIsNoBrighter() {
+        atNight()
+        assertEquals("what was chosen", 7 to 4, now.scene.front.level to now.scene.feet.level)
+        assertEquals("what is there", Levels(3, 2), now.lit)
+        core.power(false)
+        core.power(true)
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+        core.colour(Part.ALL, "#00ff00")
+        assertEquals("a colour is no brightness", emptyList<String>(), levels())
+        assertEquals(Levels(3, 2), now.lit)
+    }
+
+    @Test fun aBrightnessChosenByHandIsThatBright() {
+        atNight()
+        core.level(Part.FRONT, 6)
+        assertEquals(Levels(6, 2), now.lit)
+        core.levels(8, 5)
+        assertEquals(Levels(8, 5), now.lit)
+        core.look(Light("#ffffff", 9), Light("#ffffff", 8), "clear-cabin")
+        assertEquals("a mood has its own", Levels(9, 8), now.lit)
+        core.look(Light("#ffffff", 4), Light("#ffffff", 4), part = Part.FEET)
+        assertEquals(Levels(9, 4), now.lit)
+    }
+
+    @Test fun goingBackIsAsBrightAsItWas() {
+        atNight()
+        core.look(Light("#ffffff", 9), Light("#ffffff", 8), "clear-cabin")
+        phone.pass(250)
+        phone.took()
+        core.goBack()
+        assertEquals("ember-drift", now.scene.moodId)
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+    }
+
+    @Test fun theMusicGivesBackTheLightAsBrightAsItWas() {
+        atNight()
+        core.music(true)
+        core.music(false)
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+    }
+
+    @Test fun whatTheCarOrTheGreetingToldIsKnownHere() {
+        open()
+        core.told("<010105>".toByteArray(), greeting = false)
+        core.told("<020003>".toByteArray(), greeting = false)
+        assertEquals(Levels(3, 3), now.lit)
+        core.told("<1000ff00>".toByteArray(), greeting = false)
+        assertEquals(Levels(3, 3), now.lit)
+        core.power(false)
+        core.power(true)
+        assertEquals(listOf("<010103>", "<010203>"), levels())
+    }
+
+    @Test fun aHandInTheGreetingsFadeBringsTheRestOfTheLight() {
+        phone.most = intArrayOf(5, 3)
+        open()
+        core.told("<010102>".toByteArray(), greeting = true)
+        core.told("<010202>".toByteArray(), greeting = true)
+        phone.pass(100)
+        core.colour(Part.ALL, "#0000ff")
+        assertEquals(listOf("<010105>", "<010203>"), levels())
+        // long after it, a colour is only a colour
+        core.told("<010105>".toByteArray(), greeting = true)
+        phone.pass(2_000)
+        phone.took()
+        core.colour(Part.ALL, "#00ff00")
+        assertEquals(listOf("<0600ff00>"), phone.took())
+    }
+
+    @Test fun whatWasTriedAtHomeDoesNotJumpOutAtTheNextDrive() {
+        phone.dark = true
+        phone.most = intArrayOf(3, 2)
+        open(linked = false)
+        core.look(Light("#ffffff", 9), Light("#ffffff", 8), "clear-cabin")
+        core.inFront(false)
+        phone.took()
+        phone.fresh = true
+        core.inFront(true)
+        link()
+        assertEquals("gently", Auto.WELCOME, now.auto)
+        phone.pass(2_400)
+        assertEquals(listOf("<010103>", "<010202>"), levels().takeLast(2))
+        assertEquals("clear-cabin", now.scene.moodId)
+    }
+
+    @Test fun brightnessTakenFromTheMusicLeavesTheLightsOn() {
+        open(OFF)
+        core.music(true)
+        core.levels(8, 5)
+        assertFalse(now.music)
+        assertTrue("the music had them on", now.scene.power)
+        assertEquals("<0701>", phone.took().first())
+        core.music(true)
+        core.power(false)
+        assertEquals("off is off", listOf("<0700>"), phone.took())
+    }
+
+    @Test fun aColourTappedInTheCarDuringTheFadeIsShownWhole() {
+        phone.fresh = true
+        phone.store[CabinCore.CHOSEN] = AMBER
+        core.begin()
+        core.inFront(true)
+        link()
+        phone.pass(900)
+        phone.took()
+        phone.store[CabinCore.CHOSEN] = SceneJson.write(Scene(true, Light("#0000ff", 7), Light("#0000ff", 4)), 9_999)
+        core.savedElsewhere(CabinCore.CHOSEN)
+        assertEquals(listOf("<0701>", "<100000ff>", "<010107>", "<090000ff>", "<010204>"), phone.took())
+        phone.pass(5_000)
+        assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun aFadeCutByTheEngineStartComesBackNoBrighterThanTheNightMayBe() {
+        phone.most = intArrayOf(3, 2)
+        phone.fresh = true
+        phone.store[CabinCore.CHOSEN] = AMBER
+        core.begin()
+        core.inFront(true)
+        link()
+        phone.pass(600)
+        drop()
+        phone.took()
+        link(2)
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+    }
+
+    @Test fun theScreenGoesOnShowingTheLightOfTheHour() {
+        phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true},"version":1}"""
+        phone.fresh = true
+        open(linked = false)
+        link()
+        phone.pass(2_400)
+        core.inFront(false)
+        core.inFront(true)
+        assertEquals("nothing new was chosen", "#cfe4ff", now.scene.front.hex)
+        drop()
+        link(2)
+        assertEquals("#cfe4ff", now.scene.front.hex)
+    }
+
+    @Test fun aNewDriveBeginsWithTheOwnersLookAndNotWhereTheColoursHadWandered() {
+        open()
+        core.drift(true)
+        phone.pass(12_000)
+        core.drift(false)
+        core.inFront(false)
+        core.inFront(true)
+        assertEquals(Hues.rotate(Hues.rotate(Hues.rotate("#ff8a3d", 7), 7), 7), now.scene.front.hex)
+        drop()
+        phone.fresh = true
+        link(2)
+        assertEquals("#ff8a3d", now.scene.front.hex)
+    }
+
+    @Test fun onAPhoneNewToItTheLightsAreLeftAsTheyAre() {
+        phone.fresh = true
+        core.begin()
+        core.inFront(true)
+        link()
+        assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun aChoiceStandsForTheWholeDriveAgainstTheLightOfTheHour() {
+        phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true},"version":1}"""
+        phone.fresh = true
+        open(linked = false)
+        link()
+        phone.pass(2_400)
+        core.colour(Part.ALL, "#0000ff")
+        phone.pass(1_000)
+        drop()
+        link(2)
+        phone.took()
+        phone.pass(61 * 60_000L)
+        assertEquals(emptyList<String>(), phone.took())
+        assertEquals("#0000ff", now.scene.front.hex)
+        drop()
+        phone.fresh = true
+        link(3)
+        phone.pass(2_400)
+        assertEquals("the next drive begins again", "#cfe4ff", now.scene.front.hex)
+    }
+
+    @Test fun theTestIsNotPaintedOverByTheFade() {
+        open(linked = false)
+        core.beginDemonstration()
+        phone.fresh = true
+        link()
+        phone.pass(400)
+        phone.took()
+        core.demonstrate(Light("#ff0000", 9), Light("#ff0000", 9))
+        assertEquals(listOf("<0701>", "<10ff0000>", "<010109>", "<09ff0000>", "<010209>"), phone.took().takeLast(5))
+        phone.pass(3_000)
+        assertEquals(emptyList<String>(), phone.took())
+        assertEquals("the test's brightness is not the cabin's", Levels(7, 4), now.lit)
+        core.endDemonstration()
+        assertEquals(listOf("<0701>", "<10ff8a3d>", "<010107>", "<09c22f06>", "<010204>"), phone.took())
     }
 
     private companion object {

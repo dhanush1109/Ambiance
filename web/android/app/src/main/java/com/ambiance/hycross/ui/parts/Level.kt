@@ -66,7 +66,7 @@ fun Level(
     val still = LocalStill.current
     val tell = rememberUpdatedState(change)
     val now = rememberUpdatedState(value)
-    LaunchedEffect(value, held) { if (!held) if (still) at.snapTo(part(value)) else at.animateTo(part(value), Motion.smooth()) }
+    LaunchedEffect(value, steps, held) { if (!held) if (still) at.snapTo(part(value)) else at.animateTo(part(value), Motion.smooth()) }
 
     Canvas(
         modifier
@@ -85,7 +85,7 @@ fun Level(
             .pointerInput(enabled, steps) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown() // one that only stops a rolling page is the page's
                     var step = now.value
                     fun go(x: Float, moving: Boolean) {
                         val inside = x.coerceIn(0f, 1f)

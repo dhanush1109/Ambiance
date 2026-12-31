@@ -46,6 +46,7 @@ import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.MusicLight
 import com.ambiance.hycross.cabin.Part
 import com.ambiance.hycross.ui.glass.glass
+import com.ambiance.hycross.ui.glass.takesTouches
 import com.ambiance.hycross.ui.parts.Glyph
 import com.ambiance.hycross.ui.parts.Icon
 import com.ambiance.hycross.ui.parts.Level
@@ -78,7 +79,7 @@ fun lights(s: CabinState, catalogue: Catalogue, music: MusicLight? = null): List
 @Composable
 fun Dock(s: CabinState, core: CabinCore, lights: List<Color>, painting: Part?, paint: (Part?) -> Unit, dragging: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val height by animateDpAsState(if (painting != null) 190.dp else 72.dp, Motion.smooth(), label = "dock")
-    Box(modifier.fillMaxWidth().height(height).glass(36.dp)) {
+    Box(modifier.fillMaxWidth().height(height).takesTouches().glass(36.dp)) {
         AnimatedContent(
             painting != null, Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter, label = "dock",
             transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick()) },
@@ -127,8 +128,8 @@ private fun Brightness(
 ) {
     var start by remember { mutableStateOf<Balance?>(null) }
     val shown = when (part) {
-        Part.ALL -> Balance(s.scene.front, s.scene.feet).shown
-        else -> s.scene.light(part).level
+        Part.ALL -> Balance(s.lit.front, s.lit.feet).shown
+        else -> s.lit.of(part)
     }
     // Off is the button beside it: dimmed to nothing, the lights would be dark and still "on". A single part may go out.
     val least = if (part == Part.ALL) 1 else 0
@@ -139,7 +140,7 @@ private fun Brightness(
     ) { level, moving ->
         dragging(moving)
         if (balanced) {
-            val b = start ?: Balance(s.scene.front, s.scene.feet)
+            val b = start ?: Balance(s.lit.front, s.lit.feet)
             start = if (moving) b else null
             val (front, feet) = b.at(level)
             core.levels(front, feet)

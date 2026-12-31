@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
@@ -49,8 +50,11 @@ import kotlin.math.roundToInt
 class Backdrop(internal val layer: GraphicsLayer, internal val watch: () -> Unit) {
     internal var at = Offset.Zero
     /** Plain dark panes instead ("Reduce blur"). */
-    var solid = false
+    var solid by mutableStateOf(false)
 }
+
+/** What lies on the screen takes the touches that land on it: a near miss of a button is not a tap on what is hidden below. */
+fun Modifier.takesTouches(): Modifier = pointerInput(Unit) {}
 
 val LocalBackdrop = staticCompositionLocalOf<Backdrop> { error("nothing behind the glass") }
 

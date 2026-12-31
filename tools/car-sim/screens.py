@@ -248,8 +248,12 @@ def an_effect_its_speed_and_its_end():
 
 def lights_listen():
     everything()
-    tap('Done'); tap('Effects'); time.sleep(0.8)
-    n = [n for n in nodes() if n['name'] == 'Music']
+    tap('Done'); tap('Effects')
+    # "Music" is a group here and a page below: the upper one, once both are there
+    for _ in range(12):
+        n = [n for n in nodes() if n['name'] == 'Music']
+        if len(n) > 1: break
+        time.sleep(0.5)
     x, y = middle(min(n, key=lambda n: n['box'][1]))
     sh(f'input tap {x} {y}'); time.sleep(0.6)
     tap('Let the lights listen')

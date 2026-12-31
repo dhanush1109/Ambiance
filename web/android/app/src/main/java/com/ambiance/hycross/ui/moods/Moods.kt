@@ -24,7 +24,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,7 @@ import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.Effect
 import com.ambiance.hycross.cabin.Light
 import com.ambiance.hycross.cabin.SavedLook
+import com.ambiance.hycross.ui.home.Colours
 import com.ambiance.hycross.ui.light.CabinPicture
 import com.ambiance.hycross.ui.light.CabinView
 import com.ambiance.hycross.ui.light.PictureClock
@@ -80,10 +84,13 @@ fun Moods(
     // made on the wheel and not kept: one tap on a mood would lose it
     val mine = lit && kept == null && c.moodId == null && c.effect == null
     fun offerBack(name: String) { if (mine) say(name, "Undo") { core.take(c) } }
-    clock.Run(s.looks.any { it.effect != null })
+    clock.Run(!LocalStill.current && s.looks.any { it.effect != null })
+    // the entrance is played as the page opens, and not again for what comes back into sight
+    var arrived by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(700); arrived = true }
 
     LazyVerticalGrid(
-        GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(16.dp),
+        GridCells.Adaptive(138.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "yours", span = { GridItemSpan(maxLineSpan) }) {
@@ -106,7 +113,7 @@ fun Moods(
             )
         } else itemsIndexed(s.looks, key = { _, l -> l.id }) { i, l ->
             LookCard(
-                l.name, l.front, l.feet, l.effect, lit && kept?.id == l.id, i, picture, catalogue, clock, Modifier.animateItem(),
+                l.name, l.front, l.feet, l.effect, lit && kept?.id == l.id, if (arrived) 99 else i, picture, catalogue, clock, Modifier.animateItem(),
                 more = { touch.click(); more(l) },
             ) { touch.click(); core.applyLook(l); offerBack(l.name) }
         }
@@ -114,7 +121,7 @@ fun Moods(
             BasicText("Ready-made", Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = type.head)
         }
         itemsIndexed(moods, key = { _, m -> m.id }) { i, m ->
-            LookCard(m.name, m.front, m.feet, null, lit && c.moodId == m.id, i, picture, catalogue, clock) {
+            LookCard(m.name, m.front, m.feet, null, lit && c.moodId == m.id, if (arrived) 99 else i, picture, catalogue, clock) {
                 touch.click()
                 core.look(m.front, m.feet, m.id)
                 offerBack(m.name)
@@ -155,9 +162,13 @@ fun LookCard(
         come.animateTo(1f, Motion.smooth())
     }
     val shape = remember { Smooth(24.dp) }
+    // what the picture shows, for who does not see it
+    val words = remember(front, feet, effect) {
+        if (effect != null) "moving light" else Colours.name(front.hex).let { a -> Colours.name(feet.hex).let { b -> if (a == b) a else "$a, ${b.lowercase()} at the feet" } }
+    }
     Column(
         modifier.graphicsLayer { alpha = come.value; translationY = (1f - come.value) * 26.dp.toPx() }
-            .press(give = 0.955f, press = press).semantics { contentDescription = name; selected = chosen },
+            .press(give = 0.955f, press = press).semantics { contentDescription = name; selected = chosen; stateDescription = if (chosen) "$words, on now" else words },
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1.24f).drawWithContent {

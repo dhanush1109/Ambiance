@@ -8,6 +8,9 @@
     <string name="tile_lights">Cabin lights</string>
     <string name="tile_on">On</string>
     <string name="tile_off">Off</string>
+    <string name="tile_no_bluetooth">Bluetooth is off</string>
+    <string name="tile_not_allowed">Open Ambiance first</string>
+    <string name="tile_away">Not connected</string>
     <string name="do_speak">Speak to the lights</string>
     <string name="do_lights">Lights on or off</string>
 </resources>

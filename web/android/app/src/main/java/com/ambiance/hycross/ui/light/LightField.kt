@@ -90,7 +90,8 @@ class Movement(val kind: Int, colours: List<String>) {
 class LightState {
     val engine = LightEngine()
     internal var frame by mutableIntStateOf(0)
-    private var awake by mutableStateOf(false)
+    private var awake = false
+    private var rounds by mutableIntStateOf(0)
     internal var movement: Movement? = null
     private var size = Size.Zero
     private var shown: Look? = null
@@ -170,9 +171,13 @@ class LightState {
         wake()
     }
 
+    /** Out of rest begins a new round of [Run]: a loop that has just ended cannot be gone on with. */
     private fun wake() {
         frame++
-        awake = true
+        if (!awake) {
+            awake = true
+            rounds++
+        }
     }
 
     /**
@@ -181,25 +186,22 @@ class LightState {
      */
     @Composable
     internal fun Run() {
-        if (!awake) return
-        LaunchedEffect(Unit) {
+        if (rounds == 0) return
+        LaunchedEffect(rounds) {
             var last = withFrameNanos { it }
-            while (true) {
-                val more = withFrameNanos { t ->
-                    val gone = (t - last) / 1e9f
-                    val rest = when {
-                        engine.answering -> 0f
-                        android.os.SystemClock.uptimeMillis() - fromAt > ALONE_MS -> 0.030f
-                        else -> 0.0145f
-                    }
-                    if (gone < rest) return@withFrameNanos true
-                    last = t
-                    // after a pause the light goes on from where it was, not from where it would be by now
-                    engine.step(gone.coerceIn(0f, 0.05f)).also { frame++ }
+            while (awake) withFrameNanos { t ->
+                val gone = (t - last) / 1e9f
+                val rest = when {
+                    engine.answering -> 0f
+                    android.os.SystemClock.uptimeMillis() - fromAt > ALONE_MS -> 0.030f
+                    else -> 0.0145f
                 }
-                if (!more) break
+                if (gone < rest) return@withFrameNanos
+                last = t
+                // after a pause the light goes on from where it was, not from where it would be by now
+                awake = engine.step(gone.coerceIn(0f, 0.05f))
+                frame++
             }
-            awake = false
         }
     }
 

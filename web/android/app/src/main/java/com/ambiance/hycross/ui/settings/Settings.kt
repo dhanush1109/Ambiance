@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -270,7 +271,8 @@ fun ColumnScope.LightsCheckBody(core: CabinCore, close: () -> Unit) {
     val now by check.now.collectAsState()
     var runs by remember { mutableIntStateOf(0) }
     LaunchedEffect(runs) { if (runs > 0) check.run() }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { check.answer(null) } }
+    // put away half way: the test ends with its screen, and the owner's light has to come back
+    DisposableEffect(Unit) { onDispose { if (check.now.value.ask != null) core.endDemonstration() } }
 
     SheetBody {
         val end = now.end
