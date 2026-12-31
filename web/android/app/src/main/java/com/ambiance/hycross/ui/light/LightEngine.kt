@@ -56,6 +56,10 @@ class LightEngine {
 
     val top: Wave? get() = waves.lastOrNull()
 
+    /** All has arrived, and nothing goes round. */
+    val resting: Boolean
+        get() = waves.all { it.done && !(it.moving && pace > 0f) } && front == frontTo && feet == feetTo && frontPulse == 0f && feetPulse == 0f && glideFront == null && glideFeet == null
+
     /** Something moves because it was asked to, not only an effect going round. */
     var answering = false; private set
 

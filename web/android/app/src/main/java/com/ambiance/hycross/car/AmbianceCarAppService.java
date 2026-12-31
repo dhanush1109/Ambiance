@@ -31,19 +31,10 @@ public final class AmbianceCarAppService extends CarAppService {
     @NonNull
     @Override
     public HostValidator createHostValidator() {
-        // A car app is bound by whatever process claims to be a car host, so
-        // the host has to be checked. Debug builds accept any host because
-        // that is what makes the Desktop Head Unit and a sideloaded test on a
-        // real car work; release builds accept only Google's signed hosts.
-        boolean debuggable =
-                (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-
-        if (debuggable) {
-            return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR;
-        }
-        return new HostValidator.Builder(getApplicationContext())
-                .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
-                .build();
+        // Any app could say that it is a car and be shown this one's screen, so who asks is checked. Not in a test build:
+        // there a pretended car may ask as well.
+        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        return debuggable ? HostValidator.ALLOW_ALL_HOSTS_VALIDATOR : CarHosts.validator(getApplicationContext());
     }
 
     @NonNull

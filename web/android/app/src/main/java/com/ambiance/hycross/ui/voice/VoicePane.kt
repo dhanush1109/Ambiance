@@ -1,7 +1,5 @@
 package com.ambiance.hycross.ui.voice
 
-import android.graphics.Paint
-import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -57,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.ui.glass.glass
 import com.ambiance.hycross.ui.glass.takesTouches
+import com.ambiance.hycross.ui.light.program
 import com.ambiance.hycross.ui.light.slowness
 import com.ambiance.hycross.ui.parts.BigButton
 import com.ambiance.hycross.ui.parts.Glyph
@@ -272,19 +271,17 @@ private fun Ribbon(level: () -> Float, colours: List<Color>, thinking: Boolean, 
             last = t
         }
     }
-    val shader = remember { if (Build.VERSION.SDK_INT >= 33) RuntimeShader(RIBBON) else null }
-    val paint = remember { Paint() }
+    val program = remember { program(RIBBON) }
     Canvas(modifier) {
         val a = lerp(colours.first(), Color.White, 0.12f)
         val b = lerp(colours.last(), Color.White, 0.12f)
-        if (shader != null && Build.VERSION.SDK_INT >= 33) {
-            shader.setFloatUniform("uSize", size.width, size.height)
-            shader.setFloatUniform("uTime", time)
-            shader.setFloatUniform("uLevel", loud)
-            shader.setFloatUniform("uA", a.red, a.green, a.blue)
-            shader.setFloatUniform("uB", b.red, b.green, b.blue)
-            paint.shader = shader
-            drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
+        if (program != null && Build.VERSION.SDK_INT >= 33) {
+            program.set("uSize", size.width, size.height)
+            program.set("uTime", time)
+            program.set("uLevel", loud)
+            program.set("uA", a.red, a.green, a.blue)
+            program.set("uB", b.red, b.green, b.blue)
+            drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, program.paint()) }
         } else {
             val path = Path()
             for (i in 0..60) {

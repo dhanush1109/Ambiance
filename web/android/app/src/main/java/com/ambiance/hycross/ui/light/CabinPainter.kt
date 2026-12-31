@@ -12,11 +12,12 @@ import kotlin.math.sqrt
 
 /** The shader's sums in plain code: for the small pictures of the looks, and for phones without shaders. Any thread. */
 object CabinPainter {
-    /** Linear light to a screen's byte, looked up: a power for every pixel would be slow. Steps of 1/256 up to 8. */
-    private val develop = ByteArray(8 * 256 + 1) { i -> (255 * (1 - exp(-1.15 * i / 256.0)).pow(0.4545)).toInt().coerceIn(0, 255).toByte() }
+    private const val FINE = 4096
+    /** Linear light, 0 to 8, to a screen's byte, looked up by its root: finest in the dark, where steps would show as rings. */
+    private val develop = ByteArray(FINE + 1) { i -> (i.toDouble() / FINE).let { r -> (255 * (1 - exp(-1.15 * 8 * r * r)).pow(0.4545) + 0.5).toInt().coerceIn(0, 255).toByte() } }
     private val square = FloatArray(256) { (it / 255f) * (it / 255f) }
 
-    private fun byte(v: Float): Int = develop[(v * 256f).toInt().coerceIn(0, 2048)].toInt() and 0xFF
+    private fun byte(v: Float): Int = develop[(sqrt(max(v, 0f) * 0.125f) * FINE).toInt().coerceAtMost(FINE)].toInt() and 0xFF
 
     private fun pixel(r: Float, g: Float, b: Float): Int {
         val m = max(r, max(g, b))
@@ -139,6 +140,63 @@ object CabinPainter {
         }
         out.setPixels(px, 0, w, 0, 0, w, h)
     }
+
+    /** The maps at half their size, each px the mean of those it stands for: thin lamps stay whole. */
+    private class Half(val of: CabinPicture, val w: Int, val h: Int, val a: IntArray, val b: IntArray)
+    @Volatile private var half: Half? = null
+
+    private fun half(p: CabinPicture): Half = half?.takeIf { it.of === p } ?: run {
+        val w = p.width / 2
+        val h = p.height / 2
+        fun read(m: Bitmap) = Bitmap.createScaledBitmap(m, w, h, true).let { s -> IntArray(w * h).also { s.getPixels(it, 0, w, 0, 0, w, h) } }
+        Half(p, w, h, read(p.a), read(p.b)).also { half = it }
+    }
+
+    /**
+     * A light that stands still over a screen of [width] by [height], as sharp as a [w] wide picture can be. [light]: the front's
+     * colour and the feet's, as strong as they are. It takes a tenth of a second: not on the main thread. Null without the memory for it.
+     */
+    internal fun still(w: Int, width: Float, height: Float, light: List<Float>, picture: CabinPicture, place: Place): Bitmap? = try {
+        val zoom = width / w
+        val h = (height / zoom).toInt().coerceAtLeast(1)
+        val m = half(picture)
+        val px = IntArray(w * h)
+        val c = cos(place.turn)
+        val s = sin(place.turn)
+        val lines = picture.lines
+        val sa = picture.scaleA
+        val sb = picture.scaleB
+        for (y in 0 until h) for (x in 0 until w) {
+            val vx = ((x + 0.5f) * zoom - place.x) / place.px
+            val vy = ((y + 0.5f) * zoom - place.y) / place.px
+            val qx = vx * c + vy * s
+            val qy = vy * c - vx * s
+            var l1 = 0f
+            var l2 = 0f
+            var moon = 0f
+            var covered = 0f
+            val ix = ((qx / picture.width + 0.5f) * m.w).toInt()
+            val iy = ((qy / picture.height + 0.5f) * m.h).toInt()
+            if (ix in 0 until m.w && iy in 0 until m.h) {
+                val pa = m.a[iy * m.w + ix]
+                val pb = m.b[iy * m.w + ix]
+                l1 = (square[(pa shr 16) and 0xFF] * sa[0] + 0.6f * square[(pb shr 8) and 0xFF] * sb[0]) * place.show
+                l2 = (square[(pa shr 8) and 0xFF] * sa[1] + 0.6f * square[pb and 0xFF] * sb[1]) * place.show
+                moon = square[pa and 0xFF] * sa[2] * place.moon * place.show
+                covered = ((pb shr 16) and 0xFF) / 255f * place.show
+            }
+            var rf = 0f
+            var rg = 0f
+            for (i in 0 until 9) if (i < 6) rf += near(qx, qy, lines, i * 4, 0.23f * picture.width) else rg += near(qx, qy, lines, i * 4, 0.2f * picture.width)
+            val room = place.room * (1 - 0.86f * covered)
+            l1 += rf * room
+            l2 += 1.3f * rg * room
+            px[y * w + x] = pixel(
+                l1 * light[0] + l2 * light[3] + moon * 0.55f, l1 * light[1] + l2 * light[4] + moon * 0.63f, l1 * light[2] + l2 * light[5] + moon * 0.78f,
+            )
+        }
+        Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    } catch (_: OutOfMemoryError) { null }
 
     private fun near(x: Float, y: Float, l: FloatArray, i: Int, r: Float): Float {
         val vx = l[i + 2] - l[i]

@@ -163,6 +163,9 @@ class LightState {
         wake()
     }
 
+    /** Drawn once more, though nothing has moved. */
+    internal fun again() { frame++ }
+
     /** For whoever draws the same light again: told when it moves on. */
     fun watch() { frame }
 
@@ -307,18 +310,58 @@ private class ShaderStage : StagePainter {
     }
 }
 
-/** Android 12 and older: the same light added up in plain code, coarser, on a small picture stretched over the screen. */
+/**
+ * Android 12 and older: the same light added up in plain code, on a small picture stretched over the screen while anything
+ * moves. Once all stands still, a sharp one is worked out beside, and takes its place.
+ */
 private class PlainStage : StagePainter {
+    private data class Seen(val w: Float, val h: Float, val x: Float, val y: Float, val px: Float, val turn: Float, val show: Float, val room: Float, val light: List<Float>)
+
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private var bitmap: Bitmap? = null
+    private var coarse: Bitmap? = null
+    private var sharp: Pair<Seen, Bitmap>? = null
+    private var asked: Seen? = null
     private val at = RectF()
 
     override fun draw(scope: DrawScope, light: LightState, picture: CabinPicture?, place: Place) {
+        at.set(0f, 0f, scope.size.width, scope.size.height)
+        val e = light.engine
+        val top = e.top
+        val seen = if (picture == null || top == null || top.moving || !e.resting) null
+        else Seen(
+            scope.size.width, scope.size.height, place.x, place.y, place.px, place.turn, place.show, place.room, top.front.map { it * e.front } + top.feet.map { it * e.feet },
+        )
+        val b = sharp?.takeIf { it.first == seen }?.second ?: coarse(scope, light, picture, place).also { if (seen != null && picture != null && seen != asked) sharpen(seen, light, picture, place) }
+        scope.drawIntoCanvas { it.nativeCanvas.drawBitmap(b, null, at, paint) }
+    }
+
+    private fun coarse(scope: DrawScope, light: LightState, picture: CabinPicture?, place: Place): Bitmap {
         val w = 162
         val h = (w * scope.size.height / scope.size.width).toInt().coerceIn(1, 420)
-        val b = bitmap?.takeIf { it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bitmap = it }
+        val b = coarse?.takeIf { it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { coarse = it }
         CabinPainter.stage(b, scope.size.width / w, light, picture, place)
-        at.set(0f, 0f, scope.size.width, scope.size.height)
-        scope.drawIntoCanvas { it.nativeCanvas.drawBitmap(b, null, at, paint) }
+        return b
+    }
+
+    private fun sharpen(seen: Seen, light: LightState, picture: CabinPicture, place: Place) {
+        asked = seen
+        main.removeCallbacksAndMessages(this)
+        // a page that turns or a list that rolls asks at every step: only the last one is worked out
+        main.postAtTime({
+            worker.execute {
+                val b = CabinPainter.still(540, seen.w, seen.h, seen.light, picture, place)
+                main.post {
+                    if (asked == seen && b != null) {
+                        sharp = seen to b
+                        light.again()
+                    }
+                }
+            }
+        }, this, android.os.SystemClock.uptimeMillis() + 90)
+    }
+
+    private companion object {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val worker: java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 }

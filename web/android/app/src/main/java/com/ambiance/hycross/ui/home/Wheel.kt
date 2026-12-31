@@ -2,7 +2,6 @@ package com.ambiance.hycross.ui.home
 
 import android.graphics.Paint
 import android.graphics.RadialGradient
-import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.os.Build
@@ -32,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.ambiance.hycross.ui.light.program
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.Motion
@@ -96,7 +96,7 @@ fun Wheel(
     LaunchedEffect(place, held) { if (!held) thumb.animateTo(place, Motion.smooth()) }
     LaunchedEffect(held) { big.animateTo(if (held) 1f else 0f, Motion.lively()) }
 
-    val shader = remember { if (Build.VERSION.SDK_INT >= 33) RuntimeShader(WHEEL) else null }
+    val program = remember { program(WHEEL) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val white = remember(middle, radius) { RadialGradient(middle.x, middle.y, radius, -1, 0x00FFFFFF, Shader.TileMode.CLAMP) }
     val hues = remember(middle) {
@@ -150,12 +150,11 @@ fun Wheel(
         // it opens where the finger was and drifts to its place as it grows
         val mid = from + (middle - from) * g.coerceAtMost(1f)
         drawIntoCanvas { c ->
-            if (shader != null && Build.VERSION.SDK_INT >= 33) {
-                shader.setFloatUniform("uMid", mid.x, mid.y)
-                shader.setFloatUniform("uR", r)
-                shader.setFloatUniform("uOn", (g * 1.6f).coerceIn(0f, 1f))
-                paint.shader = shader
-                c.nativeCanvas.drawCircle(mid.x, mid.y, r * 1.7f, paint)
+            if (program != null && Build.VERSION.SDK_INT >= 33) {
+                program.set("uMid", mid.x, mid.y)
+                program.set("uR", r)
+                program.set("uOn", (g * 1.6f).coerceIn(0f, 1f))
+                c.nativeCanvas.drawCircle(mid.x, mid.y, r * 1.7f, program.paint())
             } else {
                 paint.alpha = (255 * g.coerceIn(0f, 1f)).toInt()
                 paint.shader = hues
