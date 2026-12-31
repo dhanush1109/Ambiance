@@ -16,7 +16,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /**
- * The lights, for the page on the phone (web/src/services/linkTransport.js). The page on the car
+ * The lights, for version 1's page on the phone, "Classic" now (web/src/services/linkTransport.js). The page on the car
  * screen reaches the same {@link LightsLink} through car/CarWebHost.
  *
  * While the page is out of sight it does not hold the link: the lights stay as they are, and after a
@@ -77,12 +77,12 @@ public class LightsPlugin extends Plugin {
         PageStore.of(getContext()).unregisterOnSharedPreferenceChangeListener(onSaved);
         if (newest != this) return;
         newest = null;
-        LightsLink.want(getContext(), LightsLink.Who.PHONE, false);
+        LightsLink.want(getContext(), LightsLink.Who.CLASSIC, false);
     }
 
     private void apply() {
         if (newest != this) return;
-        LightsLink.want(getContext(), LightsLink.Who.PHONE, pageWants && inFront);
+        LightsLink.want(getContext(), LightsLink.Who.CLASSIC, pageWants && inFront);
     }
 
     @PluginMethod
@@ -126,7 +126,7 @@ public class LightsPlugin extends Plugin {
             call.reject("Not a command");
             return;
         }
-        if (LightsLink.send(getContext(), LightsLink.Who.PHONE, frame)) call.resolve();
+        if (LightsLink.send(getContext(), LightsLink.Who.CLASSIC, frame)) call.resolve();
         else call.reject("Not a command for the lights");
     }
 

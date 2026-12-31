@@ -114,6 +114,13 @@ public final class CarCatalog {
         return out;
     }
 
+    /** The commands for a speed alone, 1 (slowest) to 6: one for each of the controller's two kinds of animation. */
+    public static List<byte[]> speedFrames(Context ctx, int speed) {
+        List<byte[]> out = new ArrayList<>();
+        Collections.addAll(out, get(ctx).speed(speed));
+        return out;
+    }
+
     private static CarCatalog read(Context ctx) {
         List<Moods.Mood> moods = new ArrayList<>();
         List<String> moodText = new ArrayList<>();

@@ -1,5 +1,5 @@
-import { FAMILIES, modesFor } from '../protocol/catalog'
-import { motionFor } from './effectGradients'
+import { FAMILIES, modesFor } from '../protocol/catalog.js'
+import { motionFor } from './effectGradients.js'
 
 /**
  * The controller's 199 effects, the way a person looks for one: by how it feels, then by colour.

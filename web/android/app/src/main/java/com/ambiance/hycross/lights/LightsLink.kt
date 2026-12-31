@@ -90,8 +90,8 @@ object LightsLink {
     private const val DRIVE_MS = 5 * 60_000L
     private const val WELCOME_MS = 5_000L
 
-    /** Who wants the lights. */
-    enum class Who { PHONE, CAR, MUSIC, GREETING }
+    /** Who wants the lights. CLASSIC is the page of version 1, opened from the new screens and closed again: each lets go only for itself. */
+    enum class Who { PHONE, CLASSIC, CAR, MUSIC, GREETING }
 
     enum class State { IDLE, CONNECTING, READY, FAILED }
 
@@ -110,10 +110,16 @@ object LightsLink {
         fun onLights(now: Now)
     }
 
+    fun interface Watcher {
+        /** [who] tells the lights something. On the main thread. So a screen can show what the cabin shows, the music's light too. */
+        fun onTold(who: Who, frame: ByteArray)
+    }
+
     private val thread = HandlerThread("ambiance-lights").apply { start() }
     private val h = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<Listener>()
+    private val watchers = CopyOnWriteArraySet<Watcher>()
 
     @Volatile private var app: Context? = null
     @Volatile private var handAt = 0L
@@ -184,6 +190,9 @@ object LightsLink {
 
     @JvmStatic
     fun removeListener(l: Listener) { listeners.remove(l) }
+
+    @JvmStatic
+    fun watch(w: Watcher, on: Boolean) { if (on) watchers.add(w) else watchers.remove(w) }
 
     /** [who] has something to show for as long as [on]: open the link and keep it, or let it go. */
     @JvmStatic
@@ -263,7 +272,8 @@ object LightsLink {
             if (handAt > untouchedSince) return@post
             // Music Sync's colours are the song's: what comes back after a drop, or after the music, is the driver's own look
             if (who != Who.MUSIC) shown.note(kind, frame)
-            if (who == Who.PHONE || who == Who.CAR) handAt = clock()
+            if (who == Who.PHONE || who == Who.CLASSIC || who == Who.CAR) handAt = clock()
+            if (watchers.isNotEmpty()) main.post { for (w in watchers) w.onTold(who, frame) }
             queue.put(kind, frame)
             errandUntil = clock() + ERRAND_MS
             if (users.isEmpty()) linger()

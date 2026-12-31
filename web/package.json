@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "car:catalog": "node scripts/car-catalog.mjs",
+    "car:catalog": "node scripts/car-catalog.mjs && node scripts/native-data.mjs",
     "android:sync": "npm run build && npm run car:catalog && npx cap sync android",
     "android:open": "npx cap open android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug",
