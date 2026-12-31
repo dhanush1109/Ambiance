@@ -5,7 +5,7 @@
 Needs the emulator with the app installed, and box.py running beside it (README.md). Every step finds its control by the
 words a screen reader would say, so it also proves that they are there. It never touches a phone: only emulator-5554.
 """
-import json, os, re, subprocess, sys, time
+import json, os, random, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADB = os.path.expandvars(r'%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe')
@@ -56,6 +56,18 @@ def find(name, ns=None, exact=True):
 def middle(n):
     x0, y0, x1, y1 = n['box']
     return (x0 + x1) // 2, (y0 + y1) // 2
+
+
+def tap_still(name):
+    """Something that has just moved: only once it stands."""
+    was = None
+    for _ in range(6):
+        n = find(name)
+        if n and was and n['box'] == was:
+            sh('input tap %d %d' % middle(n))
+            return
+        was = n and n['box']
+    raise AssertionError(f'"{name}" is not there, or never stands still')
 
 
 def tap(name, exact=True, scroll=0):
@@ -245,24 +257,28 @@ def lights_listen():
 
 def keep_rename_and_remove():
     everything()
-    tap('Violet'); shows('violet', front='a341ff')
-    tap('Done'); time.sleep(0.5)
-    tap('Keep this light')
-    tap('Rename'); time.sleep(1)  # said for a few seconds: "Kept as "Violet"", Rename
-    for _ in range(3):
-        sh('input keyevent --longpress 67')
-    sh('input keycombination 113 29'); sh('input text Evening%sride'); time.sleep(0.4)
+    # a pair that is not kept yet
+    hexes = {'Amber': 'ff8a3d', 'Red': 'ff2436', 'Pink': 'ff3fb4', 'Violet': 'a341ff', 'Blue': '2e6bff', 'Cyan': '1fc8ff', 'Green': '63e6a4'}
+    front, feet = random.sample(list(hexes), 2)
+    tap('Front'); tap(front); shows(front, front=hexes[front])
+    tap('Feet'); tap(feet); shows(feet, rear=hexes[feet])
+    tap('Done')
+    tap_still('Keep this light')
+    tap('Rename'); time.sleep(1)  # said for a few seconds: "Kept as ...", Rename
+    name = f'Ride {random.randint(100, 999)}'
+    sh('input keycombination 113 29'); sh('input text ' + name.replace(' ', '%s')); time.sleep(0.4)
     tap('Done'); time.sleep(0.6)
     tap('Moods'); time.sleep(0.8)
-    sees('Evening ride')
-    tap('Kinetic Red', scroll=5); shows('red', front='ff2436')
-    sh('input swipe 540 900 540 2000 200'); sh('input swipe 540 900 540 2000 200'); time.sleep(0.6)
-    tap('Evening ride'); shows('the kept one', front='a341ff', rear='a341ff')
-    tap('Rename or remove Evening ride'); time.sleep(0.8)
-    tap('Remove'); sees('is gone')
-    tap('Undo'); time.sleep(0.8); sees('Evening ride')
-    tap('Rename or remove Evening ride'); time.sleep(0.8); tap('Remove'); time.sleep(0.8)
-    assert not find('Evening ride'), 'it is gone'
+    sees(name)
+    tap('Kinetic Red', scroll=5); shows('red', front='ff2436', rear='ff5a0a')
+    for _ in range(3):
+        sh('input swipe 540 900 540 2000 200')
+    time.sleep(0.6)
+    tap(name); shows('the kept one', front=hexes[front], rear=hexes[feet])
+    tap('Rename or remove ' + name); time.sleep(0.8)
+    tap('Remove'); tap('Undo'); time.sleep(0.8); sees(name)
+    tap('Rename or remove ' + name); time.sleep(0.8); tap('Remove'); time.sleep(1.2)
+    assert not find(name), 'it is gone'
 
 
 def chosen_out_of_reach_arrives_later():

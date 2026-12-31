@@ -62,8 +62,16 @@ object PlayerSounds {
         filter.addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
-                val pkg = i.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME) ?: return
-                val id = i.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0)
+                // Any app may send this: one with something in it that cannot be unpacked must not end the lights
+                val pkg: String?
+                val id: Int
+                try {
+                    pkg = i.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME)
+                    id = i.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0)
+                } catch (e: RuntimeException) {
+                    return
+                }
+                if (pkg == null) return
                 if (id <= 0) return
                 if (i.action == AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION) {
                     if (sessions.remove(pkg, id)) prefs.edit().remove(pkg).apply()

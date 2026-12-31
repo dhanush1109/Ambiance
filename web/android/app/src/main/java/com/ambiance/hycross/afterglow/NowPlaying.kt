@@ -221,20 +221,21 @@ object NowPlaying {
         release()
         held = controllers.map { c ->
             val h = Held(c)
-            try { h.state = c.playbackState; h.metadata = c.metadata } catch (_: Exception) {}
             h.callback = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) { h.state = state; refresh() }
                 override fun onMetadataChanged(metadata: MediaMetadata?) { h.metadata = metadata; refresh() }
                 override fun onSessionDestroyed() { h.state = null; h.metadata = null; refresh() }
             }
             try { c.registerCallback(h.callback, main) } catch (_: Exception) {}
+            // read once it is listened to, so that no change falls in between
+            try { h.state = c.playbackState; h.metadata = c.metadata } catch (_: Exception) {}
             h
         }
         refresh()
     }
 
     private fun titleOf(md: MediaMetadata?): String = NowPlayingModel.cut(
-        md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        md?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
     )
 
     private fun refresh() {

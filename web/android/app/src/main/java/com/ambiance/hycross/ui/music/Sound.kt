@@ -66,9 +66,14 @@ import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalStill
 import com.ambiance.hycross.ui.theme.LocalType
 import com.ambiance.hycross.ui.theme.Motion
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val GUARD = listOf("Much bass", "More bass", "In between", "Less buzz", "Least buzz")
+private val GUARD = listOf("Most bass", "More bass", "In between", "Less buzz", "Least buzz")
+/** How near to a bar's end a finger takes hold of it. */
+private val HOLD = 28.dp
+/** This long on the row, a finger rests there. */
+private const val RESTS_MS = 130L
 
 /** The car's sound: one switch, what it is doing, and one slider. What few need comes with "More". */
 @Composable
@@ -79,7 +84,7 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
     if (!s.ready) return
     Group {
         SwitchRow(
-            "A sound for every song", if (s.on) s.status else "Each song sounds the way it should, and heavy bass no longer makes the doors buzz.", s.on, icon = Icon.Speaker,
+            "A sound for every song", if (s.on) s.status else "Each song sounds the way it should, and heavy bass buzzes less in the doors.", s.on, icon = Icon.Speaker,
         ) { CarSound.turn(it) }
         AnimatedVisibility(s.on, enter = expandVertically(Motion.smooth()) + fadeIn(), exit = shrinkVertically(Motion.smooth()) + fadeOut()) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
@@ -109,8 +114,8 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                     SwitchRow("My own sound", "Pull the bars above. They then count for every song.", s.own) { CarSound.own(it) }
                     if (s.song != null && (s.own || s.kept)) {
                         Line()
-                        if (s.kept) GoRow("Forget this song’s own sound", "It gets one that suits it again.") { CarSound.forget() }
-                        else GoRow("Keep it for this song only", "“${s.song.title}” always sounds like this. The others get their own again.") { CarSound.keep() }
+                        if (s.own) GoRow("Keep it for this song only", "“${s.song.title}” always sounds like this. The others get their own again.") { CarSound.keep() }
+                        else GoRow("Forget this song’s own sound", "It gets one that suits it again.") { CarSound.forget() }
                     }
                     if (s.works) {
                         Line()
@@ -157,19 +162,23 @@ private fun Curve(s: SoundState, lights: List<Color>) {
                 .pointerInput(own) {
                     if (!own) return@pointerInput
                     awaitEachGesture {
+                        // Only the end of a bar can be taken hold of: anywhere else a finger is about to scroll the page.
+                        // And the bar moves by as much as the finger, rather than jumping to it.
                         val down = awaitFirstDown()
+                        val span = Bars.MAX - Bars.MIN
+                        val off = (Bars.MAX - now.value[i]) / span * size.height - down.position.y
+                        if (abs(off) > HOLD.toPx()) return@awaitEachGesture
                         down.consume()
                         held = i
                         var step = now.value[i].roundToInt()
                         fun go(y: Float) {
-                            val v = (Bars.MAX - (Bars.MAX - Bars.MIN) * (y / size.height)).coerceIn(Bars.MIN, Bars.highest(i))
+                            val v = (Bars.MAX - (y + off) / size.height * span).coerceIn(Bars.MIN, Bars.highest(i))
                             if (v.roundToInt() != step) {
                                 step = v.roundToInt()
                                 touch.tick()
                             }
                             CarSound.draw(now.value.with(i, v))
                         }
-                        go(down.position.y)
                         drag(down.id) { c ->
                             c.consume()
                             go(c.position.y)
@@ -205,12 +214,17 @@ private fun Hold() {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()
-                    down = true
-                    touch.click()
-                    CarSound.compare(true)
-                    waitForUpOrCancellation()
-                    down = false
-                    CarSound.compare(false)
+                    // a finger that only begins to scroll here does not mean it
+                    if (withTimeoutOrNull(RESTS_MS) { waitForUpOrCancellation(); true } != null) return@awaitEachGesture
+                    try {
+                        down = true
+                        touch.click()
+                        CarSound.compare(true)
+                        waitForUpOrCancellation()
+                    } finally { // also when the row goes away under the finger
+                        down = false
+                        CarSound.compare(false)
+                    }
                 }
             }.padding(horizontal = 18.dp, vertical = 11.dp),
         Alignment.CenterStart,
