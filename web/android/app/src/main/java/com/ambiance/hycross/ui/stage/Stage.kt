@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -163,11 +164,27 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     val scrolls = Scrolls(rememberLazyGridState(), rememberLazyGridState(), rememberScrollState())
     val dawn = remember { Animatable(0f) }
     val turned = remember { Animatable(if (tab == Tab.HOME) 0f else 1f) }
+    // how far the page that was left had pushed the car away, and how far that is made good again
+    var left by remember { mutableStateOf(0f) }
+    val back = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    fun away() = left + ((if (tab == Tab.HOME) 0f else scrolls.of(tab)) - left) * back.value
+    fun go(to: Tab) {
+        if (to == tab) return
+        val from = away()
+        scope.launch {
+            back.snapTo(if (still) 1f else 0f)
+            left = from
+            painting = null
+            tab = to
+            back.animateTo(1f, Motion.smooth())
+        }
+    }
     LaunchedEffect(tab) {
         val to = if (tab == Tab.HOME) 0f else 1f
         if (still) turned.snapTo(to) else turned.animateTo(to, Motion.heavy())
     }
-    BackHandler(painting != null || tab != Tab.HOME) { if (painting != null) painting = painting?.copy(open = false) else tab = Tab.HOME }
+    BackHandler(painting != null || tab != Tab.HOME) { if (painting != null) painting = painting?.copy(open = false) else go(Tab.HOME) }
 
     val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val bottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
@@ -196,8 +213,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             val big = maxOf(w / pw, h / ph * 0.97f)
             val long = if (p == null) 0.9f else p.car[3] - p.car[1]
             val small = w * 0.93f / (long * ph)
-            val s = scrolls.of(tab) / density.density // dp
-            val away = if (tab == Tab.HOME) 0f else s
+            val away = minOf(away(), 4_000f) / density.density // dp
             return Place(
                 w / 2, home.y + (headY - home.y) * t - away * density.density * 0.42f * t.coerceIn(0f, 1f),
                 exp(ln(big) + (ln(small) - ln(big)) * t), t * PI.toFloat() / 2,
@@ -218,7 +234,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             }
         }
 
-        val backdrop = rememberBackdrop { light.watch(); scrolls.of(tab); scrolls.moving(tab); turned.value; clock.time }
+        val backdrop = rememberBackdrop { light.watch(); away(); scrolls.moving(tab); turned.value; clock.time }
         backdrop.solid = cabin.settings.reduceGlass
         CompositionLocalProvider(LocalBackdrop provides backdrop, LocalSay provides say) {
             Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
@@ -243,7 +259,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 }
             }
 
-            Shades(top, bottom) { if (tab == Tab.HOME) 0f else (scrolls.of(tab) / density.density / 130f).coerceIn(0f, 1f) }
+            Shades(top, bottom) { (away() / density.density / 130f).coerceIn(0f, 1f) }
 
             // ---- the wheel, over the car and under the controls
             val p = painting
@@ -279,7 +295,9 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin), status = { show(Over.Status) }, listen = { speech.talk() }, settings = { show(Over.Settings) },
                 Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
             )
-            Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 84.dp, start = 16.dp, end = 16.dp))
+            // words that come and go stand clear of the controls
+            val clear = bottom + if (tab == Tab.HOME) (if (painting?.open == true) 282.dp else 214.dp) else if (tab == Tab.EFFECTS) 166.dp else 84.dp
+            Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = clear, start = 16.dp, end = 16.dp))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
                 AnimatedVisibility(
                     tab == Tab.HOME, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 },
@@ -312,16 +330,13 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                     }
                 }
                 if (tab == Tab.EFFECTS) EffectBar(cabin, core, cols)
-                TabBar(tab) { t ->
-                    painting = null
-                    tab = t
-                }
+                TabBar(tab, go = ::go)
             }
 
             // ---- questions that may be left unanswered
             val teach = voice.teach
             val ask = teach?.let { "Show this light whenever you say “${it.text}”?" } ?: offer?.question
-            Asks(ask.takeIf { over == null && painting == null }, "Yes", "No", Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 84.dp, start = 12.dp, end = 12.dp)) { yes ->
+            Asks(ask.takeIf { over == null && painting == null }, "Yes", "No", Modifier.align(Alignment.BottomCenter).padding(bottom = clear, start = 12.dp, end = 12.dp)) { yes ->
                 touch.click()
                 if (teach != null) speech.answerTeach(yes)
                 else offer?.let {

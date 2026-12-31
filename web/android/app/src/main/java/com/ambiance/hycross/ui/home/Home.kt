@@ -87,7 +87,7 @@ private fun Plain(s: CabinState, core: CabinCore, cols: List<Color>, paint: (Par
     val touch = LocalTouch.current
     Row(Modifier.fillMaxWidth().height(72.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Box(
-            Modifier.size(52.dp).press("Choose a colour", give = 0.88f) { touch.click(); paint(Part.ALL) }
+            Modifier.size(52.dp).press("choose a colour", give = 0.88f) { touch.click(); paint(Part.ALL) }
                 .semantics { contentDescription = "Colour"; stateDescription = Colours.name(s.scene.front.hex) },
         ) { Orb(cols) }
         Brightness(s, core, Part.ALL, cols, dragging, Modifier.weight(1f).height(52.dp), balanced = true)
@@ -145,7 +145,7 @@ private fun Brightness(
 fun PowerButton(on: Boolean, light: Color, modifier: Modifier = Modifier, press: () -> Unit) {
     val lit by animateFloatAsState(if (on) 1f else 0f, Motion.smooth(), label = "power")
     Box(
-        modifier.size(52.dp).press(if (on) "Turn off" else "Turn on", give = 0.86f, press = press)
+        modifier.size(52.dp).press(if (on) "turn off" else "turn on", give = 0.86f, press = press)
             .semantics { contentDescription = "Lights"; stateDescription = if (on) "On" else "Off" }
             .drawBehind {
                 val r = size.minDimension / 2
@@ -167,7 +167,7 @@ private fun Paints(s: CabinState, core: CabinCore, lights: List<Color>, part: Pa
                 paint(listOf(Part.ALL, Part.FRONT, Part.FEET)[it])
             }
             Box(
-                Modifier.size(48.dp).press("Done", give = 0.88f) { touch.click(); paint(null) }.semantics { contentDescription = "Done" }
+                Modifier.size(48.dp).press(give = 0.88f) { touch.click(); paint(null) }.semantics { contentDescription = "Done" }
                     .drawBehind { drawCircle(Color.White) },
                 Alignment.Center,
             ) { Glyph(Icon.Check, size = 22.dp, colour = Color.Black, weight = 2.4f) }
@@ -178,7 +178,7 @@ private fun Paints(s: CabinState, core: CabinCore, lights: List<Color>, part: Pa
                 val chosen = s.scene.power && s.scene.effect == null && hex == now
                 val ring by animateFloatAsState(if (chosen) 1f else 0f, Motion.lively(), label = name)
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().press(name, give = 0.8f) { touch.click(); core.colour(part, hex) }
+                    Modifier.weight(1f).fillMaxHeight().press(give = 0.8f) { touch.click(); core.colour(part, hex) }
                         .semantics { contentDescription = name; selected = chosen }
                         .drawBehind {
                             val r = 15.dp.toPx()
@@ -211,7 +211,7 @@ fun Choice(names: List<String>, chosen: Int, modifier: Modifier = Modifier, choo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         names.forEachIndexed { i, n ->
-            Box(Modifier.weight(1f).fillMaxHeight().press(n, give = 0.96f) { if (i != chosen) choose(i) }.semantics { selected = i == chosen }, Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxHeight().press(give = 0.96f) { if (i != chosen) choose(i) }.semantics { selected = i == chosen }, Alignment.Center) {
                 BasicText(n, style = type.label.copy(color = if (i == chosen) Ink.High else Ink.Mid, textAlign = TextAlign.Center), maxLines = 1)
             }
         }
@@ -235,7 +235,7 @@ fun LightName(text: String, kept: Boolean?, modifier: Modifier = Modifier, keep:
                 style = type.label.copy(textAlign = TextAlign.Center, shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset.Zero, 14f)),
             )
             if (kept != null) Box(
-                Modifier.press(if (kept) "Kept" else "Keep this light", give = 0.8f, press = keep).size(44.dp, 48.dp).semantics { contentDescription = if (kept) "Kept" else "Keep this light" },
+                Modifier.press(give = 0.8f, press = keep).size(44.dp, 48.dp).semantics { contentDescription = if (kept) "Kept" else "Keep this light" },
                 Alignment.Center,
             ) { Glyph(Icon.Heart, size = 21.dp, solid = kept) }
         }

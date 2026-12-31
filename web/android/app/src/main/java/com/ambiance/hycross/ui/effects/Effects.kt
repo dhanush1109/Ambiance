@@ -164,7 +164,7 @@ fun Effects(
 private fun Dot(shade: Shade, chosen: Boolean, there: Boolean, modifier: Modifier, press: () -> Unit) {
     val ring by animateFloatAsState(if (chosen) 1f else 0f, Motion.lively(), label = shade.name)
     Spacer(
-        modifier.press(shade.name, there, 0.8f, press = press).semantics { contentDescription = shade.name; selected = chosen }.graphicsLayer { alpha = if (there) 1f else 0.22f }
+        modifier.press(enabled = there, give = 0.8f, press = press).semantics { contentDescription = shade.name; selected = chosen }.graphicsLayer { alpha = if (there) 1f else 0.22f }
             .drawBehind {
                 val r = 12.dp.toPx()
                 if (shade.hex == null) drawCircle(
@@ -181,7 +181,7 @@ private fun Wide(icon: Icon, name: String, about: String, on: Boolean, press: ()
     val type = LocalType.current
     val lit by animateFloatAsState(if (on) 1f else 0f, Motion.smooth(), label = name)
     Row(
-        Modifier.fillMaxWidth().press(name, give = 0.975f, press = press).semantics { selected = on }.clip(Smooth(22.dp))
+        Modifier.fillMaxWidth().press(if (on) "stop" else null, give = 0.975f, press = press).semantics { selected = on }.clip(Smooth(22.dp))
             .background(androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.08f), Color.White, lit)).padding(16.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
@@ -215,7 +215,7 @@ private fun Tile(
     val off = remember(e) { (e.effect.index * 37 % 100) / 100f }
     Column(
         modifier.graphicsLayer { alpha = come.value; translationY = (1f - come.value) * 22.dp.toPx() }
-            .press(if (on) "Stop ${e.label}" else e.label, give = 0.955f, press = press).semantics { contentDescription = e.label; selected = on },
+            .press(if (on) "stop it" else null, give = 0.955f, press = press).semantics { contentDescription = e.label; selected = on },
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1.95f).drawWithContent {
@@ -249,7 +249,7 @@ fun EffectBar(s: CabinState, core: CabinCore, lights: List<Color>, modifier: Mod
         Column {
             Row(Modifier.fillMaxWidth().height(72.dp).glass(36.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(52.dp).press("Stop the effect", give = 0.86f) {
+                    Modifier.size(52.dp).press(give = 0.86f) {
                         touch.click()
                         if (s.auto == Auto.DRIFT) core.drift(false) else core.still()
                     }.semantics { contentDescription = "Stop the effect" }.drawBehind { drawCircle(Color.White.copy(alpha = 0.14f)) },

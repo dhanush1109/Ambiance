@@ -125,7 +125,7 @@ private fun KeepButton(kept: Boolean, enabled: Boolean, press: () -> Unit) {
     val beat = remember { Animatable(1f) }
     LaunchedEffect(kept) { if (kept) { beat.snapTo(0.6f); beat.animateTo(1f, Motion.lively()) } }
     Row(
-        Modifier.press(if (kept) "Kept" else "Keep this light", enabled, 0.94f, press = press).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+        Modifier.press(enabled = enabled, press = press).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .drawBehind { drawRoundRect(Color.White.copy(alpha = 0.13f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2)) }
             .padding(start = 12.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
@@ -153,7 +153,7 @@ fun LookCard(
     val shape = remember { Smooth(24.dp) }
     Column(
         modifier.graphicsLayer { alpha = come.value; translationY = (1f - come.value) * 26.dp.toPx() }
-            .press(name, give = 0.955f, press = press).semantics { contentDescription = name; selected = chosen },
+            .press(give = 0.955f, press = press).semantics { contentDescription = name; selected = chosen },
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1.24f).drawWithContent {
@@ -174,7 +174,7 @@ fun LookCard(
                 Modifier.align(Alignment.TopStart).padding(10.dp).size(26.dp).graphicsLayer { scaleX = ring; scaleY = ring }.drawBehind { drawCircle(Color.White) }, Alignment.Center,
             ) { Glyph(Icon.Check, size = 16.dp, colour = Color.Black, weight = 2.8f) }
             if (more != null) Box(
-                Modifier.align(Alignment.TopEnd).press("Rename or remove $name", give = 0.86f, press = more).size(48.dp).padding(9.dp).drawBehind { drawCircle(Color.Black.copy(alpha = 0.42f)) },
+                Modifier.align(Alignment.TopEnd).press(give = 0.86f, press = more).semantics { contentDescription = "Rename or remove $name" }.size(48.dp).padding(9.dp).drawBehind { drawCircle(Color.Black.copy(alpha = 0.42f)) },
                 Alignment.Center,
             ) { Glyph(Icon.Dots, size = 20.dp, weight = 2.6f) }
         }

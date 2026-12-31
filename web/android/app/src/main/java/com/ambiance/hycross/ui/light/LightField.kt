@@ -94,6 +94,8 @@ class LightState {
     internal var movement: Movement? = null
     private var size = Size.Zero
     private var shown: Look? = null
+    /** Nothing has been lit yet: the first light comes up out of the dark, and takes its time. */
+    private var dark = true
     /** No waves: things are simply there ("remove animations"). */
     var still = false
 
@@ -115,7 +117,7 @@ class LightState {
     fun show(scene: Scene, movement: (Effect) -> Movement?, centre: Offset, drag: Boolean) {
         val look = Look(scene.power, scene.front.hex, scene.feet.hex, scene.effect?.id)
         engine.pace = if (scene.effect != null && scene.power && !still) Movement.pace(scene.speed) else 0f
-        engine.levels(scene.front.level, scene.feet.level, now = shown == null)
+        engine.levels(scene.front.level, scene.feet.level, now = dark)
         val was = shown
         if (look != was) {
             shown = look
@@ -128,12 +130,13 @@ class LightState {
                 val at = from.takeIf { android.os.SystemClock.uptimeMillis() - fromAt < TOUCH_MS } ?: centre
                 val quiet = still || size == Size.Zero
                 val black = FloatArray(3)
-                if (was == null && !quiet) engine.show(black, black, false, at.x, at.y, 1f, 0f) // the first light comes up out of the dark
+                if (dark && !quiet) engine.show(black, black, false, at.x, at.y, 1f, 0f)
                 val reach = LightEngine.reach(at.x, at.y, size.width, size.height) * 1.25f
                 engine.show(
                     light(look.front), light(look.feet), scene.effect != null && scene.power, at.x, at.y, reach,
-                    if (quiet) 0f else if (was == null) FIRST_S else if (scene.power) LIGHT_S else DARK_S,
+                    if (quiet) 0f else if (dark) FIRST_S else if (scene.power) LIGHT_S else DARK_S,
                 )
+                dark = false
             }
         }
         wake()
@@ -141,7 +144,8 @@ class LightState {
 
     /** The music's light, as the cabin gets it: gliding, never spreading. */
     fun show(music: MusicLight) {
-        shown = null
+        shown = null // whatever comes after the music is new
+        dark = false
         engine.pace = 0f
         engine.levels(music.frontLevel, music.feetLevel)
         val f = LightEngine.linear(music.front)

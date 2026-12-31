@@ -85,7 +85,7 @@ fun TopBar(title: String, s: CabinState, light: String, status: () -> Unit, list
             val word = statusWord(s) + if (light.isNotEmpty() && s.link == Link.ON) " · $light" else ""
             val alive by animateFloatAsState(if (s.link == Link.ON || s.music) 1f else 0f, Motion.smooth(), label = "dot")
             Row(
-                Modifier.press("How the lights stand", give = 0.97f) { touch.tick(); status() }.padding(vertical = 3.dp),
+                Modifier.press("see how the lights stand", give = 0.97f) { touch.tick(); status() }.padding(vertical = 3.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
                 Spacer(
@@ -109,7 +109,7 @@ fun TopBar(title: String, s: CabinState, light: String, status: () -> Unit, list
 fun RoundGlass(icon: Icon, name: String, modifier: Modifier = Modifier, press: () -> Unit) {
     val touch = LocalTouch.current
     Box(
-        modifier.press(name, give = 0.88f) { touch.click(); press() }.semantics { contentDescription = name }.size(48.dp).glass(24.dp, tint = 0.34f, blur = 14.dp),
+        modifier.press(give = 0.88f) { touch.click(); press() }.semantics { contentDescription = name }.size(48.dp).glass(24.dp, tint = 0.34f, blur = 14.dp),
         Alignment.Center,
     ) { Glyph(icon, size = 22.dp) }
 }
@@ -145,7 +145,7 @@ fun TabBar(tab: Tab, modifier: Modifier = Modifier, go: (Tab) -> Unit) {
         for (t in Tab.entries) {
             val on by animateFloatAsState(if (t == tab) 1f else 0f, Motion.smooth(), label = t.title)
             Column(
-                Modifier.weight(1f).fillMaxHeight().press(t.title, give = 0.9f, role = Role.Tab) { if (t != tab) touch.click(); go(t) }
+                Modifier.weight(1f).fillMaxHeight().press(give = 0.9f, role = Role.Tab) { if (t != tab) touch.click(); go(t) }
                     .semantics { selected = t == tab },
                 Arrangement.Center, Alignment.CenterHorizontally,
             ) {

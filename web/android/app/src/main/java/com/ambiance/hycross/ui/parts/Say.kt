@@ -1,5 +1,6 @@
 package com.ambiance.hycross.ui.parts
 
+import android.content.Context
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
@@ -49,6 +50,13 @@ class Say {
     }
 }
 
+/** How long something stays that goes by itself: longer for whoever has asked the phone for more time (Accessibility, "Time to take action"). */
+fun unhurried(ctx: Context, usual: Long, toPress: Boolean): Long {
+    if (Build.VERSION.SDK_INT < 29) return usual
+    val what = AccessibilityManager.FLAG_CONTENT_TEXT or if (toPress) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0
+    return ctx.getSystemService(AccessibilityManager::class.java)?.getRecommendedTimeoutMillis(usual.toInt(), what)?.toLong() ?: usual
+}
+
 val LocalSay = staticCompositionLocalOf<Say> { error("nobody to say it") }
 
 @Composable
@@ -57,11 +65,7 @@ fun Said(say: Say, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     LaunchedEffect(say.count) {
         val w = say.word ?: return@LaunchedEffect
-        val usual = if (w.action == null) 2_600 else 6_500
-        // longer for whoever has asked the phone for more time (Accessibility, "Time to take action")
-        val asked = if (Build.VERSION.SDK_INT < 29) usual else ctx.getSystemService(AccessibilityManager::class.java)
-            ?.getRecommendedTimeoutMillis(usual, AccessibilityManager.FLAG_CONTENT_TEXT or if (w.action == null) 0 else AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: usual
-        delay(asked.toLong())
+        delay(unhurried(ctx, if (w.action == null) 2_600 else 6_500, w.action != null))
         say.word = null
     }
     AnimatedVisibility(

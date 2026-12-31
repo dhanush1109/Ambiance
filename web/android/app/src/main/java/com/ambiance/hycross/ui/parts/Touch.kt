@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -63,9 +64,11 @@ val LocalTouch = staticCompositionLocalOf<Touch> { error("no touch") }
 
 /**
  * Something to press: it gives way under the finger at once, and springs back. [press] runs when the finger lifts on it.
+ *
+ * @param verb what a double tap does, for a screen reader, where the name alone does not say: "turn off"
  */
 @Composable
-fun Modifier.press(label: String? = null, enabled: Boolean = true, give: Float = 0.94f, role: Role = Role.Button, press: () -> Unit): Modifier {
+fun Modifier.press(verb: String? = null, enabled: Boolean = true, give: Float = 0.94f, role: Role = Role.Button, press: () -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     val down = remember { Animatable(0f) }
     val act = rememberUpdatedState(press)
@@ -78,7 +81,7 @@ fun Modifier.press(label: String? = null, enabled: Boolean = true, give: Float =
         }
         .semantics(mergeDescendants = true) {
             this.role = role
-            if (enabled) onClick(label) { act.value(); true }
+            if (enabled) onClick(verb) { act.value(); true } else disabled()
         }
         .pointerInput(enabled) {
             if (!enabled) return@pointerInput

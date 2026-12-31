@@ -200,7 +200,7 @@ private fun Typing(session: VoiceSession) {
 private fun MicButton(busy: Boolean, press: () -> Unit) {
     val lit by animateFloatAsState(if (busy) 1f else 0f, Motion.smooth(), label = "mic")
     Box(
-        Modifier.press(if (busy) "Stop listening" else "Speak", give = 0.88f, press = press).semantics { contentDescription = if (busy) "Stop listening" else "Speak" }.size(68.dp)
+        Modifier.press(give = 0.88f, press = press).semantics { contentDescription = if (busy) "Stop listening" else "Speak" }.size(68.dp)
             .drawBehind { drawCircle(lerp(Color.White, Color.White.copy(alpha = 0.16f), lit)) },
         Alignment.Center,
     ) { Glyph(if (busy) Icon.Stop else Icon.Mic, size = 28.dp, colour = lerp(Color.Black, Ink.High, lit), weight = 2f) }

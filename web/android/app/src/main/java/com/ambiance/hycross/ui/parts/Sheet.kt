@@ -126,7 +126,7 @@ fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false
     Box(Modifier.fillMaxSize()) {
         Spacer(
             Modifier.fillMaxSize().graphicsLayer { alpha = 1f - at.value }.background(Color.Black.copy(alpha = dim))
-                .pointerInput(Unit) { detectTapGestures { shut.value() } }.semantics { contentDescription = "Close"; },
+                .pointerInput(Unit) { detectTapGestures { shut.value() } },
         )
         Column(
             Modifier.align(Alignment.BottomCenter).then(if (tall) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp) else Modifier)
@@ -144,7 +144,7 @@ fun Sheet(open: Boolean, title: String, close: () -> Unit, tall: Boolean = false
                     Spacer(Modifier.width(12.dp))
                     val touch = LocalTouch.current
                     Box(
-                        Modifier.press("Close", give = 0.86f) { touch.tick(); shut.value() }.semantics { contentDescription = "Close" }.size(48.dp).padding(7.dp).drawBehind { drawCircle(Color.White.copy(alpha = 0.14f)) },
+                        Modifier.press(give = 0.86f) { touch.tick(); shut.value() }.semantics { contentDescription = "Close" }.size(48.dp).padding(7.dp).drawBehind { drawCircle(Color.White.copy(alpha = 0.14f)) },
                         Alignment.Center,
                     ) { Glyph(Icon.Close, size = 16.dp, weight = 2.4f, colour = Ink.High) }
                 }

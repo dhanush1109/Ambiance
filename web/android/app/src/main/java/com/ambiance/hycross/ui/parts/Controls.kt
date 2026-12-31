@@ -45,7 +45,7 @@ fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = tr
     val touch = LocalTouch.current
     val type = LocalType.current
     Box(
-        modifier.press(text, enabled, 0.97f) { touch.click(); press() }.heightIn(min = 52.dp).clip(CircleShape)
+        modifier.press(enabled = enabled, give = 0.97f) { touch.click(); press() }.heightIn(min = 52.dp).clip(CircleShape)
             .background(if (quiet) Ink.FillStrong else if (enabled) Color.White else Color.White.copy(alpha = 0.35f)).padding(horizontal = 22.dp, vertical = 14.dp),
         Alignment.Center,
     ) { BasicText(text, style = type.head.copy(color = if (quiet) Ink.High else Color.Black, textAlign = TextAlign.Center)) }
@@ -56,7 +56,7 @@ fun SmallButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = 
     val touch = LocalTouch.current
     val type = LocalType.current
     Box(
-        modifier.press(text, enabled, 0.94f) { touch.click(); press() }.heightIn(min = 36.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled) 0.18f else 0.07f)).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.press(enabled = enabled) { touch.click(); press() }.heightIn(min = 36.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled) 0.18f else 0.07f)).padding(horizontal = 16.dp, vertical = 8.dp),
         Alignment.Center,
     ) { BasicText(text, style = type.label.copy(color = if (enabled) Ink.High else Ink.Low), maxLines = 1) }
 }
@@ -112,7 +112,7 @@ fun SwitchRow(title: String, about: String? = null, on: Boolean, enabled: Boolea
     val touch = LocalTouch.current
     RowScopeLine(
         title, about, icon,
-        Modifier.press(title, enabled, 1f, Role.Switch) { touch.click(); change(!on) }.semantics { toggleableState = if (on) ToggleableState.On else ToggleableState.Off },
+        Modifier.press(enabled = enabled, give = 1f, role = Role.Switch) { touch.click(); change(!on) }.semantics { toggleableState = if (on) ToggleableState.On else ToggleableState.Off },
     ) { Switch(on) }
 }
 
@@ -121,7 +121,7 @@ fun SwitchRow(title: String, about: String? = null, on: Boolean, enabled: Boolea
 fun GoRow(title: String, about: String? = null, icon: Icon? = null, value: String? = null, go: () -> Unit) {
     val touch = LocalTouch.current
     val type = LocalType.current
-    RowScopeLine(title, about, icon, Modifier.press(title, give = 0.985f) { touch.click(); go() }) {
+    RowScopeLine(title, about, icon, Modifier.press(give = 0.985f) { touch.click(); go() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (value != null) {
                 BasicText(value, style = type.label.copy(color = Ink.Mid), maxLines = 1)

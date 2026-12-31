@@ -3,6 +3,7 @@ package com.ambiance.hycross.ui.voice
 import android.content.Context
 import com.ambiance.hycross.cabin.Cabin
 import com.ambiance.hycross.cabin.CabinHands
+import com.ambiance.hycross.ui.parts.unhurried
 import com.ambiance.hycross.voice.Buzz
 import com.ambiance.hycross.voice.PhoneEars
 import com.ambiance.hycross.voice.Phrases
@@ -25,6 +26,7 @@ object Speaking {
         phrases = Phrases.of(app)
         VoiceSession(
             MainScope(), ears, CabinHands(app, Cabin.core), phrases, { Cabin.state.value.looks }, { Cabin.state.value.settings.voiceLanguage }, { buzz(it) },
+            stay = { unhurried(app, it, toPress = true) },
         ).also {
             made = it
             Cabin.core.onHand = it::chosenByHand

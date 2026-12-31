@@ -193,7 +193,7 @@ private fun NowCard(song: Song?) {
 private fun Player(icon: Icon, name: String, size: Dp, press: () -> Unit) {
     val touch = LocalTouch.current
     Box(
-        Modifier.press(name, give = 0.82f) { touch.click(); press() }.semantics { contentDescription = name }.size(48.dp).drawBehind { drawCircle(Color.White.copy(alpha = 0.08f), this.size.minDimension / 2 - 2.dp.toPx()) },
+        Modifier.press(give = 0.82f) { touch.click(); press() }.semantics { contentDescription = name }.size(48.dp).drawBehind { drawCircle(Color.White.copy(alpha = 0.08f), this.size.minDimension / 2 - 2.dp.toPx()) },
         Alignment.Center,
     ) { Glyph(icon, size = size, solid = true) }
 }
