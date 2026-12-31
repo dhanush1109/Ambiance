@@ -149,6 +149,11 @@ export const IDEAS = {
   baby: ['#ffc4d6', '#c9b8ff', 3, 2, 'baby | child | kids | bachcha | bachche | बच्चा | बच्चे'],
 }
 
+/** Names the ready-made looks (data/moods.js) had before, and still answer to. */
+export const LOOKS = {
+  'clear-cabin': 'clear cabin',
+}
+
 /** Whole sentences that mean something their words do not say. */
 export const SAYINGS = {
   dimmer:

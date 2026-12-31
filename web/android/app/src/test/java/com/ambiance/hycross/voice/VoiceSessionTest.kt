@@ -96,7 +96,7 @@ class VoiceSessionTest {
         ears.hear("en-IN", "front red and handles green")
         assertEquals(listOf("FRONT #ff1a2e", "FEET #12e060"), hands.told)
         assertEquals(Phase.DONE, now.phase)
-        assertEquals("Red, front · Green, handles & feet", now.reply)
+        assertEquals("Red, front · Green, feet", now.reply)
         assertEquals("front red and handles green", now.text)
         assertEquals(0f, now.level)
         assertEquals(listOf("listen en-IN"), ears.asked)
@@ -105,7 +105,7 @@ class VoiceSessionTest {
         assertTrue(now.open)
         later(1)
         assertFalse(now.open)
-        assertEquals("it leaves with its answer on it", listOf(Phase.DONE, "Red, front · Green, handles & feet"), listOf(now.phase, now.reply))
+        assertEquals("it leaves with its answer on it", listOf(Phase.DONE, "Red, front · Green, feet"), listOf(now.phase, now.reply))
         session.open()
         assertEquals("and comes back without", listOf(Phase.READY, "", ""), listOf(now.phase, now.reply, now.text))
     }

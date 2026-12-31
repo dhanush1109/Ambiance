@@ -87,6 +87,7 @@ class UnderstandingTest {
         same("THINGS", Words.THINGS.by(verb) { it })
         same("DESIGNS", Words.DESIGNS)
         same("THEMES", Words.THEMES)
+        same("LOOKS", Words.LOOKS)
         same("SAYINGS", Words.SAYINGS.by({ if (it == Saying.MUSIC_ON) "musicOn" else it.name.lowercase() }, { it }))
         val words = page.getJSONObject("words")
         assertEquals(words.getString("NOT"), Words.NOT)
@@ -170,6 +171,24 @@ class UnderstandingTest {
         all("colour 1 #ff1a2e - red + colour 2 #1c55ff - blue", "both red and blue")
         all("music on", "gaane ke hisaab se chalao", "गाना बजाओ")
         all("colour 1 #ff9a4a 5 warm + colour 2 #b5471a 3 warm", "thand lag rahi hai", "i am cold")
+    }
+
+    @Test
+    fun findsTheBrightWhiteLookByItsNameAndByTheOneItHad() {
+        all("mood clear-cabin 3", "bright white", "make it bright white", "put on bright white", "bright white light please", "clear cabin", "clear cabin please")
+        all("colour 1 #ffffff 9 white + colour 2 #1c55ff 9 blue", "bright white and blue")
+        all("colour 1 #ffffff 9 white", "bright white in front")
+        all("colour 3 #ffffff 9 white", "super bright white", "tez safed")
+    }
+
+    @Test
+    fun saysItInTheWordsOfTheScreens() {
+        val after = WishContext(now = contexts[1].now, last = Last(colour = "#ff1a2e"))
+        for ((said, reply) in listOf(
+            "red and blue" to "Front red · feet blue", "Aage laal, neeche neela" to "Red, front · Blue, feet", "handles off" to "Off, feet", "the back too" to "Feet too",
+            "drift" to "Wandering", "stop the drift" to "Still again", "follow the music" to "The lights follow the music", "no music" to "The lights are yours again",
+            "clear cabin" to "Bright White",
+        )) assertEquals(said, reply, Understanding.understand(said, after).say)
     }
 
     @Test

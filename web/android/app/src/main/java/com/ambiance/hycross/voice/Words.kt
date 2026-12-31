@@ -185,6 +185,9 @@ internal object Words {
     /** Asked for, and never started by voice: a cabin someone drives in is no place for them. */
     const val FLASHING = "flash | flashing | strobe | blink | blinking | jhilmil | फ्लैश | फ्लैशिंग | स्ट्रोब | ब्लिंक | झिलमिल"
 
+    /** Names the ready-made looks had before, and still answer to. */
+    val LOOKS = mapOf("clear-cabin" to "clear cabin")
+
     /** The ready-made looks, id to name (web/src/data/moods.js). */
     val MOODS = mapOf(
         "ember-drift" to "Ember Drift",
@@ -199,7 +202,7 @@ internal object Words {
         "teal-tide" to "Teal Tide",
         "verdant-calm" to "Verdant Calm",
         "ash-rose" to "Ash Rose",
-        "clear-cabin" to "Clear Cabin",
+        "clear-cabin" to "Bright White",
         "midnight-ink" to "Midnight Ink",
     )
 }

@@ -121,7 +121,9 @@ object Understanding {
             10 to "ten | das | दस | टेन",
         )
         for ((n, w) in tens) add(w) { copy(number = number ?: n.toDouble()) }
-        for ((id, name) in Words.MOODS) add(name) { copy(mood = mood ?: id) }
+        // not a name made of words that have a meaning here anyway ("Bright White"): see read
+        for ((id, name) in Words.MOODS) if (!normalise(name).split(' ').all { it in words }) add(name) { copy(mood = mood ?: id) }
+        for ((id, name) in Words.LOOKS) add(name) { copy(mood = mood ?: id) }
         add(Words.FILLER) { copy(filler = true) }
         // a mood by its first word alone, where that word means nothing else
         for ((id, name) in Words.MOODS) {
@@ -208,7 +210,10 @@ object Understanding {
             tokens += hit
             i += hit.n
         }
-        return tokens
+        // "bright white", and only small words beside it, is the look of that name; "bright white and blue" is two colours
+        val rest = tokens.filter { !it.senses.filler && it.senses.act != Verb.ON }.joinToString(" ") { it.text }
+        val named = if (rest in own || rest in words) null else Words.MOODS.entries.find { normalise(it.value) == rest }
+        return if (named != null) listOf(Token(Senses(mood = named.key), rest, n = 2)) else tokens
     }
 
     // --------------------------------------------------------------- meaning
@@ -429,7 +434,7 @@ object Understanding {
 
     private val Part.spoken get() = when (this) {
         Part.FRONT -> "front"
-        Part.FEET -> "handles & feet"
+        Part.FEET -> "feet"
         Part.ALL -> "whole cabin"
     }
 
@@ -483,7 +488,7 @@ object Understanding {
         val at = if (all == Part.ALL) "" else ", ${all.spoken}"
         val step = if (c.amount != 0) c.amount else 2
         val over = c.act == Verb.OFF || c.act == Verb.STOP
-        fun music(on: Boolean) = add(Action.Music(on), if (on) "The lights follow the music" else "Music Sync off")
+        fun music(on: Boolean) = add(Action.Music(on), if (on) "The lights follow the music" else "The lights are yours again")
         fun putOut() = if (all == Part.ALL) add(Action.Power(false), "Lights off") else add(Action.Bright(all, to = 0), "Off$at")
 
         when {
@@ -535,7 +540,7 @@ object Understanding {
                 b != null -> {
                     // two at once: the front has the first, the handles and feet the second
                     put(Part.FRONT, a.front, a.idea?.let { tune(it.frontLevel) } ?: level ?: louder, "Front ${a.name}", a.id)
-                    put(Part.FEET, b.front, b.idea?.let { tune(max(2, it.frontLevel - 2)) } ?: level ?: louder, "handles & feet ${b.name}", b.id)
+                    put(Part.FEET, b.front, b.idea?.let { tune(max(2, it.frontLevel - 2)) } ?: level ?: louder, "feet ${b.name}", b.id)
                 }
                 a.idea != null -> {
                     if (zone != Part.FEET) put(Part.FRONT, a.idea.front, tune(a.idea.frontLevel), cap(a.name) + at, a.id)
@@ -573,7 +578,7 @@ object Understanding {
         }
         val off = over || c.refused
         if (c.saying == Saying.SURPRISE) return if (c.refused) add(Action.None, "Left as it is") else add(Action.Surprise(all))
-        if (Thing.DRIFT in c.things) return add(Action.Drift(!off), if (off) "Drift stopped" else "Drifting")
+        if (Thing.DRIFT in c.things) return add(Action.Drift(!off), if (off) "Still again" else "Wandering")
         if (Thing.AFTERGLOW in c.things && !off) return add(Action.Afterglow, "Afterglow")
         if (Thing.MUSIC in c.things && c.act !in listOf(Verb.UP, Verb.DOWN, Verb.MAX, Verb.MIN)) return music(!off)
         if (Thing.LISTEN in c.things) return if (off) add(Action.Still, "Still again") else add(Action.Run(Effect.LISTEN), "The lights are listening")

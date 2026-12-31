@@ -25,12 +25,14 @@ function brightness(d) {
     set('musicLevel', Math.max(2, Math.min(9, d.to ?? (musicLevel ?? 9) + d.by)))
     return
   }
-  const { zones } = useLightStore.getState()
+  const { zones, power } = useLightStore.getState()
   for (const z of d.zone === 3 ? [1, 2] : [d.zone]) {
     // "dimmer" is never "off"
     const to = d.to ?? Math.max(1, zones[z].brightness + d.by)
     controller.setBrightness(z, clamp(to))
   }
+  // "full brightness" in a dark car
+  if (!power && (d.by > 0 || d.to > 0)) controller.setPower(true)
 }
 
 const ACTIONS = {

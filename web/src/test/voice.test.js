@@ -58,7 +58,10 @@ const DOES = {
   '2:blue': ['door handles blue', 'make the door handles blue', 'darwaze ke handle neele karo', 'दरवाजे के हैंडल नीले'],
   '2:green': ['handles green', 'make the footwells green', 'peeche hara', 'neeche hara kar do', 'पीछे हरा कर दो', 'green feet'],
   '1:red 2:green': ['front red and handles green', 'red front green handles', 'red in the front and green at the back', 'aage laal aur peeche hara', 'aage laal, peeche hara', 'आगे लाल और पीछे हरा', 'red in front and green'],
-  '1:red 2:blue': ['red and blue', 'laal aur neela', 'लाल और नीला', 'aage laal peeche neela', 'आगे लाल पीछे नीला', 'upar laal neeche neela', 'both red and blue'],
+  '1:red 2:blue': ['red and blue', 'laal aur neela', 'लाल और नीला', 'aage laal peeche neela', 'आगे लाल पीछे नीला', 'upar laal neeche neela', 'both red and blue', 'Aage laal, neeche neela'],
+  '1:white@9 2:blue@9': ['bright white and blue'],
+  '1:white@9': ['bright white in front'],
+  'all:white@9': ['super bright white', 'tez safed'],
   '1:navy 2:gold': ['navy blue and gold'],
   // ------------------------------------------------------- brightness
   '+2': ['brighter', 'make it brighter', 'more light', 'roshni badhao', 'tez karo', 'light tez karo', 'रोशनी बढ़ाओ', 'ब्राइटनेस बढ़ा दो', 'increase brightness', 'light kam hai', 'roshni kam lag rahi hai', 'लाइट कम है', 'it is dark in here', 'the light is dim', 'andhera ho raha hai', 'अंधेरा हो रहा है'],
@@ -102,6 +105,7 @@ const DOES = {
   'mood:velvet-hour': ['velvet hour', 'put on velvet hour', 'velvet'],
   'mood:ember-drift': ['ember drift', 'ember drift please'],
   'mood:midnight-ink': ['midnight ink'],
+  'mood:clear-cabin': ['bright white', 'make it bright white', 'put on bright white', 'bright white light please', 'clear cabin', 'clear cabin please'],
   'mood:kinetic-red/1': ['kinetic red in front'],
   'saved:f1': ['papa ka mood', 'papa ka mood lagao'],
   'saved:f2': ['red'], // the owner's own name for a look comes first
@@ -184,6 +188,26 @@ describe('no and less', () => {
       const did = understand(p, ctx).did
       expect(did.some((d) => d.do === 'effect'), p).toBe(false)
     }
+  })
+})
+
+describe('what is said of it', () => {
+  it.each([
+    ['red and blue', 'Front red · feet blue'],
+    ['front red and handles green', 'Red, front · Green, feet'],
+    ['handles off', 'Off, feet'],
+    ['the back too', 'Feet too'],
+    ['drift', 'Wandering'],
+    ['stop the drift', 'Still again'],
+    ['follow the music', 'The lights follow the music'],
+    ['no music', 'The lights are yours again'],
+    ['clear cabin', 'Bright White'],
+  ])('"%s" → %s', (phrase, say) => {
+    expect(understand(phrase, { ...ctx, last: remember([{ do: 'colour', zone: 1, hex: '#ff1a2e' }]) }).say).toBe(say)
+  })
+
+  it('gives a look the owner called "Bright White" before the one that is', () => {
+    expect(short(understand('bright white', { ...ctx, saved: [{ id: 'f9', name: 'Bright White' }] }).did)).toBe('saved:f9')
   })
 })
 

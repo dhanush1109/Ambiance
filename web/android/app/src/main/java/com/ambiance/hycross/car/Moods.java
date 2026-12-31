@@ -44,7 +44,7 @@ public final class Moods {
             new Mood("kinetic-red", "Kinetic Red", "#ff2436", 8, "#ff5a0a", 5),
             new Mood("cobalt-cruise", "Cobalt Cruise", "#2e6bff", 6, "#0b2b8a", 3),
             new Mood("velvet-hour", "Velvet Hour", "#a341ff", 6, "#2b1e9c", 3),
-            new Mood("clear-cabin", "Clear Cabin", "#fff4e6", 9, "#ffe9cc", 8),
+            new Mood("clear-cabin", "Bright White", "#fff4e6", 9, "#ffe9cc", 8),
             new Mood("midnight-ink", "Midnight Ink", "#1e40a8", 2, "#2a1466", 1),
     };
 

@@ -1,4 +1,4 @@
-import { ACTS, AMOUNTS, AND, COLOURS, DESIGNS, EFFECTS, FILLER, FLASHING, IDEAS, NOT, OTHER, SAYINGS, THEMES, THINGS, ZONES } from './words'
+import { ACTS, AMOUNTS, AND, COLOURS, DESIGNS, EFFECTS, FILLER, FLASHING, IDEAS, LOOKS, NOT, OTHER, SAYINGS, THEMES, THINGS, ZONES } from './words'
 import { MOODS } from '../data/moods'
 import { hexToHsl, hslToHex } from '../engine/color'
 
@@ -73,7 +73,9 @@ function buildWords() {
   const numbers = ['zero | शून्य', 'one | एक नंबर', 'two | do number | दो नंबर', 'three | teen | तीन', 'four | chaar | char | चार', 'five | paanch | panch | पांच', 'six | chhe | chhah | छह | छः', 'seven | saat | सात', 'eight | aath | आठ', 'nine | nau | नौ']
   numbers.forEach((n, i) => add(n, 'number', i))
   for (const [n, w] of [[100, 'hundred | sau | सौ'], [50, 'fifty | pachas | पचास'], [70, 'seventy'], [80, 'eighty'], [30, 'thirty'], [20, 'twenty'], [10, 'ten | das | दस | टेन']]) add(w, 'number', n)
-  for (const m of MOODS) add(m.name, 'look', m.id)
+  // not a name made of words that have a meaning here anyway ("Bright White"): see read()
+  for (const m of MOODS) if (!normalise(m.name).split(' ').every((w) => words.has(w))) add(m.name, 'look', m.id)
+  addAll(LOOKS, 'look')
   add(FILLER, 'filler', true)
   // a mood by its first word alone, where that word means nothing else
   for (const m of MOODS) {
@@ -152,7 +154,10 @@ function read(text, saved) {
     tokens.push(hit)
     i += hit.n
   }
-  return tokens
+  // "bright white", and only small words beside it, is the look of that name; "bright white and blue" is two colours
+  const rest = tokens.filter((t) => !has(t, 'filler') && t.senses.act !== 'on').map((t) => t.text).join(' ')
+  const named = !own.has(rest) && !words.has(rest) && MOODS.find((m) => normalise(m.name) === rest)
+  return named ? [{ senses: { look: named.id }, text: rest, n: 2 }] : tokens
 }
 
 // --------------------------------------------------------------- meaning
@@ -295,7 +300,7 @@ const ideaLook = (id) => {
   return { z1: { hex: z1, brightness: b1 }, z2: { hex: z2, brightness: b2 } }
 }
 
-const zoneName = { 1: 'front', 2: 'handles & feet', 3: 'whole cabin' }
+const zoneName = { 1: 'front', 2: 'feet', 3: 'whole cabin' }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const spoken = (id) => ({ warmwhite: 'warm white', sky: 'sky blue', navy: 'dark blue' })[id] ?? id
 
@@ -334,7 +339,7 @@ function mean(list, ctx) {
     const thing = (t) => c.things.includes(t)
     const step = c.amount || 2
     const over = c.act === 'off' || c.act === 'stop'
-    const music = (on) => add({ do: 'music', on }, on ? 'The lights follow the music' : 'Music Sync off')
+    const music = (on) => add({ do: 'music', on }, on ? 'The lights follow the music' : 'The lights are yours again')
     const putOut = () => (zone && zone !== 3 ? add({ do: 'bright', zone, to: 0 }, `Off${at}`) : add({ do: 'power', on: false }, 'Lights off'))
 
     if (c.notAct) { add({ do: 'nothing' }, 'Left as it is'); continue }
@@ -379,7 +384,7 @@ function mean(list, ctx) {
       if (b) {
         // two at once: the front has the first, the handles and feet the second
         put(1, front(a), a.idea ? tune(IDEAS[a.idea][2]) : level ?? louder, `Front ${a.name}`, a.idea ?? c.colours[0])
-        put(2, front(b), b.idea ? tune(Math.max(2, IDEAS[b.idea][2] - 2)) : level ?? louder, `handles & feet ${b.name}`, b.idea ?? c.colours[1])
+        put(2, front(b), b.idea ? tune(Math.max(2, IDEAS[b.idea][2] - 2)) : level ?? louder, `feet ${b.name}`, b.idea ?? c.colours[1])
       } else if (a.idea) {
         const l = ideaLook(a.idea)
         if (zone !== 2) put(1, l.z1.hex, tune(l.z1.brightness), cap(a.name) + at, a.idea)
@@ -418,7 +423,7 @@ function mean(list, ctx) {
       else add({ do: 'surprise', zone: zone ?? 3 }) // act.js tells which look it was
       continue
     }
-    if (thing('drift')) { add({ do: 'drift', on: !off }, off ? 'Drift stopped' : 'Drifting'); continue }
+    if (thing('drift')) { add({ do: 'drift', on: !off }, off ? 'Still again' : 'Wandering'); continue }
     if (thing('afterglow') && !off) { add({ do: 'afterglow' }, 'Afterglow'); continue }
     if (thing('music') && !['up', 'down', 'max', 'min'].includes(c.act)) { music(!off); continue }
     if (thing('listen')) { add({ do: off ? 'still' : 'listen' }, off ? 'Still again' : 'The lights are listening'); continue }

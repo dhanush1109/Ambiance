@@ -843,8 +843,9 @@ Tap, speak, done, in English or Hindi, on the phone, without internet.
   "the back too", and for telling how it is ("light kam hai") from how it should be ("light kam karo"). It takes all
   the recogniser's guesses and uses the one that makes sense. When one language makes none, the same recording is
   read in the other. `test/voice.test.js` is a table of 400 phrases: add yours there first.
-- `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect. "Surprise me" is a
-  ready-made look other than the one there is; a test hands it its own way of drawing one.
+- `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect. A brightness
+  asked for in the dark turns the lights on. "Surprise me" is a ready-made look other than the one there is; a test
+  hands it its own way of drawing one. A look that is given a new name still answers to the old one (`LOOKS`, `words.js`).
 - **Both sides read the same.** The phone's screens do all this in Kotlin (`Understanding.kt`, `Words.kt`, `Act.kt`), the
   car's screen here. A word or a rule goes into both, then `node scripts/voice-fixture.mjs` (what the page makes of
   some ten thousand wishes, for `UnderstandingTest` to compare) and `node scripts/car-catalog.mjs` (the words for the

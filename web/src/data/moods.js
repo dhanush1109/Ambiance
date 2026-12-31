@@ -123,7 +123,7 @@ export const MOODS = [
   },
   {
     id: 'clear-cabin',
-    name: 'Clear Cabin',
+    name: 'Bright White',
     subtitle: 'Neutral white, lifted high — for finding what rolled under the seat.',
     z1: { hex: '#fff4e6', brightness: 9 },
     z2: { hex: '#ffe9cc', brightness: 8 },
