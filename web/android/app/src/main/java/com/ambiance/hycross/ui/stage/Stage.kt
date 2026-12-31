@@ -68,6 +68,7 @@ import com.ambiance.hycross.cabin.Part
 import com.ambiance.hycross.cabin.SavedLook
 import com.ambiance.hycross.cabin.SceneJson
 import com.ambiance.hycross.smart.Habits
+import com.ambiance.hycross.sound.CarSound
 import com.ambiance.hycross.ui.effects.EffectBar
 import com.ambiance.hycross.ui.effects.Effects
 import com.ambiance.hycross.ui.glass.LocalBackdrop
@@ -84,6 +85,7 @@ import com.ambiance.hycross.ui.light.PictureClock
 import com.ambiance.hycross.ui.light.Place
 import com.ambiance.hycross.ui.moods.Moods
 import com.ambiance.hycross.ui.music.Music
+import com.ambiance.hycross.ui.music.SoundCard
 import com.ambiance.hycross.ui.parts.LocalSay
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.Said
@@ -136,6 +138,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     val voice by speech.state.collectAsState()
     val song by Cabin.musicLight.collectAsState()
     val cols = lights(cabin, catalogue, song)
+    val sound by CarSound.state.collectAsState()
     val picture by produceState(CabinPicture.now) { value = CabinPicture.load(ctx) }
     val light = remember { LightState() }
     val clock = remember { PictureClock() }
@@ -235,10 +238,12 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                         }
                         Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp) { show(Over.Look(it)) }
                         Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
-                        Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) {}
+                        Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, follow = { core.music(it) }) { SoundCard(sound, cols) }
                     }
                 }
             }
+
+            Shades(top, bottom) { if (tab == Tab.HOME) 0f else (scrolls.of(tab) / density.density / 130f).coerceIn(0f, 1f) }
 
             // ---- the wheel, over the car and under the controls
             val p = painting
@@ -274,7 +279,6 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 if (tab == Tab.HOME) "Ambiance" else tab.title, cabin, if (tab == Tab.HOME || cabin.music || !cabin.scene.power) "" else catalogue.caption(cabin), status = { show(Over.Status) }, listen = { speech.talk() }, settings = { show(Over.Settings) },
                 Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
             )
-            Shades(top, bottom) { if (tab == Tab.HOME) 0f else (scrolls.of(tab) / density.density / 130f).coerceIn(0f, 1f) }
             Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 84.dp, start = 16.dp, end = 16.dp))
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
                 AnimatedVisibility(

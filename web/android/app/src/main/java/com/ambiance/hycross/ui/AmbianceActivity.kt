@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.ambiance.hycross.AppPermissions
 import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.sound.CarSound
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.Touch
 import com.ambiance.hycross.ui.settings.open
@@ -91,6 +92,7 @@ class AmbianceActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        CarSound.start(this) // the access it needs may just have been given in Android's settings
         resumed++
     }
 

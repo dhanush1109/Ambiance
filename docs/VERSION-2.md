@@ -29,17 +29,49 @@ Settings are at the top.
 
 ## How it is built
 
-- `com.ambiance.hycross.ui.AmbianceActivity` is what the icon opens. The page of today (`MainActivity`) stays inside
-  as "Classic": it still draws the car's screen (Android Auto), and the dash cam.
-- Same application id and signing key as today's app, so looks, settings and permissions stay. The version code is
+```
+ui/AmbianceActivity        what the icon opens: permissions, the front and the back of the app
+ui/stage/Stage             the whole screen: the light, the car, the four screens, the bars, what comes up over them
+ui/light/                  the light. LightEngine moves it (pure), LightField draws it, Shaders has the sums, CabinPicture the maps,
+                           CabinView the small pictures, CabinPainter the same without shaders (Android 12 and older)
+ui/glass/Glass             the panes: the screen behind them, blurred and bent
+ui/home, moods, effects, music, settings, voice, parts
+cabin/CabinCore            the rules of the lights for the screens, free of Android (tests: CabinCoreTest); Cabin is it on this phone
+voice/                     Understanding (what was meant), Act (doing it), VoiceSession (the conversation), Ears (the microphone)
+sound/                     CarSound is all a screen needs; SoundCore brings the parts together; engine/ and brain/ came from AutoEQ
+```
+
+- `ui/AmbianceActivity` is what the icon opens. The page of version 1 (`MainActivity`) stays inside as "Classic": it still
+  draws the car's screen (Android Auto), and the dash cam. It holds the lights as `CLASSIC`, the new screens as `PHONE`.
+- Same application id and signing key as version 1, so looks, settings and permissions stay. The version code is
   higher, and going back would mean uninstalling, which wipes the looks: back up `shared_prefs` before the first install.
-- `cabin/` is the one source of truth for the screens. It sends through `lights/LightsLink` as `PHONE`, and saves in
-  the page's own store (`PageStore`) in the page's own formats, so the car's screen and the phone stay one app.
-- `sound/` and `brain/` come from Hycross AutoEQ. Their rules (order of the steps, 84 ms frame, the player's own
-  stream) were measured on a phone: see the comments there before changing any.
-- `voice/` hears and understands on the phone. Nothing spoken leaves it.
-- `assets/cabin/` holds the picture of the car: one map of light for each group of lamps, rendered with Blender by
-  `tools/cabin-render`. The app adds them up in the colours of the moment (`ui/light`).
+- `cabin/` is the one source of truth for the screens. It sends through `lights/LightsLink`, and saves in the page's own store
+  (`PageStore`) in the page's own formats, so the car's screen and the phone stay one app. What someone chooses by hand is
+  kept; what the app does by itself is not.
+- `assets/ambiance.json` (moods, effects by the names people use, colours) is written by `web/scripts/native-data.mjs` from the
+  page's own lists; `assets/car-catalog.json` has the commands.
+- `assets/cabin/` holds the picture of the car: not a photograph but maps of light, one for each group of lamps, rendered with
+  Blender by `tools/cabin-render`. The app adds them up in the colours of the moment.
+- A new look spreads as a wave from the last touch (`LightState.touched`). A dragged colour, brightness and the music's light
+  follow without one. At rest nothing is drawn; an effect alone is drawn 60 times a second, 30 once nobody touches the phone.
+- `sound/`: the order of the steps, the 84 ms frame and "only the player's own stream" were measured on a phone. See the comments
+  there before changing any.
+
+## Building and trying it
+
+```
+cd web
+npm run android:sync                       the page, its lists and the native lists into the app
+cd android
+./gradlew testDebugUnitTest                the rules, without a phone
+./gradlew assembleRelease                  what goes on the phones: shrunk, and signed with this PC's key
+```
+
+Use a release build to judge how it moves: a debug one stutters. On a phone, `cmd package compile -m speed -f com.ambiance.hycross`
+once after installing makes it start and move at its best at once.
+
+On the emulator, with the pretend lights of `tools/car-sim` (`python box.py real`): `python screens.py` uses every screen as a
+person would and looks at what the cabin shows. It finds the controls by the words a screen reader says.
 
 ## Rules for the code
 

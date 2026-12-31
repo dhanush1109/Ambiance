@@ -48,12 +48,13 @@ import kotlin.math.roundToInt
  * step go by; let go, it settles on the nearest. Pushed past either end, the whole slider gives a little.
  *
  * @param value the step it stands on
+ * @param between a choice between two ends rather than an amount: a knob, and no fill
  * @param change told of each new step; [moving] while the finger is still on it
  */
 @Composable
 fun Level(
     value: Int, steps: IntRange, name: String, say: (Int) -> String, icon: Icon, light: () -> List<Color>, modifier: Modifier = Modifier,
-    enabled: Boolean = true, change: (Int, moving: Boolean) -> Unit,
+    enabled: Boolean = true, between: Boolean = false, change: (Int, moving: Boolean) -> Unit,
 ) {
     val span = (steps.last - steps.first).toFloat()
     fun part(v: Int) = (v - steps.first) / span
@@ -128,6 +129,17 @@ fun Level(
         clipPath(pill) {
             drawRect(Color.White.copy(alpha = 0.09f))
             val x = at.value
+            if (between) {
+                val g = 4.dp.toPx()
+                val wide = size.height * 1.5f
+                for (i in 0..(steps.last - steps.first)) drawCircle(Color.White.copy(alpha = 0.22f), 2.dp.toPx(), Offset(g + wide / 2 + (size.width - 2 * g - wide) * i / span, size.height / 2))
+                val left = g + (size.width - 2 * g - wide) * x
+                drawRoundRect(Color.White, Offset(left, g), Size(wide, size.height - 2 * g), CornerRadius(size.height / 2 - g))
+                inset(left + wide / 2 - 11.dp.toPx(), (size.height - 22.dp.toPx()) / 2, size.width - left - wide / 2 - 11.dp.toPx(), (size.height - 22.dp.toPx()) / 2) {
+                    icon(icon, Color.Black.copy(alpha = 0.8f), weight = 1.9f)
+                }
+                return@clipPath
+            }
             val end = size.height * 0.5f + (size.width - size.height * 0.5f) * x
             val cols = light()
             // the light itself, a little lifted so that deep blues are still seen on black

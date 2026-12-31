@@ -60,7 +60,8 @@ def middle(n):
 
 def tap(name, exact=True, scroll=0):
     for i in range(scroll + 1):
-        n = find(name, exact=exact)
+        # on a busy laptop a look may come back empty: look again before saying that it is not there
+        n = next((n for n in (find(name, exact=exact) for _ in range(1 if scroll else 3)) if n), None)
         if n and middle(n)[1] < 2090 or n and not scroll:
             x, y = middle(n)
             sh(f'input tap {x} {y}')
