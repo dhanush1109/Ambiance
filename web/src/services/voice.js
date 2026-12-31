@@ -7,6 +7,7 @@ import { haptics } from './haptics'
 import { act } from '../voice/act'
 import { remember, SURE, understand } from '../voice/understand'
 import { useFavoritesStore } from '../state/favoritesStore'
+import { useLaunchStore } from '../state/launchStore'
 import { useLightStore } from '../state/lightStore'
 import { usePhrasesStore } from '../state/phrasesStore'
 import { useSettingsStore } from '../state/settingsStore'
@@ -24,6 +25,10 @@ const LANGS = ['en-IN', 'hi-IN']
 /** How long an answer stays before the sheet closes by itself. */
 const DONE_MS = 1700
 const MISSED_MS = 2600
+/** Opened by voice, Google says that it opens Ambiance: listening starts when it has. */
+const SAYING_MS = 1500
+/** ... and if it had not, those words are not a wish. */
+const SAYING = /^(ok(ay)?|sure|all ?right|got it)?[\s,.]*(opening|open|launching|starting)( the| up)?( app)? ambi\w*( app)?\W*$/i
 /** A look chosen by hand this soon after a miss is probably what was meant. */
 const TEACH_MS = 45_000
 
@@ -55,7 +60,8 @@ let turn = null // { lang, other, best }
 let timer = null
 let missed = null
 
-export const voiceSupported = () => isCarShell() || (isNative() && !isIOS())
+/** Ambiance can listen here itself: in the Android app, and on the car screen. */
+export const canHear = () => isCarShell() || (isNative() && !isIOS())
 
 function bridge() {
   if (native) return native
@@ -72,6 +78,9 @@ function bridge() {
     onCarEvent('voice', heard)
     // the car's own microphone button (car/CarWebScreen.java)
     onCarEvent('talk', () => talk())
+    onCarEvent('opened', listenOnOpening)
+    onCarEvent('screen', (ev) => { if (!ev?.shown) openings += 1 })
+    document.addEventListener('pointerdown', () => { openings += 1 }, { capture: true, passive: true })
   } else {
     const V = registerPlugin('Voice')
     native = {
@@ -79,6 +88,7 @@ function bridge() {
       listen: (lang) => V.listen({ lang }),
       again: (lang) => V.again({ lang }),
       stop: () => V.stop(),
+      allow: () => V.allow(),
       fetch: (lang) => V.fetch({ lang }),
     }
     V.addListener('voice', heard)
@@ -88,8 +98,57 @@ function bridge() {
 
 /** Ready the native side, and hear which languages it has. Once, as the app starts. */
 export function initVoice() {
-  if (!voiceSupported()) return
+  if (!canHear()) return
   Promise.resolve(bridge().state()).catch(() => {})
+  if (isCarShell()) listenOnOpening()
+}
+
+/** Ask for the microphone while the phone is in the hand: in the car Android cannot ask. */
+export async function allowMicrophone() {
+  if (!canHear() || isCarShell()) return true
+  return (await bridge().allow())?.ok !== false
+}
+
+let openings = 0 // counts whatever calls a start off: the screen was left, or touched
+
+/**
+ * Someone opened Ambiance on the car screen, by hand or with "Hey Google, open Ambiance", and has asked
+ * for this (settings, carListens): listen for one wish at once. Not when Android Auto put it back on the
+ * screen by itself as the car started (car/CarWebHost.java, voiceOpened). A touch in the meantime is what
+ * they want instead, and if nobody speaks it goes away without a word.
+ */
+async function listenOnOpening() {
+  await settingsLoaded()
+  if (!useSettingsStore.getState().carListens || !carCall('voiceOpened')) return
+  openings += 1
+  const mine = openings
+  await filmOver()
+  await new Promise((r) => setTimeout(r, SAYING_MS))
+  if (mine !== openings || voice().open) return
+  talk({ byItself: true })
+}
+
+function settingsLoaded() {
+  const saved = useSettingsStore.persist
+  if (!saved || saved.hasHydrated()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const unsub = saved.onFinishHydration(() => {
+      unsub?.()
+      resolve()
+    })
+  })
+}
+
+/** The opening film covers the page the first time (LaunchOverlay.jsx). */
+function filmOver() {
+  if (useLaunchStore.getState().gate === 'open') return Promise.resolve()
+  return new Promise((resolve) => {
+    const unsub = useLaunchStore.subscribe((s) => {
+      if (s.gate !== 'open') return
+      unsub()
+      resolve()
+    })
+  })
 }
 
 /** The languages to try, best first: the chosen one, or both with the one that worked last in front. */
@@ -100,7 +159,14 @@ function languages() {
   return [...new Set(list)].filter((l) => !ready?.length || ready.includes(l))
 }
 
-export function talk() {
+/** @param {{byItself?: boolean, twice?: boolean}} [how] byItself: nobody tapped, so no fuss when nothing is said */
+export function talk({ byItself = false, twice = false } = {}) {
+  // On an iPhone or in a browser the keyboard's own microphone does the hearing (VoiceSheet.jsx)
+  if (!canHear()) {
+    haptics.tap()
+    openVoice()
+    return
+  }
   if (['listening', 'thinking'].includes(voice().phase) && voice().open) {
     stopTalking()
     return
@@ -111,8 +177,8 @@ export function talk() {
     put({ open: true, phase: 'trouble', why: 'language', text: '', reply: '', choices: [] })
     return
   }
-  turn = { lang, other, best: null }
-  haptics.tap()
+  turn = { lang, other, best: null, byItself, twice }
+  if (!byItself) haptics.tap()
   put({ open: true, phase: 'listening', level: 0, text: '', reply: '', choices: [], why: null, teach: null })
   Promise.resolve(bridge().listen(lang)).catch(() => heard({ type: 'trouble', why: 'failed' }))
 }
@@ -120,7 +186,7 @@ export function talk() {
 export function stopTalking() {
   turn = null
   clearTimeout(timer)
-  if (voiceSupported()) Promise.resolve(bridge().stop()).catch(() => {})
+  if (canHear()) Promise.resolve(bridge().stop()).catch(() => {})
   put({ open: false, phase: 'ready', level: 0 })
 }
 
@@ -144,7 +210,12 @@ function heard(ev) {
       settle(turn.best)
       return
     }
+    const quiet = turn.byItself && !['permission', 'language'].includes(ev.why)
     turn = null
+    if (quiet) {
+      putAway()
+      return
+    }
     haptics.error()
     put({ phase: 'trouble', why: ev.why, level: 0 })
     if (isCarShell()) closeSoon(MISSED_MS)
@@ -158,14 +229,25 @@ const context = () => ({
   taught: usePhrasesStore.getState().taught,
 })
 
+function putAway() {
+  clearTimeout(timer)
+  put({ open: false, phase: 'ready', level: 0 })
+}
+
 function make(guesses, lang) {
+  if (turn.byItself && !turn.twice && guesses.some((g) => SAYING.test(g.trim()))) {
+    turn = null
+    putAway()
+    talk({ byItself: true, twice: true })
+    return
+  }
   const r = { ...understand(guesses, context()), lang }
   // both languages' versions of it, so a phrase that is taught is known in either
   const all = [...(turn.best?.all ?? []), r.text.trim()].filter(Boolean)
   const best = { ...(!turn.best || r.sure > turn.best.sure + 0.1 ? r : turn.best), all }
   if (r.sure < SURE && turn.other) {
     const other = turn.other
-    turn = { lang: other, other: null, best }
+    turn = { ...turn, lang: other, other: null, best }
     put({ phase: 'thinking', level: 0, text: best.text || voice().text })
     Promise.resolve(bridge().again(other)).catch(() => heard({ type: 'trouble', why: 'failed' }))
     return
@@ -174,10 +256,15 @@ function make(guesses, lang) {
 }
 
 async function settle(r) {
+  const byItself = !!turn?.byItself
   turn = null
   put({ level: 0, text: r.text.trim() })
   if (r.did.some((d) => d.do === 'help')) {
     put({ phase: 'help' })
+    return
+  }
+  if (byItself && (r.sure < SURE || !r.did.length)) {
+    putAway() // people talk in cars, and it was not to the lights
     return
   }
   if (r.sure < SURE || !r.did.length) {

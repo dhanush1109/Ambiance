@@ -17,6 +17,15 @@ let timer = null
 let stopped = true
 let attempt = 0
 
+/**
+ * Safari has no Bluetooth at all. A browser that has it asks which device, and only after a tap; once
+ * chosen, that one can be linked again without asking (webBleTransport.js).
+ */
+function needsATap() {
+  const kind = transportKind()
+  return kind === 'unavailable' || (kind === 'web' && !getTransport().canReturn?.())
+}
+
 export function isReconnecting() {
   return !stopped && timer !== null
 }
@@ -35,9 +44,7 @@ export function startAutoReconnect() {
   if (!useSettingsStore.getState().autoReconnect) return
   // Music Sync has the controller while it is on
   if (useSettingsStore.getState().musicSync) return
-  // Web Bluetooth needs a tap; Safari has no Bluetooth at all.
-  const kind = transportKind()
-  if (kind === 'web' || kind === 'unavailable') return
+  if (needsATap()) return
   if (getTransport().selfHealing) {
     reachForLights()
     return
@@ -84,7 +91,7 @@ async function attemptConnect() {
   conn.setAttempt(attempt + 1)
 
   try {
-    await controller.connectPinned()
+    await controller.connectPinned({ again: true })
     attempt = 0
     timer = null
   } catch {
@@ -114,8 +121,7 @@ export function followCarScreen() {
 export function handleDrop() {
   if (!useSettingsStore.getState().autoReconnect) return
   if (useSettingsStore.getState().musicSync) return
-  const kind = transportKind()
-  if (kind === 'web' || kind === 'unavailable') return
+  if (needsATap()) return
   stopped = false
   attempt = 0
   if (timer) clearTimeout(timer)

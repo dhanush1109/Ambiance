@@ -348,7 +348,8 @@ function PhoneHint() {
   if (kind === 'web') {
     return (
       <p className="home-connect-sub">
-        Your phone will ask you to pick a Bluetooth device. Choose {PINNED_DEVICE.name}.
+        Your phone will ask you to pick a Bluetooth device. Choose {PINNED_DEVICE.name}. If it is not in the list, close
+        Ambiance and Cardi Magic on other phones: the lights listen to one at a time.
       </p>
     )
   }

@@ -672,7 +672,12 @@ Phone Server app, and no longer does.
   one choice for the phone and the car, saved under `ambiance.afterglowDesign`. Their soft parts are
   drawn into the small background bitmap, or the car's software canvas could not keep up. The cabin's
   lights are the same in every design.
-- Lyrics and covers that fail (no signal) are tried again while the song plays.
+- **The speed is the car's own, or the phone's GPS** (`car/TripMeter`, `SpeedSource`, `PhoneSpeed`). Most added car
+  screens share none, and some give a zero that never moves: after 4 s without one, or once the phone travels while
+  the car says 0, the GPS is used. It needs Location allowed. Android gives it only to an app in front, a right Android
+  Auto has to pass on to Ambiance; `tools/car-sim/gps.sh` tests the meter, and says how to check that right.
+- Lyrics and covers that fail (no signal) are tried again while the song plays. The search for lyrics has a queue
+  of its own (`net`): with a bad signal it takes many seconds, and the cover's colours used to wait behind it.
 - **Samsung stops an app's screen updates** once its phone screen is left, though it may be on the car
   screen: a page that starts then is never drawn. `CarWebHost.keepDrawing` notices and redraws it.
 - Not on iPhone: iOS does not tell an app what another one is playing.
@@ -809,8 +814,23 @@ Sync and the greeting. There were three, which handed the controller to each oth
   have been tapped before that), and its commands are dropped once a screen has sent anything (`untouchedSince`).
 - **A stop with Ambiance closed by Android:** on the next link in the same drive the saved look is sent
   (`savedLook()`), as the controller may have lost its power and nothing in memory says what it showed.
+- **The end of a run of commands is said once more** (`Repeat`): the controller never answers, and two commands
+  that travel in the same meeting of the radios can cost one of them. Not over an effect, nor while the music leads.
 - A command with nobody holding the link opens it, and it closes again 20 s later.
 - Controls are never dead on Android: what is touched before the controller answers goes out when it does.
+
+### In a browser: Chrome, and Bluefy on an iPhone (`services/webBleTransport.js`)
+
+- **The controller in the car offers writing without an answer only, on both channels** (read by the A73,
+  2026-12-30: `ffe2: write-no-answer notify, ffe1: write-no-answer notify`). The page used to ask for an answer
+  first, which an iPhone may never give: it said "connected" and no command arrived. It now writes only as a
+  channel says it can, and every step has a time limit.
+- The chooser needs a tap, once. After a drop the same device is linked again without one (`canReturn`,
+  `connectPinned({ again: true })`); when that fails, the next tap on Connect asks again.
+- Ambiance cannot listen there itself (`canHear()`): the voice sheet has a box, and the phone's keyboard its
+  own microphone. What is said is understood by the same code.
+- `test/webBle.test.jsx` has a stand-in for that controller; `tools/car-sim/browser.mjs` tries the built page in
+  real Chrome on the emulator. Bluefy itself has not been tried.
 
 ## 9h. Voice — `android/.../voice/`, `src/voice/`, `src/services/voice.js`
 
@@ -824,6 +844,14 @@ Tap, speak, done, in English or Hindi, on the phone, without internet.
   makes none, the same recording is read in the other. `test/voice.test.js` is a table of 300 phrases:
   add yours there first.
 - `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect.
+
+- **Listening as it opens in the car** (`carListens`, off by default): opened on the car screen, by hand or with
+  "Hey Google, open Ambiance", the page listens for one wish with no tap. Google's own voice button cannot be used:
+  Gemini passes requests only to its partner apps. `CarWebHost.voiceOpened()` says whether someone opened it; within
+  20 s of Android Auto connecting nobody did, it puts the last app back by itself. A touch or leaving the screen
+  calls it off, silence or other talk ends it without a word, and Google's "Opening Ambiance" is not taken for a wish. Never during
+  a call. Tried on the A73 with the car screen simulator and the real Gemini, 2026-12-31: "Open Ambiance" from Maps
+  opens it and the wish is done. Asked for while it is on the screen already, Android Auto tells the app nothing.
 
 ## 9i. Smart — `android/.../smart/`
 

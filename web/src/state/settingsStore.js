@@ -25,6 +25,8 @@ export const useSettingsStore = create()(
       musicLevel: 9,
       // What is spoken to the lights: 'both' | 'en-IN' | 'hi-IN' (services/voice.js)
       voiceLanguage: 'both',
+      // Opened on the car screen, Ambiance listens for a wish at once (services/voice.js)
+      carListens: false,
 
       set: (key, value) => set({ [key]: value }),
       toggle: (key) => set((s) => ({ [key]: !s[key] })),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
-import { answerTeach, fetchLanguage, openVoice, pick, stopTalking, talk, type, useVoiceStore } from '../services/voice'
+import { answerTeach, canHear, fetchLanguage, openVoice, pick, stopTalking, talk, type, useVoiceStore } from '../services/voice'
 import { useUiStore } from '../state/uiStore'
 import { isCarShell } from '../services/carShell'
 import { haptics } from '../services/haptics'
@@ -29,23 +29,27 @@ export default function VoiceSheet() {
   // The microphone has the floor: nothing to type or choose yet
   const listening = phase === 'listening' || phase === 'thinking'
   const sorry = phase === 'done' && failed
+  const hears = canHear()
 
   return (
     <>
       <Sheet open={open} title="Tell the lights" onClose={stopTalking}>
         <div className={`voice is-${phase}${sorry ? ' is-sorry' : ''}`} aria-live="polite">
-          <button
+          {hears || listening || phase === 'done' ? <button
             type="button"
             className="voice-mic"
             style={{ '--level': level }}
             aria-label={phase === 'listening' ? 'Stop listening' : 'Speak'}
-            onClick={talk}
+            onClick={() => talk()}
           >
             {/* A check only for what was done */}
             <Icon name={sorry ? 'alert' : phase === 'done' ? 'check' : 'mic'} size={30} />
-          </button>
+          </button> : null}
 
           <p key={headline(phase, reply, why)} className="voice-head tick-swap">{headline(phase, reply, why)}</p>
+          {!hears && phase === 'ready' ? (
+            <p className="voice-note">Tap the box, then the microphone on your phone’s keyboard.</p>
+          ) : null}
           {/* The line is there from the start, empty, and the row to type in keeps
               its place: the sheet stands on the bottom of the screen, so each of
               them coming or going moved the microphone and the answer. */}
@@ -86,7 +90,7 @@ function headline(phase, reply, why) {
     case 'unsure': return reply || 'I’m not sure what you mean'
     case 'trouble': return (TROUBLE[why] ?? TROUBLE.failed)[0]
     case 'help': return 'Say it your way, in English or Hindi'
-    default: return 'Tap and speak, or type'
+    default: return canHear() ? 'Tap and speak, or type' : 'Say it, or type it'
   }
 }
 
@@ -105,7 +109,7 @@ function TypeIt() {
         className="voice-input"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="or type it here"
+        placeholder={canHear() ? 'or type it here' : 'Make it blue'}
         aria-label="Type what the lights should do"
         enterKeyHint="go"
         autoComplete="off"

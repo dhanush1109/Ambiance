@@ -40,6 +40,18 @@ public class VoicePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Ask for the microphone now: in the car, where it is wanted later, Android cannot ask. */
+    @PluginMethod
+    public void allow(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) requestPermissionForAlias("microphone", call, "allowed");
+        else allowed(call);
+    }
+
+    @PermissionCallback
+    private void allowed(PluginCall call) {
+        call.resolve(new JSObject().put("ok", getPermissionState("microphone") == PermissionState.GRANTED));
+    }
+
     /** {lang}: listen for one wish. Asks for the microphone the first time. */
     @PluginMethod
     public void listen(PluginCall call) {

@@ -35,7 +35,7 @@ function paint(front, rear, level = 9) {
   controller.setBrightness(2, level, BARE)
 }
 
-export const canCheckLights = () => !!getTransport().selfHealing
+export const canCheckLights = () => !!getTransport().anotherWay
 
 /** The steps after the colours: what is shown, and the question. */
 const STEPS = [

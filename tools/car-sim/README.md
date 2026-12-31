@@ -6,6 +6,9 @@
 | `laptop-box.py`, `laptop-box.sh` | **This laptop** as the controller, over real Bluetooth, for real phones |
 | `lights_model.py` | What the cabin would show. Both write it to `lights.json`; `box.log` has every command |
 | `drive.mjs`, `run.sh` | Taps through the app and checks what the *lights* show, not what was sent |
+| `gps.sh`, `nospeed.ini` | The emulator's GPS at 60 km/h under `TripMeterTest`; a head unit that shares no speed, as many added ones |
+| `gemini.mjs` | What the real Gemini makes of a phrase said to the car's voice button, with pictures of the car screen |
+| `browser.mjs` | The built web page in Chrome on the emulator, over real Web Bluetooth (what Bluefy uses on an iPhone) |
 | `head-unit.py`, `car.ini`, `moco.ini` | Android Auto's Desktop Head Unit; lines added to `cmd.txt` are typed into it (`tap x y`, `night`, `day`, `screenshot file.png`, `quit`) |
 | `watch.mjs` | How much the lights move for some seconds |
 | `player/` | A music player with a test beat and a cover in two colours of your choice |

@@ -61,6 +61,8 @@ object Ears {
     /** A microphone that gives nothing at all, not even silence, is given up this long after it should have ended. */
     private const val DEAF_MS = 1_500L
 
+    /** The recogniser gave up and is starting again. */
+    private const val RESTART_MS = 500L
     /** Reading a wish again, all of it at hand, takes a second or two. */
     private const val AGAIN_MS = 8_000L
 
@@ -128,7 +130,7 @@ object Ears {
         last = null
         hush(ctx, true)
         // The recogniser is only woken when someone speaks: it takes the pause before that for the end.
-        val r = Recording(source, t) { if (t == turn) recognise(ctx, lang, tryAgain = true, sound = recording!!::feed) }
+        val r = Recording(source, t) { if (t == turn) recognise(ctx, lang, tries = 2, sound = recording!!::feed) }
         recording = r
         r.start()
         main.postDelayed({
@@ -150,7 +152,7 @@ object Ears {
         closeRecogniser()
         turn++
         listener = l
-        recognise(ctx, lang, AGAIN_MS) { out -> out.write(sound) }
+        recognise(ctx, lang, AGAIN_MS, tries = 1) { out -> out.write(sound) }
     }
 
     /** Never mind, or screen [who] is gone. Its page is told; the other screen's wish goes on. */
@@ -292,7 +294,7 @@ object Ears {
     // ---------------------------------------------------------- recognising --
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun recognise(ctx: Context, lang: String, atMostMs: Long = LONGEST_MS + ANSWER_MS, tryAgain: Boolean = false, sound: (java.io.OutputStream) -> Unit) {
+    private fun recognise(ctx: Context, lang: String, atMostMs: Long = LONGEST_MS + ANSWER_MS, tries: Int = 0, sound: (java.io.OutputStream) -> Unit) {
         val t = turn
         val pipe = try { ParcelFileDescriptor.createPipe() } catch (e: IOException) { return trouble(FAILED) }
         val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx.applicationContext)
@@ -336,12 +338,14 @@ object Ears {
                     // With noise around, a room or a road, it may find the wish over while sound still comes: it
                     // closes the pipe it is reading, and reports that as an error (5, Galaxy A73, 2026-12-30).
                     // Nothing is lost, the sound is here: read once more, from the start, when all of it is.
-                    else -> if (tryAgain) {
+                    // It needs a moment to start again after that: asked at once it is still gone (error 11, 2026-12-31).
+                    else -> if (tries > 0) {
                         done = true
                         closeRecogniser()
-                        val whole = {
+                        val whole: () -> Unit = {
                             val s = last
-                            if (s == null) trouble(FAILED) else recognise(ctx, lang, AGAIN_MS) { out -> out.write(s) }
+                            if (s == null) trouble(FAILED)
+                            else main.postDelayed({ if (t == turn) recognise(ctx, lang, AGAIN_MS, tries - 1) { out -> out.write(s) } }, RESTART_MS)
                         }
                         if (recording == null) whole()
                         else {

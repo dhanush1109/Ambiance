@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.net.Uri;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -44,6 +45,7 @@ import com.ambiance.hycross.afterglow.AfterglowConductor;
 import com.ambiance.hycross.afterglow.AfterglowDesigns;
 import com.ambiance.hycross.afterglow.AfterglowLights;
 import com.ambiance.hycross.lights.LightsLink;
+import com.ambiance.hycross.smart.CarArrival;
 import com.ambiance.hycross.smart.Habits;
 import com.ambiance.hycross.voice.Ears;
 import com.ambiance.hycross.voice.Voice;
@@ -237,6 +239,20 @@ final class CarWebHost implements SurfaceCallback {
         listener = l;
     }
 
+    /** Android Auto puts the last app back on its screen as the car starts: within this, nobody has opened it. */
+    private static final long SETTLING_MS = 20_000;
+    /** The page asks a little after it was opened: it may have to load, and play its film, first. */
+    private static final long OPENED_MS = 25_000;
+    /** When someone opened Ambiance on the car screen (elapsedRealtime); 0: nobody did, or the page has asked. */
+    private volatile long openedAt;
+
+    /** Opened, or asked for again while it was in front: the page may listen for a wish (web/src/services/voice.js). */
+    void opened() {
+        if (CarArrival.connectedFor() < SETTLING_MS) return;
+        openedAt = SystemClock.elapsedRealtime();
+        emit("opened", "{}");
+    }
+
     /** The car screen is up: keep the link, and let the page know it is in front. */
     void resume() {
         shown = true;
@@ -245,11 +261,13 @@ final class CarWebHost implements SurfaceCallback {
         watchFrames();
         if (afterglow != null) afterglow.resume();
         emit("screen", "{\"shown\":true}");
+        opened();
     }
 
     /** Another app is on the car screen: the lights stay as they are, and the link closes after a moment. */
     void pause() {
         shown = false;
+        openedAt = 0;
         emit("screen", "{\"shown\":false}");
         LightsLink.want(car, LightsLink.Who.CAR, false);
         Ears.stop(Ears.CAR);
@@ -629,10 +647,8 @@ final class CarWebHost implements SurfaceCallback {
      */
     private void askForSpeed(String theme) {
         if ("music".equals(theme) || trip == null) return;
-        if (trip.allowed()) {
-            trip.listen();
-            return;
-        }
+        trip.listen();
+        if (trip.allowed() && !trip.wantsLocation()) return;
         if (askedForSpeed) return;
         askedForSpeed = true;
         try {
@@ -640,7 +656,7 @@ final class CarWebHost implements SurfaceCallback {
             SpeedPermissionActivity.ask(car.getApplicationContext(), () -> {
                 if (trip != null) trip.listen();
             });
-            CarToast.makeText(car, "Allow Car information on your phone to show the speed", CarToast.LENGTH_LONG).show();
+            CarToast.makeText(car, "Allow Location for Ambiance on your phone to show the speed", CarToast.LENGTH_LONG).show();
         } catch (RuntimeException e) {
             Log.w(TAG, "could not ask for the car's speed", e);
         }
@@ -989,6 +1005,16 @@ final class CarWebHost implements SurfaceCallback {
         @JavascriptInterface
         public void voiceState() {
             main.post(() -> Voice.tellLanguages(car, CarWebHost.this::voice));
+        }
+
+        /** True once after someone opened Ambiance here, not when Android Auto put it back by itself, and never during a call. */
+        @JavascriptInterface
+        public boolean voiceOpened() {
+            long at = openedAt;
+            openedAt = 0;
+            AudioManager sound = car.getSystemService(AudioManager.class);
+            boolean talking = sound != null && sound.getMode() != AudioManager.MODE_NORMAL;
+            return at != 0 && !talking && SystemClock.elapsedRealtime() - at < OPENED_MS;
         }
 
         /** Listen for one wish with the car's microphone. */

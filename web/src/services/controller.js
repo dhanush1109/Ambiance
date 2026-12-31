@@ -180,11 +180,12 @@ export const controller = {
     }
   },
 
-  /** Straight to the pinned MAC. No scan, no device list. */
-  async connectPinned() {
+  /** Straight to the pinned MAC. No scan, no device list. [again]: after a drop, with nobody tapping anything. */
+  async connectPinned({ again = false } = {}) {
     return controller.connect(PINNED_DEVICE.mac, {
       name: PINNED_DEVICE.name,
       hw: PINNED_DEVICE.hw,
+      ...(again ? { again } : null),
     })
   },
 

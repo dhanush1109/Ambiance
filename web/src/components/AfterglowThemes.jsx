@@ -19,7 +19,8 @@ export default function AfterglowThemes() {
       </h2>
       <p className="ag-themes-sub">
         What <b>Show Afterglow</b> puts on the car screen. The song’s colours and light move behind
-        every one; the trip counts from when Ambiance opens on the car screen.
+        every one; the trip counts from when Ambiance opens on the car screen. The speed is your car’s
+        own, or your phone’s GPS where the car does not share it (allow Location for Ambiance).
       </p>
       <div className="ag-theme-grid" role="group" aria-labelledby="ag-themes-title">
         {AFTERGLOW_THEMES.map((t) => {

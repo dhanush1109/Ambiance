@@ -172,6 +172,50 @@ class Shown {
 }
 
 /**
+ * A controller that never answers may miss a command, and nothing tells: two that travel in the same meeting of the
+ * radios arrive on each other's heels. After a run of them the colours and levels it ended with are said once more. Only
+ * once, not over a running effect (a colour would end it), and what was already a repeat is not repeated.
+ */
+class Repeat {
+    private val said = LinkedHashMap<Kind, ByteArray>()
+    private val repeats = ArrayList<ByteArray>()
+    private var effect = false
+
+    fun sent(kind: Kind, frame: ByteArray) {
+        if (repeats.removeAll { it === frame }) return
+        when (kind) {
+            Kind.MODE -> effect = true
+            Kind.MIC -> effect = LightRules.on(frame)
+            Kind.COLOUR_ALL, Kind.COLOUR_FRONT, Kind.COLOUR_REAR -> { effect = false; again(kind, frame) }
+            Kind.POWER, Kind.BRIGHT_ALL, Kind.BRIGHT_FRONT, Kind.BRIGHT_REAR -> again(kind, frame)
+            else -> {}
+        }
+    }
+
+    private fun again(kind: Kind, frame: ByteArray) {
+        // one for the whole cabin stands for the two before it
+        if (kind == Kind.COLOUR_ALL) { said.remove(Kind.COLOUR_FRONT); said.remove(Kind.COLOUR_REAR) }
+        if (kind == Kind.BRIGHT_ALL) { said.remove(Kind.BRIGHT_FRONT); said.remove(Kind.BRIGHT_REAR) }
+        said.remove(kind) // in the order they were last said
+        said[kind] = frame
+    }
+
+    /** What to say once more, in order; none when there is nothing, or an effect runs. */
+    fun take(): List<Pair<Kind, ByteArray>> {
+        val out = if (effect) emptyList() else said.map { (k, f) -> k to f.copyOf() }
+        said.clear()
+        repeats.clear()
+        out.mapTo(repeats) { it.second }
+        return out
+    }
+
+    fun clear() {
+        said.clear()
+        repeats.clear()
+    }
+}
+
+/**
  * When to try again. Quick at first (the controller starts a moment after the car), then slower so an
  * empty garage costs the phone little. Later every other try is a standing request: Android waits for
  * the controller itself, for next to nothing, and links the moment it appears. Not every phone

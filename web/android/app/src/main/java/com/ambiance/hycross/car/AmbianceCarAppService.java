@@ -12,6 +12,7 @@ import androidx.car.app.validation.HostValidator;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import com.ambiance.hycross.smart.CarArrival;
 import com.ambiance.hycross.smart.Daylight;
 
 /**
@@ -48,7 +49,10 @@ public final class AmbianceCarAppService extends CarAppService {
     @NonNull
     @Override
     public Session onCreateSession() {
+        CarArrival.watch(getApplicationContext()); // tells an app someone opens from one Android Auto puts back as it starts
         return new Session() {
+            private CarWebScreen page;
+
             @NonNull
             @Override
             public androidx.car.app.Screen onCreateScreen(@NonNull Intent intent) {
@@ -60,7 +64,14 @@ public final class AmbianceCarAppService extends CarAppService {
                         Daylight.carSays(null);
                     }
                 });
-                return CarWebHost.canShow(car) ? new CarWebScreen(car) : new HomeScreen(car);
+                if (!CarWebHost.canShow(car)) return new HomeScreen(car);
+                page = new CarWebScreen(car);
+                return page;
+            }
+
+            @Override
+            public void onNewIntent(@NonNull Intent intent) {
+                if (page != null) page.openedAgain();
             }
 
             /** The car went over to its night screen, or back: with its headlights, on most. */

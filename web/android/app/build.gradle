@@ -54,6 +54,7 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303" // the phone has its own; a plain JVM has none
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.car.app:app-testing:1.4.0" // a car that shares nothing, for TripMeterTest
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }

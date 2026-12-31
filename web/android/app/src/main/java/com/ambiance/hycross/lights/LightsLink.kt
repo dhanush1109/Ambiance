@@ -84,6 +84,8 @@ object LightsLink {
     private const val BUSY_MS = 25L
     private const val BUSY_TRIES = 60
     private const val STAMP_MS = 60_000L
+    /** Nothing more was sent for this long: the run of commands is over, and is said once more ([Repeat]). */
+    private const val REPEAT_MS = 350L
     /** With Android Auto connected and the link let go: how often to write down that the drive goes on. */
     private const val DRIVE_MS = 5 * 60_000L
     private const val WELCOME_MS = 5_000L
@@ -141,6 +143,7 @@ object LightsLink {
     private var freshDrive = false
     private val drive = Drive()
     private var opens = 0
+    private val repeat = Repeat()
     private var watchingBluetooth = false
     /** The way to start with on the next link, when the last one went silent. */
     private var tryWay: String? = null
@@ -153,6 +156,11 @@ object LightsLink {
     private val stuckRun = Runnable { stuck() }
     private val leaveRun = Runnable { leaveIfUnwanted() }
     private val noWelcomeRun = Runnable { claimWelcome() }
+    private val repeatRun = Runnable {
+        if (!ready || queue.size > 0 || flying != null) return@Runnable
+        for ((k, f) in repeat.take()) queue.put(k, f)
+        pump()
+    }
     private val driveRun = object : Runnable {
         override fun run() {
             if (!drive.going) return
@@ -448,6 +456,8 @@ object LightsLink {
         h.removeCallbacks(lateRun)
         h.removeCallbacks(stuckRun)
         h.removeCallbacks(pumpRun)
+        h.removeCallbacks(repeatRun)
+        repeat.clear()
         val g = gatt
         gatt = null
         routes = null
@@ -655,11 +665,20 @@ object LightsLink {
 
     private fun landed() {
         h.removeCallbacks(stuckRun)
+        flying?.let { (k, f) -> said(k, f) }
         flying = null
         silences = 0
         routes?.taken()
         if (clock() - stampedAt > STAMP_MS) stamp()
         pump()
+    }
+
+    /** One went out. The music's own need no repeat: the next beat is one. */
+    private fun said(kind: Kind, frame: ByteArray) {
+        h.removeCallbacks(repeatRun)
+        if (users.contains(Who.MUSIC) || routes?.type() != BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) return repeat.clear()
+        repeat.sent(kind, frame)
+        h.postDelayed(repeatRun, REPEAT_MS)
     }
 
     /** The controller did not take it: the same command another way, if there is one it has not tried. */

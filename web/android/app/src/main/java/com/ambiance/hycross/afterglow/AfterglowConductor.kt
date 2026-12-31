@@ -29,6 +29,8 @@ object AfterglowConductor {
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    /** The internet has a queue of its own: with no signal a search takes many seconds, and the cover's colours waited behind it. */
+    private val net = Executors.newSingleThreadExecutor()
     private val painters = HashSet<Any>()
     private var app: Context? = null
     private var running = false
@@ -161,7 +163,7 @@ object AfterglowConductor {
 
     /** Its lyrics, tried again until the internet is there or the song is over (as the painter does). */
     private fun lookUp(key: String, t: Track) {
-        io.execute {
+        net.execute {
             val found = LrclibClient.lookup(t.title, t.artist, t.album)
             main.post {
                 if (key != songKey) return@post

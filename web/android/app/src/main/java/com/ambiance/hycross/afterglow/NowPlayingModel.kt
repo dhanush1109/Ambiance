@@ -28,16 +28,19 @@ object NowPlayingModel {
     /** Longest title, artist or album kept: a stream's "title" can be a whole paragraph. */
     private const val MAX_TEXT = 300
 
+    private const val CAR_LIGHTS = "com.ambiance.voicekey"
+
     fun isPlaying(state: Int) = state == STATE_PLAYING
     fun isPaused(state: Int) = state == STATE_PAUSED || state == STATE_BUFFERING
 
     /**
      * The index of the session to follow, or -1. Android lists the most recently active first: the
      * first one playing wins, else the first one paused with a title. Ambiance's own and sessions
-     * without a title never count.
+     * without a title never count, nor does Car Lights (carvoice): it only says for a moment that it plays,
+     * after each wish, and the lights would take the wish for a song.
      */
     fun pick(own: String, sessions: List<SessionFacts>): Int {
-        val usable = sessions.indices.filter { sessions[it].pkg != own && sessions[it].hasTitle }
+        val usable = sessions.indices.filter { sessions[it].pkg != own && sessions[it].pkg != CAR_LIGHTS && sessions[it].hasTitle }
         return usable.firstOrNull { sessions[it].playing } ?: usable.firstOrNull { sessions[it].paused } ?: -1
     }
 

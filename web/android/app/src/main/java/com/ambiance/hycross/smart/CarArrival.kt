@@ -42,6 +42,7 @@ object CarArrival {
     private var watching = false
     private var inCar = false
     private var greeting: Greeting? = null
+    @Volatile private var connectedAt = 0L // elapsedRealtime; 0 while it is not
 
     /** Main thread, or any: it goes there. Safe to call often. */
     @JvmStatic
@@ -59,6 +60,7 @@ object CarArrival {
                 val now = type == CarConnection.CONNECTION_TYPE_PROJECTION
                 if (now == inCar) return@observeForever
                 inCar = now
+                connectedAt = if (now) SystemClock.elapsedRealtime() else 0L
                 LightsLink.inCar(app, now)
                 if (now) arrived(app) else left()
             }
@@ -66,6 +68,10 @@ object CarArrival {
             Log.i(TAG, "cannot see the car connect: ${e.javaClass.simpleName}")
         }
     }
+
+    /** How long Android Auto has been connected, ms; 0 when it is not, or nobody has seen it connect. */
+    @JvmStatic
+    fun connectedFor(): Long = connectedAt.let { if (it == 0L) 0L else SystemClock.elapsedRealtime() - it }
 
     private fun arrived(app: Context) {
         AfterglowLights.near()

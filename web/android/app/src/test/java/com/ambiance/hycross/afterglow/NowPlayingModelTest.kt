@@ -20,6 +20,14 @@ class NowPlayingModelTest {
     }
 
     @Test
+    fun aWishFromTheSteeringWheelIsNoSong() {
+        val wish = s("com.ambiance.voicekey", playing = true)
+        assertEquals("the song that is on goes on", 1, NowPlayingModel.pick("me", listOf(wish, s("spotify", playing = true))))
+        assertEquals(1, NowPlayingModel.pick("me", listOf(wish, s("spotify", paused = true))))
+        assertEquals(-1, NowPlayingModel.pick("me", listOf(wish)))
+    }
+
+    @Test
     fun countsThePositionOn() {
         assertEquals(12_000L, NowPlayingModel.advance(track, 1_000, 3_000)!!.posMs)
         assertEquals("never past the end", 200_000L, NowPlayingModel.advance(track, 0, 900_000)!!.posMs)

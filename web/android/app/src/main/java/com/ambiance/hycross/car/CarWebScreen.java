@@ -72,6 +72,11 @@ final class CarWebScreen extends Screen {
         });
     }
 
+    /** Asked for while it was in front already ("open Ambiance"). */
+    void openedAgain() {
+        host.opened();
+    }
+
     @NonNull
     @Override
     public Template onGetTemplate() {

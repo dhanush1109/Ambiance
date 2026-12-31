@@ -104,6 +104,26 @@ class LightRulesTest {
     }
 
     @Test
+    fun saysTheLastOfARunOnceMoreButNotOverAnEffect() {
+        val r = Repeat()
+        fun go(s: String) = s.toByteArray().let { r.sent(LightRules.kindOf(it)!!, it) }
+        fun words(l: List<Pair<Kind, ByteArray>>) = l.map { String(it.second) }
+        go("<0701>"); go("<10ff0000>"); go("<010105>"); go("<1000ff00>"); go("<010107>"); go("<040500>")
+        val once = r.take()
+        assertEquals(listOf("<0701>", "<1000ff00>", "<010107>"), words(once))
+        for ((k, f) in once) r.sent(k, f)
+        assertEquals("a repeat is not repeated", emptyList<String>(), words(r.take()))
+        go("<1000ff00>"); go("<06123456>")
+        assertEquals("one for the whole cabin", listOf("<06123456>"), words(r.take()))
+        go("<10ff0000>"); go("<040004>")
+        assertEquals("a colour would end the effect", emptyList<String>(), words(r.take()))
+        go("<010103>")
+        assertEquals("it still runs", emptyList<String>(), words(r.take()))
+        go("<10ff0000>")
+        assertEquals(listOf("<10ff0000>"), words(r.take()))
+    }
+
+    @Test
     fun triesAgainQuicklyThenPatiently() {
         val r = RetryPlan()
         assertFalse(r.patient)

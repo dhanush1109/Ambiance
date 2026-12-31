@@ -29,6 +29,7 @@ from lights_model import HERE, Lights, opts, say
 ADDRESS = '7B:F7:38:62:BA:8A'
 U = lambda n: f'0000{n}-0000-1000-8000-00805f9b34fb'
 lights = Lights()
+NAME = bytes([2, 1, 6, 13, 9]) + b'ATW-FWD-AAA6'  # a browser finds it by its name, not its address
 _Chip = ns.Chip
 ns.Chip = lambda **k: _Chip(address=ADDRESS, **k)
 
@@ -41,6 +42,10 @@ async def main():
         props = P.WRITE if 'wr' in opts else P.WRITE_WITHOUT_RESPONSE if 'nr' in opts else P.WRITE | P.WRITE_WITHOUT_RESPONSE
         cmd = Characteristic(U('ffe2'), props, Characteristic.WRITEABLE, CharacteristicValue(write=lambda c, v: None))
         note = Characteristic(U('ffe1'), P.READ | P.NOTIFY, Characteristic.READABLE, b'\0')
+        if 'real' in opts:  # as the one in the car says of itself (2026-12-30): both channels, never an answer
+            opts.add('nr')
+            cmd = Characteristic(U('ffe2'), P.WRITE_WITHOUT_RESPONSE | P.NOTIFY, Characteristic.WRITEABLE, CharacteristicValue(write=lambda c, v: None))
+            note = Characteristic(U('ffe1'), P.WRITE_WITHOUT_RESPONSE | P.NOTIFY, Characteristic.WRITEABLE, CharacteristicValue(write=lambda c, v: None))
         dev.add_service(Service(U('ffe0'), [note, cmd]))
 
         answered, unanswered = gs.Server.on_att_write_request, gs.Server.on_att_write_command
@@ -69,7 +74,7 @@ async def main():
 
         async def reach(on):
             if on:
-                await dev.start_advertising(auto_restart=True, own_address_type=hci.OwnAddressType.PUBLIC)
+                await dev.start_advertising(auto_restart=True, own_address_type=hci.OwnAddressType.PUBLIC, advertising_data=NAME)
             else:
                 await dev.stop_advertising()
                 for c in list(dev.connections.values()):

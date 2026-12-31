@@ -20,15 +20,16 @@ import androidx.car.app.hardware.info.Speed;
 import androidx.core.content.ContextCompat;
 
 /**
- * The drive so far, from the car itself: the speed its speedometer shows, and from it the
+ * The drive so far, from the car itself or, where it keeps its speed to itself (most added car screens
+ * do), from the phone's GPS ({@link SpeedSource}): the speed the speedometer shows, and from it the
  * distance, the time on the move, the average and the top speed (Afterglow's Speed, Trip and
  * Lyrics and speed themes show them).
  *
  * The trip begins when Ambiance first opens on the car screen and carries on across a short
  * stop: back within {@link #SAME_TRIP_MS} it is the same trip (fuel, a dropped cable), later it
  * is a new one. Android Auto gives the speed only to an app the phone has let read it (the car
- * speed permission); without it, or from a car that keeps its speed to itself, the trip waits
- * and says why.
+ * speed permission), and the phone's GPS only with Location allowed; with neither the trip waits and
+ * says why.
  *
  * Distance is the car's raw speed over time (the speedometer reads a little high, as they do);
  * the average is that distance over the time on the move.
@@ -79,6 +80,12 @@ final class TripMeter {
     private long toldAt;
     private boolean listening;
 
+    private final SpeedSource source = new SpeedSource();
+    private final PhoneSpeed phone;
+    private boolean carGaveNone; // it said so, or has had time enough
+    /** The car has this long to give a speed before the phone is asked to help. */
+    private static final long CAR_FIRST_MS = 4_000L;
+
     private final OnCarDataAvailableListener<Speed> onSpeed = this::onSpeed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
@@ -86,7 +93,7 @@ final class TripMeter {
         public void run() {
             long now = SystemClock.elapsedRealtime();
             boolean moving = !Float.isNaN(lastRaw) && lastRaw >= MOVING_MS;
-            advance(now);
+            settle(now); // the phone's last reading may have grown old, in a tunnel
             if (now - savedAt >= SAVE_EVERY_MS) save();
             if (moving) tell(false);
             main.postDelayed(this, TICK_MS);
@@ -96,6 +103,36 @@ final class TripMeter {
     TripMeter(@NonNull CarContext car) {
         this.car = car;
         this.prefs = car.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.phone = new PhoneSpeed(car.getApplicationContext(), v -> {
+            source.phone(v, SystemClock.elapsedRealtime());
+            settle(SystemClock.elapsedRealtime());
+        });
+    }
+
+    /** The phone's GPS would help, and may not be used yet: worth asking for. */
+    boolean wantsLocation() {
+        return source.getNeedsPhone() && !PhoneSpeed.allowed(car);
+    }
+
+    private final Runnable askPhone = () -> {
+        carGaveNone = true;
+        usePhone();
+    };
+
+    private void usePhone() {
+        if (!source.getNeedsPhone()) return;
+        phone.start();
+        if (Float.isNaN(speedMs)) {
+            note = waiting();
+            tell(true);
+        }
+    }
+
+    /** Why there is no speed to show. */
+    private String waiting() {
+        if (!carGaveNone) return "Waiting for the car’s speed";
+        if (!PhoneSpeed.allowed(car)) return "Allow Location for Ambiance on your phone to show the speed";
+        return phone.getOn() ? "Waiting for the phone’s GPS" : "Turn on Location on your phone to show the speed";
     }
 
     void setListener(@Nullable Listener l) {
@@ -125,28 +162,30 @@ final class TripMeter {
 
     /** Listen to the car, now that it may (the permission was just given). Safe to call again. */
     void listen() {
-        if (listening) return;
-        if (!allowed()) {
-            note = "Allow Ambiance to read the car’s speed";
-            tell(true);
+        main.removeCallbacks(tick);
+        main.postDelayed(tick, TICK_MS);
+        if (listening || !allowed()) {
+            askPhone.run(); // Location may just have been allowed
             return;
         }
         try {
             CarHardwareManager hw = car.getCarService(CarHardwareManager.class);
             hw.getCarInfo().addSpeedListener(ContextCompat.getMainExecutor(car), onSpeed);
             listening = true;
-            main.removeCallbacks(tick);
-            main.postDelayed(tick, TICK_MS);
-            note = "Waiting for the car’s speed";
+            note = waiting();
+            main.removeCallbacks(askPhone);
+            main.postDelayed(askPhone, CAR_FIRST_MS);
         } catch (RuntimeException e) {
             Log.w(TAG, "no speed from this car", e);
-            note = "This car does not share its speed";
+            askPhone.run();
         }
         tell(true);
     }
 
     void stop() {
         main.removeCallbacks(tick);
+        main.removeCallbacks(askPhone);
+        phone.stop();
         if (listening) {
             try {
                 car.getCarService(CarHardwareManager.class).getCarInfo().removeSpeedListener(onSpeed);
@@ -168,25 +207,42 @@ final class TripMeter {
         CarValue<Float> rawV = s.getRawSpeedMetersPerSecond();
         Float shown = ok(shownV) ? shownV.getValue() : ok(rawV) ? rawV.getValue() : null;
         if (shown == null) {
-            if (Float.isNaN(speedMs)) {
-                note = "This car does not share its speed";
-                tell(true);
-            }
+            if (!carGaveNone) Log.i(TAG, "this car does not share its speed");
+            askPhone.run();
             return;
         }
         float raw = Math.max(0f, ok(rawV) ? rawV.getValue() : shown);
         CarValue<Integer> unit = s.getSpeedDisplayUnit();
         if (ok(unit)) imperial = unit.getValue() == CarUnit.MILES_PER_HOUR;
 
-        long now = SystemClock.elapsedRealtime();
-        advance(now); // at the speed held until now
-        lastRaw = raw;
-        boolean first = Float.isNaN(speedMs);
-        speedMs = Math.max(0f, shown);
+        carShown = shown <= 0f ? 1f : raw > 0f ? shown / raw : 1f;
+        source.car(raw);
+        if (!source.getNeedsPhone()) {
+            main.removeCallbacks(askPhone);
+            phone.stop();
+        }
+        settle(SystemClock.elapsedRealtime());
+    }
+
+    /** What the speedometer adds to the car's true speed. */
+    private float carShown = 1f;
+
+    /** The road so far at the speed held until now, and the speed from here on. */
+    private void settle(long now) {
+        advance(now);
+        float v = source.at(now);
+        boolean was = Float.isNaN(speedMs);
+        lastRaw = v;
+        speedMs = source.getNeedsPhone() ? v : v * carShown;
+        if (Float.isNaN(v)) {
+            note = waiting();
+            if (!was) tell(true);
+            return;
+        }
         topMs = Math.max(topMs, speedMs);
         note = "";
         if (now - savedAt >= SAVE_EVERY_MS) save();
-        tell(first);
+        tell(was);
     }
 
     /** The road since the last count, at the speed the car last gave. */

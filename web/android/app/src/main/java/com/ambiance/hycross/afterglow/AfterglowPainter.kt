@@ -78,6 +78,8 @@ class AfterglowPainter(private val ctx: Context, private val source: AfterglowLi
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    /** The internet has a queue of its own: with no signal a search takes many seconds, and the cover's colours waited behind it. */
+    private val net = Executors.newSingleThreadExecutor()
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
@@ -367,6 +369,7 @@ class AfterglowPainter(private val ctx: Context, private val source: AfterglowLi
         surface = null
         main.removeCallbacksAndMessages(null) // no lookup or touch after this
         io.shutdown()
+        net.shutdown()
     }
 
     /** The word capsule on or off, from a control on the screen. */
@@ -517,7 +520,7 @@ class AfterglowPainter(private val ctx: Context, private val source: AfterglowLi
 
     /** The song's lyrics, tried again until the internet is there (a car loses it often) or the song is over. */
     private fun lookUp(key: String, t: Track) {
-        io.execute {
+        net.execute {
             val result = LrclibClient.lookup(t.title, t.artist, t.album)
             main.post {
                 if (trackKey != key) return@post

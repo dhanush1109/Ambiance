@@ -29,3 +29,5 @@ tools/car-sim/*.log
 tools/car-sim/*.txt
 tools/car-sim/*.err
 tools/car-sim/lights.json
+tools/car-sim/shots/
+tools/car-sim/lights.json.new
