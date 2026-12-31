@@ -108,6 +108,8 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
         }
         // "dimmer" is never "off"
         for (part in d.part.each) hands.level(part, (d.to ?: maxOf(1, hands.now().light(part).level + d.by)).coerceIn(0, 9))
+        // "full brightness" in a dark car
+        if (!hands.now().power && (d.by > 0 || (d.to ?: 0) > 0)) hands.power(true)
     }
 
     /** A ready-made look, and not the one there is. Not the bright white one either: that is for finding things. */

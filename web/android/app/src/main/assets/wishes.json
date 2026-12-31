@@ -123,6 +123,7 @@
   },
   {
    "said": [
+    "bright white",
     "clear cabin"
    ],
    "mood": "clear-cabin",
@@ -261,7 +262,16 @@
     "ठंडी",
     "सर्दी",
     "cool",
-    "कूल"
+    "कूल",
+    "too warm",
+    "too hot",
+    "i am hot",
+    "im hot",
+    "feeling hot",
+    "garmi lag rahi hai",
+    "bahut garmi hai",
+    "गर्मी लग रही है",
+    "बहुत गर्मी है"
    ],
    "front": "#dff1ff",
    "rear": "#6fb4ff",
@@ -293,7 +303,15 @@
     "cozy",
     "homely",
     "sukoon wali garmi",
-    "वार्म"
+    "वार्म",
+    "too cold",
+    "i am cold",
+    "im cold",
+    "feeling cold",
+    "thand lag rahi hai",
+    "sardi lag rahi hai",
+    "ठंड लग रही है",
+    "सर्दी लग रही है"
    ],
    "front": "#ff9a4a",
    "rear": "#b5471a",
@@ -890,13 +908,17 @@
     "हरा",
     "हरी",
     "हरे",
-    "ग्रीन"
+    "ग्रीन",
+    "lime",
+    "lime green",
+    "neon green"
    ]
   },
   {
    "hex": "#63e6a4",
    "said": [
     "mint",
+    "mint green",
     "मिंट",
     "pista",
     "पिस्ता"
@@ -909,7 +931,8 @@
     "turquoise",
     "firozi",
     "फिरोजी",
-    "टील"
+    "टील",
+    "sea green"
    ]
   },
   {
@@ -931,7 +954,8 @@
     "आसमानी",
     "हल्का नीला",
     "स्काई ब्लू",
-    "halka neela"
+    "halka neela",
+    "baby blue"
    ]
   },
   {
@@ -949,13 +973,17 @@
     "नीली",
     "नीले",
     "ब्लू",
-    "ब्लु"
+    "ब्लु",
+    "royal blue",
+    "ocean blue",
+    "electric blue"
    ]
   },
   {
    "hex": "#1230a8",
    "said": [
     "navy",
+    "navy blue",
     "dark blue",
     "deep blue",
     "gehra neela",
@@ -1013,7 +1041,10 @@
     "pink",
     "gulabi",
     "गुलाबी",
-    "पिंक"
+    "पिंक",
+    "hot pink",
+    "baby pink",
+    "neon pink"
    ]
   },
   {
@@ -1028,6 +1059,7 @@
    "said": [
     "maroon",
     "wine",
+    "wine red",
     "maroon colour",
     "मैरून"
    ]
@@ -1040,7 +1072,8 @@
     "safeda",
     "सफेद",
     "वाइट",
-    "व्हाइट"
+    "व्हाइट",
+    "cool white"
    ]
   },
   {
@@ -1048,7 +1081,10 @@
    "said": [
     "warm white",
     "वार्म वाइट",
-    "वार्म व्हाइट"
+    "वार्म व्हाइट",
+    "off white",
+    "ऑफ वाइट",
+    "ऑफ व्हाइट"
    ]
   },
   {
@@ -1056,7 +1092,8 @@
    "said": [
     "peach",
     "aadu",
-    "पीच"
+    "पीच",
+    "rose gold"
    ]
   }
  ],
@@ -1158,7 +1195,14 @@
    "घटाओ",
    "डिम",
    "अंधेरा",
-   "डार्क"
+   "डार्क",
+   "deep",
+   "gehra",
+   "gehri",
+   "gahra",
+   "गहरा",
+   "गहरी",
+   "गहरे"
   ],
   "max": [
    "full",
@@ -1172,7 +1216,10 @@
    "पूरी रोशनी",
    "मैक्सिमम",
    "सबसे तेज",
-   "sabse tez"
+   "sabse tez",
+   "sabse zyada",
+   "sabse jyada",
+   "सबसे ज्यादा"
   ],
   "min": [
    "minimum",
@@ -1268,7 +1315,11 @@
    "रियर",
    "बैक",
    "bottom",
-   "below"
+   "below",
+   "door handles",
+   "door handle",
+   "darwaze ke handle",
+   "दरवाजे के हैंडल"
   ],
   "3": [
    "all",

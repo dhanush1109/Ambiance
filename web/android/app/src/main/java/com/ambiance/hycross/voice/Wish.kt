@@ -46,8 +46,11 @@ class Wish private constructor(private val words: Map<String, Word>, private val
             mode = null
             mood = null
             val named = found.any { it.kind == Kind.ZONE && it.zone != ALL }
-            if (!named) { hex[0] = colours[0].front; hex[1] = colours.getOrElse(1) { colours[0] }.front } // "red and blue": one for each
-            else {
+            if (!named) { // "red and blue", "bright white and blue": one for each
+                val two = found.filter { it.kind == Kind.COLOUR || it.kind == Kind.LOOK }
+                hex[0] = two[0].front
+                hex[1] = two.getOrElse(1) { two[0] }.front
+            } else {
                 var zone = 0
                 var waiting: Word? = null // "blue on the handles": the colour comes first
                 for (w in found) when (w.kind) {

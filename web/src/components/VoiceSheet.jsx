@@ -11,7 +11,7 @@ import './VoiceSheet.css'
 /** How long the "Remember a phrase" question takes to leave. Matches --dur-fast in the stylesheet. */
 const TEACH_EXIT_MS = 140
 
-const EXAMPLES = ['Make it blue', 'Aage laal, peeche neela', 'Thoda kam karo', 'Something romantic', 'Sunset by the sea', 'Follow the music', 'Not green', 'Go back']
+const EXAMPLES = ['Make it blue', 'Aage laal, neeche neela', 'Thoda kam karo', 'Something romantic', 'Sunset by the sea', 'Follow the music', 'Not green', 'Go back']
 
 const TROUBLE = {
   permission: ['Ambiance may not use the microphone', 'Allow Microphone for Ambiance in your phone’s settings.'],

@@ -85,7 +85,7 @@ describe('telling the lights', () => {
     expect(native.calls).toEqual(['listen en-IN'])
     expect(native.sent).toContain('<10ff1a2e>')
     expect(native.sent).toContain('<0912e060>')
-    expect(sheet()).toContain('Red, front · Green, handles & feet')
+    expect(sheet()).toContain('Red, front · Green, feet')
     await later(2500)
     expect(store.useVoiceStore.getState().open).toBe(false)
   })
@@ -107,12 +107,54 @@ describe('telling the lights', () => {
     expect(native.sent).toEqual(expect.arrayContaining(['<010104>', '<010203>']))
   })
 
+  it('turns the lights on for a brightness asked for in the dark', async () => {
+    const lit = () => light.getState().power
+    await speak({ 'en-IN': ['lights off'] })
+    await speak({ 'en-IN': ['dimmer'] })
+    expect(lit(), 'less light is no wish for light').toBe(false)
+    await speak({ 'en-IN': ['turn off the back lights'] })
+    expect(lit()).toBe(false)
+    await speak({ 'en-IN': ['full brightness'] })
+    expect(lit()).toBe(true)
+    expect(native.sent).toContain('<0701>')
+    await speak({ 'en-IN': ['lights off'] })
+    await speak({ 'en-IN': ['a bit brighter'] })
+    expect(lit()).toBe(true)
+    const { useSettingsStore } = await import('../state/settingsStore')
+    light.setState({ power: false })
+    useSettingsStore.setState({ musicSync: true })
+    await speak({ 'en-IN': ['brighter'] })
+    expect(lit(), 'the music has the lights').toBe(false)
+  })
+
   it('goes back to the look before', async () => {
     await speak({ 'en-IN': ['blue'] })
     await speak({ 'en-IN': ['something romantic'] })
     await speak({ 'en-IN': ['go back'] })
     expect(native.sent).toContain('<101c55ff>')
     expect(light.getState().zones[1].hex).toBe('#1c55ff')
+  })
+
+  it('surprises with a ready-made look, and says which', async () => {
+    const chance = vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    await speak({ 'en-IN': ['surprise me'] })
+    expect(sheet()).toContain('Midnight Ink')
+    expect(light.getState().activeMoodId).toBe('midnight-ink')
+    await speak({ 'en-IN': ['surprise me'] })
+    expect(sheet()).toContain('Ash Rose') // the one before it in the list: Midnight Ink is there, and Bright White is for finding things
+    chance.mockRestore()
+
+    const { act } = await import('../voice/act')
+    const offered = []
+    const first = (looks) => { offered.push(looks.map((m) => m.id)); return looks[0] }
+    const surprise = async (zone) => { let told; await rtl.act(async () => { told = await act([{ do: 'surprise', zone }], first) }); return told }
+    expect(await surprise(3)).toBe('Ember Drift')
+    const { hex } = light.getState().zones[1]
+    expect(await surprise(2)).toBe('Copper Lounge')
+    expect(light.getState().zones[1].hex).toBe(hex)
+    expect(offered[1]).toHaveLength(12)
+    expect(offered.flat()).not.toContain('clear-cabin')
+    expect(offered[1]).not.toContain('ember-drift')
   })
 
   it('does nothing with other talk', async () => {

@@ -24,7 +24,7 @@ class ActTest {
 
     @Test
     fun paintsOnePartAfterTheOther() {
-        assertEquals("Red, front · Green, handles & feet: FRONT #ff1a2e, FEET #12e060", say("front red and handles green"))
+        assertEquals("Red, front · Green, feet: FRONT #ff1a2e, FEET #12e060", say("front red and handles green"))
         assertEquals("Red: ALL #ff1a2e, ALL 9", say("bright red"))
         assertEquals("Romantic: FRONT #ff3f7f, FRONT 4, FEET #7a1250, FEET 2", say("something romantic"))
     }
@@ -32,12 +32,27 @@ class ActTest {
     @Test
     fun goesBrighterAndDimmerFromWhatEachPartHas() {
         assertEquals("Dimmer: FRONT 5, FEET 4", say("a little dimmer"))
-        assertEquals("Brighter, handles & feet: FEET 6", say("brighter at the back"))
+        assertEquals("Brighter, feet: FEET 6", say("brighter at the back"))
         assertEquals("Brightness 3: FRONT 3, FEET 3", say("brightness 3"))
         assertEquals("dimmer is never off", "Dimmer: FRONT 1, FEET 1", say("much dimmer"))
-        assertEquals("Off, handles & feet: FEET 0", say("turn off the back lights"))
+        assertEquals("Off, feet: FEET 0", say("turn off the back lights"))
+        assertEquals("and they come back", "Lights on, feet: on, FEET 5", say("turn on the back lights"))
         hands.scene = hands.scene.copy(front = Light("#112233", 8))
         assertEquals("nor more than there is", "Brighter, front: FRONT 9", say("front brighter"))
+    }
+
+    @Test
+    fun turnsTheLightsOnForABrightnessAskedForInTheDark() {
+        fun dark() { hands.scene = hands.scene.copy(power = false) }
+        dark()
+        assertEquals("Full brightness: FRONT 9, FEET 9, on", say("full brightness"))
+        dark()
+        assertEquals("Brighter, feet: FEET 9, on", say("brighter at the back"))
+        dark()
+        assertEquals("less light is no wish for light", "Dimmer: FRONT 7, FEET 7", say("dimmer"))
+        assertEquals("Off, front: FRONT 0", say("turn off the front"))
+        hands.musicLeads = true
+        assertEquals("the music has the lights", "Brighter: ", say("brighter"))
     }
 
     @Test
