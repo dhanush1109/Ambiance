@@ -61,6 +61,8 @@ sound/                     CarSound is all a screen needs; SoundCore brings the 
   Blender by `tools/cabin-render`. The app adds them up in the colours of the moment.
 - A new look spreads as a wave from the last touch (`LightState.touched`). A dragged colour, brightness and the music's light
   follow without one. At rest nothing is drawn; an effect alone is drawn 60 times a second, 30 once nobody touches the phone.
+- The first time something is drawn the phone has to prepare for it, which shows as a jolt. So a moment after the car stands still
+  each page is drawn once, tiny and behind the light (`Stage`, `Rehearsal`), and all small pictures share one shader.
 - `sound/`: the order of the steps, the 84 ms frame and "only the player's own stream" were measured on a phone. See the comments
   there before changing any.
 
@@ -79,6 +81,8 @@ once after installing makes it start and move at its best at once.
 
 On the emulator, with the pretend lights of `tools/car-sim` (`python box.py real`): `python screens.py` uses every screen as a
 person would and looks at what the cabin shows. It finds the controls by the words a screen reader says.
+
+`tools/film` slows the app down, films it, and shows a movement step by step.
 
 ## Rules for the code
 
