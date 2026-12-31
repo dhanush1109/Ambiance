@@ -134,6 +134,16 @@ class CabinCoreTest {
         assertEquals(listOf("<0701>", "<10ff8a3d>", "<010107>", "<09c22f06>", "<010204>"), phone.took())
     }
 
+    @Test fun onAgainAfterDimmingToNothingGivesLight() {
+        open()
+        core.levels(0, 0)
+        core.power(false)
+        phone.took()
+        core.power(true)
+        assertEquals(5 to 5, now.scene.front.level to now.scene.feet.level)
+        assertEquals(listOf("<0701>", "<10ff8a3d>", "<010105>", "<09c22f06>", "<010205>"), phone.took())
+    }
+
     @Test fun aMoodIsBothPartsWithTheirBrightness() {
         open()
         core.look(Light("#2e6bff", 6), Light("#0b2b8a", 3), "cobalt-cruise")
@@ -412,12 +422,13 @@ class CabinCoreTest {
         val item = JSONObject(phone.store[CabinCore.LOOKS]!!).getJSONObject("state").getJSONArray("items").getJSONObject(1)
         assertEquals("shadow", item.getJSONObject("mode").getString("family"))
         assertEquals(1, JSONObject(phone.store[CabinCore.LOOKS]!!).getInt("version"))
+        assertEquals("two of one name could not be told apart", "Look 2 2", core.saveLook("Look 2").name)
         core.renameLook(kept.id, " Evening ")
         assertEquals("Evening", now.looks[1].name)
         val gone = core.removeLook("fav-1")!!
-        assertEquals(1, now.looks.size)
+        assertEquals(2, now.looks.size)
         core.restoreLook(gone.first, gone.second)
-        assertEquals(listOf("fav-1", kept.id), now.looks.map { it.id })
+        assertEquals(listOf("fav-1", kept.id), now.looks.map { it.id }.take(2))
     }
 
     @Test fun saysHowTheLightsStandWithoutFlickering() {

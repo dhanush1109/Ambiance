@@ -55,13 +55,14 @@ fun ColumnScope.StatusBody(s: CabinState, core: CabinCore, allow: () -> Unit, te
     val type = LocalType.current
     SheetBody {
         val text = when {
+            s.music && s.link == Link.IDLE -> "The lights follow the music. Play a song, and they join in."
             s.music && s.link == Link.ON -> "The music has the lights. Choose a colour, and they are yours again."
             s.refused -> "Your lights are there, but they refused a command. If they do not follow, test them."
             s.link == Link.ON -> "This phone is talking to your car’s lights. Everything you choose is there at once."
             s.link == Link.CONNECTING -> "Reaching for your car’s lights. This takes a few seconds."
             s.link == Link.BLUETOOTH_OFF -> "The lights are reached by Bluetooth, and it is switched off."
             s.link == Link.NOT_ALLOWED -> "Android asks before an app may talk to things nearby, such as your lights. Ambiance needs that."
-            s.link == Link.TAKEN -> "The lights are not to be seen. They have no power, or another phone has them: they listen to one at a time. Switch the car on, and close Ambiance and Cardi Magic on other phones."
+            s.link == Link.TAKEN -> "Ambiance cannot find the lights. The car is off, or another phone is using them: they take one phone at a time. Switch the car on, and close Ambiance and Cardi Magic on other phones."
             else -> "The lights are too far away, or have no power. Sit in the car and switch it on. Ambiance keeps looking, and what you choose now is there as soon as they answer."
         }
         BasicText(text, Modifier.fillMaxWidth(), style = type.body.copy(color = Ink.Mid))
@@ -72,7 +73,7 @@ fun ColumnScope.StatusBody(s: CabinState, core: CabinCore, allow: () -> Unit, te
             }
             s.link == Link.NOT_ALLOWED -> BigButton("Allow", Modifier.fillMaxWidth()) { allow(); close() }
             s.link == Link.ON && !s.refused -> Unit
-            s.link == Link.CONNECTING -> Unit
+            s.link == Link.CONNECTING || s.music && s.link == Link.IDLE -> Unit
             else -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 BigButton("Test my lights", Modifier.weight(1f), quiet = true, press = test)
                 BigButton("Try again", Modifier.weight(1f)) { core.tryAgain(); close() }
@@ -85,7 +86,7 @@ fun ColumnScope.StatusBody(s: CabinState, core: CabinCore, allow: () -> Unit, te
 fun appPage(ctx: android.content.Context): Intent =
     Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
 
-/** One of the owner's looks: its name, or away with it. */
+/** One of the owner's own moods: its name, or away with it. */
 @Composable
 fun ColumnScope.LookBody(look: SavedLook, core: CabinCore, close: () -> Unit) {
     val say = LocalSay.current
@@ -95,7 +96,7 @@ fun ColumnScope.LookBody(look: SavedLook, core: CabinCore, close: () -> Unit) {
         close()
     }
     SheetBody {
-        Field(name, "Name of this look", ImeAction.Done, ::keep) { name = it.copy(text = it.text.take(40)) }
+        Field(name, "Name of this mood", ImeAction.Done, ::keep) { name = it.copy(text = it.text.take(40)) }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             BigButton("Remove", Modifier.weight(1f), quiet = true) {
                 core.removeLook(look.id)?.let { (gone, at) -> say("“${gone.name}” is gone", "Undo") { core.restoreLook(gone, at) } }

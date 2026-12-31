@@ -61,7 +61,8 @@ enum class Tab(val title: String, val icon: Icon) {
 
 /** How the lights stand, in a word or two. */
 fun statusWord(s: CabinState): String = when {
-    s.music -> "Following the music"
+    s.music && s.link == Link.ON -> "Following the music"
+    s.music && s.link == Link.IDLE -> "Waiting for a song"
     s.link == Link.ON -> if (s.scene.power) "On" else "Off"
     s.link == Link.CONNECTING -> "Connecting"
     s.link == Link.BLUETOOTH_OFF -> "Bluetooth is off"
@@ -76,16 +77,17 @@ fun TopBar(title: String, s: CabinState, light: String, status: () -> Unit, list
     val touch = LocalTouch.current
     val shade = Shadow(Color.Black.copy(alpha = 0.7f), Offset.Zero, 16f)
     Row(modifier.fillMaxWidth().height(60.dp).padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        // the name and the state together are one button: large enough for a thumb
+        Column(Modifier.weight(1f).press("see how the lights stand", give = 0.98f) { touch.tick(); status() }) {
             AnimatedContent(
                 title, label = "title",
                 transitionSpec = { (fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 3 }) togetherWith (fadeOut(Motion.quick()) + slideOutVertically(Motion.quick()) { -it / 3 }) },
             ) { BasicText(it, Modifier.semantics { heading() }, style = type.large.copy(shadow = shade), maxLines = 1) }
             // away from Home the car is small: its light is named here
             val word = statusWord(s) + if (light.isNotEmpty() && s.link == Link.ON) " · $light" else ""
-            val alive by animateFloatAsState(if (s.link == Link.ON || s.music) 1f else 0f, Motion.smooth(), label = "dot")
+            val alive by animateFloatAsState(if (s.link == Link.ON) 1f else 0f, Motion.smooth(), label = "dot")
             Row(
-                Modifier.press("see how the lights stand", give = 0.97f) { touch.tick(); status() }.padding(vertical = 3.dp),
+                Modifier.padding(vertical = 3.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
                 Spacer(

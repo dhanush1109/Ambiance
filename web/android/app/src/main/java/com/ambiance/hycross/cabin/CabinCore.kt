@@ -140,7 +140,7 @@ class CabinCore(private val phone: Phone) {
 
     /** Someone taps the state at the top: look for the lights now. */
     fun tryAgain() {
-        if (now.music) return
+        if (now.music) return phone.retry()
         asked = true
         now = now.copy(link = if (now.link == Link.ON) Link.ON else Link.CONNECTING)
         hold()
@@ -218,7 +218,12 @@ class CabinCore(private val phone: Phone) {
 
     // ------------------------------------------------------------- by hand --
 
-    fun power(on: Boolean) = byHand({ it.copy(power = on) }) { phone.send(CardiFrames.power(on)) }
+    /** On again after both parts were dimmed to nothing: with some light, or the button would seem to do nothing. */
+    fun power(on: Boolean) {
+        val s = now.scene
+        if (on && s.front.level == 0 && s.feet.level == 0) return take(s.copy(power = true, front = s.front.copy(level = 5), feet = s.feet.copy(level = 5)))
+        byHand({ it.copy(power = on) }) { phone.send(CardiFrames.power(on)) }
+    }
 
     fun togglePower() = power(!now.scene.power)
 
@@ -546,7 +551,10 @@ class CabinCore(private val phone: Phone) {
         val s = now.scene
         val at = phone.clock()
         val looks = LooksJson.read(phone.read(LOOKS))
-        val look = SavedLook("fav-${at.toString(36)}-n", name.trim().ifEmpty { "Look ${looks.size + 1}" }, s.front, s.feet, s.effect, at)
+        val wish = name.trim().ifEmpty { "Look ${looks.size + 1}" }
+        // two of one name could not be told apart: "Blue", "Blue 2"
+        val free = generateSequence(1) { it + 1 }.map { if (it == 1) wish else "$wish $it" }.first { n -> looks.none { it.name.equals(n, ignoreCase = true) } }
+        val look = SavedLook("fav-${at.toString(36)}-n", free, s.front, s.feet, s.effect, at)
         looks(looks + look)
         return look
     }

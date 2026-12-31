@@ -11,6 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -69,11 +71,14 @@ class CabinPicture(
     companion object {
         private const val TAG = "AmbiancePicture"
         @Volatile private var loaded: CabinPicture? = null
+        private val once = Mutex()
         /** The one that is there already, or null. */
         val now: CabinPicture? get() = loaded
 
         /** Null when it cannot be read (no memory left): then there is only the light in the room. */
-        suspend fun load(ctx: Context): CabinPicture? = loaded ?: withContext(Dispatchers.IO) {
+        suspend fun load(ctx: Context): CabinPicture? = loaded ?: once.withLock { loaded ?: fetch(ctx).also { loaded = it } }
+
+        private suspend fun fetch(ctx: Context): CabinPicture? = withContext(Dispatchers.IO) {
             val began = SystemClock.uptimeMillis()
             val assets = ctx.applicationContext.assets
             fun picture(name: String): Bitmap = assets.open("cabin/$name").use {
@@ -92,7 +97,7 @@ class CabinPicture(
                 Log.w(TAG, "the picture of the car could not be read", e)
                 null
             }
-        }.also { loaded = it }
+        }
 
         private fun read(o: JSONObject, a: Bitmap, b: Bitmap, sa: Bitmap, sb: Bitmap): CabinPicture {
             fun points(key: String, from: JSONObject) = from.getJSONArray(key).let { l ->

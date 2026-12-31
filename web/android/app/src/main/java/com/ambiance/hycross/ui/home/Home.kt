@@ -27,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -58,7 +60,7 @@ import com.ambiance.hycross.ui.theme.Motion
 /** The colours anyone asks for, under the wheel. */
 private val SWATCHES = listOf(
     "Warm white" to "#fff4e6", "Amber" to "#ff8a3d", "Red" to "#ff2436", "Pink" to "#ff3fb4",
-    "Violet" to "#a341ff", "Blue" to "#2e6bff", "Cyan" to "#1fc8ff", "Green" to "#63e6a4",
+    "Purple" to "#a341ff", "Blue" to "#2e6bff", "Sky blue" to "#1fc8ff", "Green" to "#63e6a4",
 )
 
 /** The colours the controls are lit with: what the cabin shows, all of them while an effect runs, or grey while it is dark. */
@@ -128,8 +130,10 @@ private fun Brightness(
         Part.ALL -> Balance(s.scene.front, s.scene.feet).shown
         else -> s.scene.light(part).level
     }
+    // Off is the button beside it: dimmed to nothing, the lights would be dark and still "on". A single part may go out.
+    val least = if (part == Part.ALL) 1 else 0
     Level(
-        shown, 0..9, "Brightness", { if (it == 0) "Off" else "$it of 9" }, Icon.Sun,
+        shown.coerceAtLeast(least), least..9, "Brightness", { if (it == 0) "Off" else "$it of 9" }, Icon.Sun,
         { if (part == Part.FEET) listOf(lights.last(), lights.last()) else if (part == Part.FRONT) listOf(lights.first(), lights.first()) else lights },
         modifier,
     ) { level, moving ->
@@ -140,6 +144,7 @@ private fun Brightness(
             val (front, feet) = b.at(level)
             core.levels(front, feet)
         } else core.level(part, level)
+        if (!s.scene.power && !s.music && level > 0) core.power(true)
     }
 }
 
@@ -164,7 +169,7 @@ private fun Paints(s: CabinState, core: CabinCore, lights: List<Color>, part: Pa
     val touch = LocalTouch.current
     Column(Modifier.fillMaxWidth().height(190.dp).padding(10.dp), Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Choice(listOf("Everything", "Front", "Feet"), listOf(Part.ALL, Part.FRONT, Part.FEET).indexOf(part), Modifier.weight(1f).fillMaxHeight()) {
+            Choice(listOf("All", "Front", "Feet"), listOf(Part.ALL, Part.FRONT, Part.FEET).indexOf(part), Modifier.weight(1f).fillMaxHeight()) {
                 touch.click()
                 paint(listOf(Part.ALL, Part.FRONT, Part.FEET)[it])
             }
@@ -194,26 +199,27 @@ private fun Paints(s: CabinState, core: CabinCore, lights: List<Color>, part: Pa
     }
 }
 
-/** One of a few: the chosen one lies on a lighter pane that slides to it. */
+/** One of a few: the chosen one lies on a lighter pane that slides to it. Longer words have more room. */
 @Composable
 fun Choice(names: List<String>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) = Bounded {
     val type = LocalType.current
-    val at by animateFloatAsState(chosen.toFloat(), Motion.smooth(), label = "choice")
+    val room = remember(names) { names.map { it.length + 5f } }
+    val all = remember(names) { room.sum() }
+    val from by animateFloatAsState(room.take(chosen).sum() / all, Motion.smooth(), label = "from")
+    val wide by animateFloatAsState(room[chosen] / all, Motion.smooth(), label = "wide")
     Row(
         modifier.drawBehind {
-            val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+            val r = CornerRadius(size.height / 2)
             drawRoundRect(Color.White.copy(alpha = 0.07f), cornerRadius = r)
-            val w = size.width / names.size
             val g = 3.dp.toPx()
             drawRoundRect(
-                Color.White.copy(alpha = 0.17f), Offset(w * at + g, g), androidx.compose.ui.geometry.Size(w - 2 * g, size.height - 2 * g),
-                androidx.compose.ui.geometry.CornerRadius(size.height / 2 - g),
+                Color.White.copy(alpha = 0.17f), Offset(size.width * from + g, g), Size(size.width * wide - 2 * g, size.height - 2 * g), CornerRadius(size.height / 2 - g),
             )
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         names.forEachIndexed { i, n ->
-            Box(Modifier.weight(1f).fillMaxHeight().press(give = 0.96f) { if (i != chosen) choose(i) }.semantics { selected = i == chosen }, Alignment.Center) {
+            Box(Modifier.weight(room[i]).fillMaxHeight().press(give = 0.96f) { if (i != chosen) choose(i) }.semantics { selected = i == chosen }, Alignment.Center) {
                 BasicText(n, style = type.label.copy(color = if (i == chosen) Ink.High else Ink.Mid, textAlign = TextAlign.Center), maxLines = 1)
             }
         }

@@ -112,13 +112,16 @@ fun Effects(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "kind", span = { GridItemSpan(maxLineSpan) }) {
-            Choice(catalogue.groups.map { it.title }, kind, Modifier.widthIn(max = 560.dp).fillMaxWidth().height(48.dp)) {
+            Choice(catalogue.groups.map { if (it.key == "music") "Listening" else it.title }, kind, Modifier.widthIn(max = 560.dp).fillMaxWidth().height(48.dp)) {
                 touch.click()
                 clock.touch()
                 kind = it
                 all = false
                 if (inShade(catalogue.groups[it].effects, shade).isEmpty()) tint = "any"
             }
+        }
+        item(key = "about", span = { GridItemSpan(maxLineSpan) }) {
+            BasicText(group.about, Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), style = type.note.copy(color = Ink.Mid, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
         }
         item(key = "shades", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().height(48.dp)) {
@@ -134,7 +137,7 @@ fun Effects(
             }
         }
         if (group.key == "calm") item(key = "drift", span = { GridItemSpan(maxLineSpan) }) {
-            Wide(Icon.Sparkle, "Wander", "Your own colours drift slowly round the wheel.", s.auto == Auto.DRIFT) {
+            Wide(Icon.Sparkle, "Wander", "Your own colours change slowly, by themselves.", s.auto == Auto.DRIFT) {
                 touch.click()
                 core.drift(s.auto != Auto.DRIFT)
             }
@@ -154,9 +157,6 @@ fun Effects(
         }
         if (!few && !all) item(key = "all", span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.fillMaxWidth().padding(top = 4.dp), Alignment.Center) { SmallButton("Show all ${found.size}") { clock.touch(); all = true } }
-        }
-        item(key = "about", span = { GridItemSpan(maxLineSpan) }) {
-            BasicText(group.about, Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), style = type.note.copy(color = Ink.Mid, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
         }
     }
 }
@@ -233,7 +233,7 @@ private fun Tile(
             ) { Glyph(Icon.Check, size = 15.dp, colour = Color.Black, weight = 2.8f) }
         }
         Spacer(Modifier.height(7.dp))
-        BasicText(e.label, Modifier.padding(horizontal = 4.dp), style = type.note.copy(color = Ink.High), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(e.label, Modifier.padding(horizontal = 4.dp), style = type.note.copy(color = Ink.High), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -243,12 +243,13 @@ private const val PREVIEW_PACE = 0.24f
 @Composable
 fun EffectBar(s: CabinState, core: CabinCore, lights: List<Color>, modifier: Modifier = Modifier) {
     val touch = LocalTouch.current
+    val type = LocalType.current
     val on = s.scene.power && !s.music && (s.scene.effect != null || s.auto == Auto.DRIFT)
     AnimatedVisibility(
         on, modifier, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 }, exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.smooth()) { it / 2 },
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().height(72.dp).glass(36.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().glass(36.dp).padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.Top) {
                 Box(
                     Modifier.size(52.dp).press(give = 0.86f) {
                         touch.click()
@@ -257,9 +258,13 @@ fun EffectBar(s: CabinState, core: CabinCore, lights: List<Color>, modifier: Mod
                     Alignment.Center,
                 ) { Glyph(Icon.Stop, size = 22.dp) }
                 val paced = s.scene.effect?.listens == false
-                if (paced) Level(
-                    s.scene.speed, 1..6, "Speed", { "$it of 6" }, Icon.Effects, { lights }, Modifier.weight(1f).height(52.dp),
-                ) { v, _ -> core.speed(v) }
+                if (paced) Column(Modifier.weight(1f)) {
+                    Level(s.scene.speed, 1..6, "Speed", { "$it of 6" }, Icon.Effects, { lights }, Modifier.fillMaxWidth().height(52.dp), between = true) { v, _ -> core.speed(v) }
+                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), Arrangement.SpaceBetween) {
+                        BasicText("Slower", style = type.note.copy(color = Ink.Mid))
+                        BasicText("Faster", style = type.note.copy(color = Ink.Mid))
+                    }
+                }
                 else Spacer(Modifier.weight(1f))
                 PowerButton(true, lights.first()) { touch.thud(); core.power(false) }
             }

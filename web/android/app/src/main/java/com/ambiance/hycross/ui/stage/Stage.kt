@@ -93,6 +93,7 @@ import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.Said
 import com.ambiance.hycross.ui.parts.Say
 import com.ambiance.hycross.ui.parts.Sheet
+import com.ambiance.hycross.ui.parts.SmallButton
 import com.ambiance.hycross.ui.settings.LightsCheckBody
 import com.ambiance.hycross.ui.settings.SettingsBody
 import com.ambiance.hycross.ui.settings.VoiceSettings
@@ -249,11 +250,12 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                     },
                 ) { t ->
                     when (t) {
-                        Tab.HOME -> CarToTouch(::place, picture) { part, at ->
+                        // One colour for all of it is what is wanted most. A part is chosen below, or touched beside the open wheel
+                        Tab.HOME -> CarToTouch(::place, picture) { at ->
                             found = true
                             touch.click()
-                            light.pulse(part)
-                            painting = Painting(part, at)
+                            light.pulse(Part.ALL)
+                            painting = Painting(Part.ALL, at)
                         }
                         Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp) { show(Over.Look(it)) }
                         Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
@@ -300,9 +302,14 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                     status = { show(Over.Status) }, listen = { speech.talk() }, settings = { show(Over.Settings) }, Modifier.padding(top = top).graphicsLayer { alpha = 0.25f + 0.75f * bare },
                 )
             }
+            val lost = when (cabin.link) {
+                Link.BLUETOOTH_OFF -> "Bluetooth is off. Turn it on"
+                Link.NOT_ALLOWED -> "Let Ambiance reach your lights"
+                Link.AWAY, Link.TAKEN -> "Not connected to the car. Why?"
+                else -> null
+            }
             // words that come and go stand clear of the controls
-            val clear = bottom + if (tab == Tab.HOME) (if (painting?.open == true) 282.dp else 214.dp) else if (tab == Tab.EFFECTS) 166.dp else 84.dp
-            Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = clear, start = 16.dp, end = 16.dp))
+            val clear = bottom + if (tab == Tab.HOME) (if (painting?.open == true) 282.dp else if (lost != null) 262.dp else 214.dp) else if (tab == Tab.EFFECTS) 186.dp else 84.dp
             Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
                 AnimatedVisibility(
                     tab == Tab.HOME, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 },
@@ -310,13 +317,16 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 ) {
                     Column {
                         AnimatedVisibility(painting?.open != true, enter = fadeIn(Motion.smooth()), exit = fadeOut(Motion.quick())) {
-                            LightName(
-                                if (found) catalogue.caption(cabin) else "Touch the car to colour it", cabin.takeIf { found && it.scene.power && !it.music }?.let { c -> c.kept() != null },
-                            ) {
-                                val kept = cabin.kept()
-                                touch.click()
-                                if (kept != null) say("You have this one already: ${kept.name}")
-                                else core.saveLook(catalogue.caption(cabin)).let { look -> say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) } }
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (lost != null) SmallButton(lost) { show(Over.Status) }
+                                LightName(
+                                    if (found) catalogue.caption(cabin) else "Touch the car to colour it", cabin.takeIf { found && it.scene.power && !it.music }?.let { c -> c.kept() != null },
+                                ) {
+                                    val kept = cabin.kept()
+                                    touch.click()
+                                    if (kept != null) say("You have this one already: ${kept.name}")
+                                    else core.saveLook(catalogue.caption(cabin)).let { look -> say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) } }
+                                }
                             }
                         }
                         Bounded {
@@ -326,6 +336,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                                     val was = painting?.takeIf { it.open }
                                     if (part == null) painting = was?.copy(open = false)
                                     else {
+                                        found = true
                                         light.pulse(part)
                                         painting = was?.copy(part = part) ?: Painting(part, Offset(w * 0.12f, h * 0.84f))
                                     }
@@ -363,7 +374,10 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 StatusBody(cabin, core, allow, test = { show(Over.Check) }, close = shut)
             }
             Sheet(voice.open, "", { speech.close() }, dim = 0.18f) { VoiceBody(voice, speech, cols) { microphone { speech.talk() } } }
-            Sheet(over is Over.Look, "Your look", shut) { (last as? Over.Look)?.let { LookBody(it.look, core, shut) } }
+            Sheet(over is Over.Look, "Your mood", shut) { (last as? Over.Look)?.let { LookBody(it.look, core, shut) } }
+
+            // over everything, the sheets too: what they answer would else be said behind them
+            Said(say, Modifier.align(Alignment.BottomCenter).padding(bottom = if (over != null || voice.open) bottom + 16.dp else clear, start = 16.dp, end = 16.dp))
         }
     }
 }
@@ -409,12 +423,12 @@ private fun rememberKept(ctx: Context, key: String): MutableState<Boolean> {
 
 /** The car on Home: touch any of it to colour it. */
 @Composable
-private fun CarToTouch(place: () -> Place, picture: CabinPicture?, touched: (Part, Offset) -> Unit) {
+private fun CarToTouch(place: () -> Place, picture: CabinPicture?, touched: (Offset) -> Unit) {
     Spacer(
         Modifier.fillMaxSize()
             .semantics {
-                contentDescription = "The car. Double tap to colour its lights."
-                onClick("Colour the lights") { touched(Part.ALL, place().let { Offset(it.x, it.y) }); true }
+                contentDescription = "The car"
+                onClick("colour the lights") { touched(place().let { Offset(it.x, it.y) }); true }
             }
             .pointerInput(picture) {
                 val p = picture ?: return@pointerInput
@@ -422,7 +436,10 @@ private fun CarToTouch(place: () -> Place, picture: CabinPicture?, touched: (Par
                     val down = awaitFirstDown()
                     val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                     val at = place().inPicture(down.position, p.width, p.height)
-                    p.partAt(at.x, at.y)?.let { up.consume(); touched(it, down.position) }
+                    if (p.partAt(at.x, at.y) != null) {
+                        up.consume()
+                        touched(down.position)
+                    }
                 }
             },
     )

@@ -76,13 +76,13 @@ import com.ambiance.hycross.voice.VoiceState.Trouble
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val EXAMPLES = listOf("Make it blue", "Aage laal, peeche neela", "Thoda kam karo", "Something romantic", "Sunset by the sea", "Follow the music", "Not green", "Go back")
+private val EXAMPLES = listOf("Make it blue", "Aage laal, neeche neela", "Thoda kam karo", "Something romantic", "Sunset by the sea", "Follow the music", "Not green", "Go back")
 
 private fun said(t: Trouble?): Pair<String, String> = when (t) {
-    Trouble.PERMISSION -> "Ambiance may not use the microphone" to "Allow it, and speak to your lights."
+    Trouble.PERMISSION -> "Ambiance needs the microphone" to "Allow it, and speak to your lights."
     Trouble.MICROPHONE -> "The microphone is busy" to "Another app or a call has it. Try again in a moment."
     Trouble.NOTHING -> "I didn’t hear anything" to "Tap the microphone, and speak within a few seconds."
-    Trouble.LANGUAGE -> "This phone needs its offline speech" to "Get it once, on Wi-Fi. From then on it works without internet."
+    Trouble.LANGUAGE -> "One download first" to "Your phone fetches it once, on Wi-Fi. After that you can speak without internet."
     Trouble.UNSUPPORTED -> "This phone cannot listen without internet" to "You can still type what you want."
     else -> "That did not work" to "Tap the microphone and try again."
 }

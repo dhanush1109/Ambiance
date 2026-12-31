@@ -144,7 +144,7 @@ def everything(front='#ff0000', level=None):
     home()
     tap('Colour')
     time.sleep(0.5)
-    tap('Everything')
+    tap('All')
     tap('Warm white')
     shows('white to begin with', power=True, front='fff4e6', rear='fff4e6', effect=None)
 
@@ -157,7 +157,7 @@ def colour_for_each_part():
     shows('front blue', front='2e6bff', rear='fff4e6')
     tap('Feet'); tap('Red')
     shows('feet red', front='2e6bff', rear='ff2436')
-    tap('Everything'); tap('Green')
+    tap('All'); tap('Green')
     shows('all green', front='63e6a4', rear='63e6a4')
     tap('Done')
 
@@ -176,12 +176,12 @@ def touch_the_car():
     everything()
     tap('Done'); time.sleep(0.6)
     sh('input tap %d %d' % lamp('foot-row2'))
-    sees('Feet', exact=True)
-    assert find('Feet')['on'], 'touching the floor chooses the feet'
-    tap('Done'); time.sleep(0.8)
-    sh('input tap %d %d' % lamp('line-rl'))
-    sees('Front', exact=True)
-    assert find('Front')['on'], 'touching a door line chooses the front'
+    sees('All', exact=True)
+    assert find('All')['on'], 'the first touch is for all of it'
+    time.sleep(0.8)
+    sh('input tap %d %d' % lamp('dash-l'))  # beside the open wheel
+    time.sleep(0.8)
+    assert find('Front')['on'], 'touching the dash beside the wheel chooses the front'
     sh('input tap 800 1000')  # somewhere on the wheel
     end = time.time() + 6
     while lights()['front'] == 'fff4e6' and time.time() < end:
@@ -202,7 +202,10 @@ def brightness():
     assert lights()['bright'] in ([9, 3], [9, 4]), f'only the feet are dimmed: {lights()["bright"]}'
     tap('Done'); time.sleep(0.6)
     slide('Brightness', 0.01)
-    shows('none', bright=[0, 0])
+    shows('as dim as it goes, but not out', bright=[1, 1], power=True)
+    tap('Lights'); shows('off', power=False)
+    slide('Brightness', 0.99)
+    shows('brighter turns them on', bright=[9, 9], power=True)
 
 
 def a_mood_and_its_balance():
@@ -258,7 +261,7 @@ def lights_listen():
 def keep_rename_and_remove():
     everything()
     # a pair that is not kept yet
-    hexes = {'Amber': 'ff8a3d', 'Red': 'ff2436', 'Pink': 'ff3fb4', 'Violet': 'a341ff', 'Blue': '2e6bff', 'Cyan': '1fc8ff', 'Green': '63e6a4'}
+    hexes = {'Amber': 'ff8a3d', 'Red': 'ff2436', 'Pink': 'ff3fb4', 'Purple': 'a341ff', 'Blue': '2e6bff', 'Sky blue': '1fc8ff', 'Green': '63e6a4'}
     front, feet = random.sample(list(hexes), 2)
     tap('Front'); tap(front); shows(front, front=hexes[front])
     tap('Feet'); tap(feet); shows(feet, rear=hexes[feet])
@@ -293,7 +296,7 @@ def chosen_out_of_reach_arrives_later():
 
 def forgets_all_and_is_told_again():
     everything()
-    tap('Cyan'); shows('cyan', front='1fc8ff')
+    tap('Sky blue'); shows('sky blue', front='1fc8ff')
     box('blink'); time.sleep(3)
     shows('told again after its power was lost', wait=45, power=True, front='1fc8ff', rear='1fc8ff')
     tap('Done')

@@ -97,7 +97,14 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                     BasicText(s.sound.ifEmpty { "One moment" }, style = type.head)
                     if (s.why.isNotEmpty()) BasicText(s.why, Modifier.padding(top = 2.dp), style = type.note.copy(color = Ink.Mid))
                 }
-                Curve(s, lights)
+                // away from the car they would be ten equal bars that say nothing
+                if (s.works || s.own) Column {
+                    Curve(s, lights)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), Arrangement.SpaceBetween) {
+                        BasicText("Deep", style = type.note.copy(color = Ink.Mid))
+                        BasicText("High", style = type.note.copy(color = Ink.Mid))
+                    }
+                }
                 Level(s.guard, 1..5, "Bass", { GUARD[it - 1] }, Icon.Speaker, { lights }, Modifier.fillMaxWidth().height(48.dp), between = true) { v, _ -> CarSound.guard(v) }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween) {
                     BasicText("More bass", style = type.note.copy(color = Ink.Mid))
@@ -118,14 +125,14 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                     SwitchRow("My own sound", "Pull the bars above. They then count for every song.", s.own) { CarSound.own(it) }
                     if (s.song != null && (s.own || s.kept)) {
                         Line()
-                        if (s.own) GoRow("Keep it for this song only", "“${s.song.title}” always sounds like this. The others get their own again.") { CarSound.keep() }
-                        else GoRow("Forget this song’s own sound", "It gets one that suits it again.") { CarSound.forget() }
+                        if (s.own) GoRow("Keep it for this song only", "“${s.song.title}” always sounds like this. The others get their own again.", leads = false) { CarSound.keep() }
+                        else GoRow("Forget this song’s own sound", "It gets one that suits it again.", leads = false) { CarSound.forget() }
                     }
                     if (s.audible) {
                         Line()
                         Hold()
                         Line()
-                        GoRow("Check that it works", "The music gets quieter for a second.") { CarSound.check() }
+                        GoRow("Check that it works", "The music gets quieter for a second.", leads = false) { CarSound.check() }
                     }
                     Line()
                     SwitchRow("Also outside the car", "To try it at home. It then changes earbuds and speakers too.", s.everywhere) { CarSound.everywhere(it) }
@@ -134,7 +141,7 @@ fun SoundCard(s: SoundState, lights: List<Color>) {
                         SwitchRow("“$name” is my car", "The sound works when the music goes there.", s.car == name) { CarSound.car(if (it) name else null) }
                     }
                     Line()
-                    SwitchRow("Simple sound", "If bass sounds rough on this phone. It cannot hold loud bass back.", s.simple) { CarSound.simple(it) }
+                    SwitchRow("Simple sound", "Try this if bass sounds rough. Loud bass then buzzes more.", s.simple) { CarSound.simple(it) }
                 }
             }
         }
@@ -236,7 +243,7 @@ private fun Hold() {
         Column {
             BasicText("Hear the difference", style = type.body)
             Spacer(Modifier.height(2.dp))
-            BasicText(if (down) "Now without it" else "Hold your finger here: the song without its sound.", Modifier.graphicsLayer {}, style = type.note.copy(color = Ink.Mid))
+            BasicText(if (down) "This is how it was" else "Hold your finger here to hear the song as it was.", Modifier.graphicsLayer {}, style = type.note.copy(color = Ink.Mid))
         }
     }
 }

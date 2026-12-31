@@ -61,7 +61,7 @@ class Catalogue private constructor(root: JSONObject) {
     fun caption(s: CabinState): String {
         val c = s.scene
         return when {
-            s.music -> "Your song lights the car"
+            s.music -> "The lights follow the music"
             !c.power -> "The lights are off"
             c.effect != null -> label(c.effect)
             s.auto == Auto.DRIFT -> "Wandering through the colours"

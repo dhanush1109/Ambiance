@@ -112,7 +112,7 @@ fun Music(
 /** What the lights are doing with the music, or what they wait for. */
 private fun follows(s: CabinState, song: Song?, access: Boolean): String = when {
     !access -> "First let Ambiance see the song."
-    !s.music -> "The cabin takes the colours of the cover, and moves with the beat."
+    !s.music -> "The cabin takes the colours of the song’s picture, and moves with the beat."
     song?.playing != true -> "Play a song, and the lights join in."
     s.link == Link.ON -> "The song’s colours are in your car."
     s.link == Link.BLUETOOTH_OFF -> "Bluetooth is off. Turn it on, and the lights join in."
@@ -179,7 +179,7 @@ private fun NowCard(song: Song?) {
                     BasicText(title ?: "Nothing is playing", style = type.head, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(2.dp))
                     BasicText(
-                        if (title == null) "Start a song in Spotify, YouTube Music or another player." else artist.orEmpty(),
+                        if (title == null) "Start a song in any player." else artist.orEmpty(),
                         style = type.note.copy(color = Ink.Mid), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }

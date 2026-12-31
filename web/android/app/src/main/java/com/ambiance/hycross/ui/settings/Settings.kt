@@ -58,6 +58,7 @@ import com.ambiance.hycross.ui.parts.Line
 import com.ambiance.hycross.ui.parts.LocalSay
 import com.ambiance.hycross.ui.parts.LocalTouch
 import com.ambiance.hycross.ui.parts.SheetBody
+import com.ambiance.hycross.ui.parts.SureRow
 import com.ambiance.hycross.ui.parts.SwitchRow
 import com.ambiance.hycross.ui.theme.Ink
 import com.ambiance.hycross.ui.theme.LocalType
@@ -83,14 +84,23 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
     val say = LocalSay.current
     val type = LocalType.current
     val set = s.settings
-    var forgotten by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
 
     SheetBody(24.dp) {
         InTheCar(resumed)
 
+        Group("Also in Ambiance") {
+            GoRow("Dash cam", "Watch your clips and upload them.", Icon.Camera) { classic(ctx, "dashcam") }
+            Line()
+            if (Build.VERSION.SDK_INT >= 33) {
+                GoRow("A switch in the quick panel", "The lights on and off from anywhere, with a swipe from the top.", Icon.Power) { quickSwitch(ctx) { say(it) } }
+                Line()
+            }
+            GoRow("The old Ambiance", "The screens from before this version.", Icon.Clock) { classic(ctx, null) }
+        }
+
         Group("When you get in") {
-            SwitchRow("Light up by itself", "The cabin fades up in your light when the phone joins the car. Ambiance need not be open.", set.startByItself) { core.settings(set.copy(startByItself = it)) }
+            SwitchRow("Light up by itself", "Your light fades in when the phone connects to the car, even with Ambiance closed.", set.startByItself) { core.settings(set.copy(startByItself = it)) }
             Line()
             SwitchRow("Softer after dark", "Light that comes by itself, and with music, stays easy on your eyes at night.", set.nightDim) { core.settings(set.copy(nightDim = it)) }
             Line()
@@ -102,29 +112,17 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
         voice()
 
         Group("Learning") {
-            SwitchRow("Learn what I like", "The looks you really use come first, and now and then Ambiance offers to start with one. It stays on this phone.", set.learn) { core.settings(set.copy(learn = it)) }
+            SwitchRow("Learn what I like", "The moods you use most come first. Now and then Ambiance offers to start the drive with one. It stays on this phone.", set.learn) { core.settings(set.copy(learn = it)) }
             if (set.learn) {
                 Line()
-                GoRow(if (forgotten) "Forgotten" else "Forget what you learned", "Your habits, and the colours of songs you have played.") {
-                    if (!forgotten) {
-                        Habits.forget(ctx)
-                        forgotten = true
-                        say("Forgotten")
-                    }
-                }
+                SureRow(
+                    "Forget my habits", "Tap again to forget all of it", "What you usually choose, the light you said yes to, and the songs you have played.", "Forgotten",
+                ) { Habits.forget(ctx) }
             }
         }
 
         Group("Help") {
             GoRow("Test my lights", "Ambiance shows a few things and asks what you saw. It takes a minute.", Icon.Sun, go = test)
-            Line()
-            GoRow("Dash cam", "Your clips and their upload.", Icon.Camera) { classic(ctx, "dashcam") }
-            Line()
-            if (Build.VERSION.SDK_INT >= 33) {
-                GoRow("A switch in the quick panel", "The lights on and off from anywhere, with a swipe from the top.", Icon.Power) { quickSwitch(ctx) { say(it) } }
-                Line()
-            }
-            GoRow("The Ambiance of before", "The screens you know, with everything they had.", Icon.Clock) { classic(ctx, null) }
         }
 
         Column {
@@ -141,7 +139,7 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
                         Line()
                         SwitchRow("Keep the screen on", "While Ambiance is open.", set.keepAwake) { core.settings(set.copy(keepAwake = it)) }
                         Line()
-                        SwitchRow("Feel it", "A small tap from the phone when you change something.", set.haptics) { core.settings(set.copy(haptics = it)) }
+                        SwitchRow("Vibrate at a touch", "A small tap from the phone when you change something.", set.haptics) { core.settings(set.copy(haptics = it)) }
                         Line()
                         SwitchRow("Less movement", "Things change without sliding and spreading.", set.reduceMotion) { core.settings(set.copy(reduceMotion = it)) }
                         Line()
@@ -152,7 +150,7 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
         }
 
         BasicText(
-            "Ambiance ${BuildConfig.VERSION_NAME}\nFor the 19 lights of your Innova Hycross. Nothing you say or play is kept anywhere but on this phone.",
+            "Ambiance ${BuildConfig.VERSION_NAME}\nFor the 19 lights of your Innova Hycross. What you say stays on this phone. Only a song’s name is looked up on the internet, for its words and its kind of music.",
             Modifier.fillMaxWidth().padding(horizontal = 12.dp), style = type.note.copy(color = Ink.Low, textAlign = TextAlign.Center),
         )
     }
@@ -163,9 +161,13 @@ fun VoiceSettings(s: CabinState, core: CabinCore, can: Languages?, session: Voic
     val touch = LocalTouch.current
     val set = s.settings
     val type = LocalType.current
-    var taught by remember(resumed) { mutableIntStateOf(Speaking.phrases.taught().size) }
+    val taught = remember(resumed) { Speaking.phrases.taught().size }
     val missing = can?.possible.orEmpty().filter { it !in can?.ready.orEmpty() }
-    Group("Speaking to the lights", note = "Ambiance listens only after you tap the microphone, and what you say is understood on this phone.") {
+    Group(
+        "Speaking to the lights",
+        note = if (set.carListens) "Ambiance listens when you tap the microphone, and once as it opens in the car. What you say stays on this phone."
+        else "Ambiance listens only after you tap the microphone. What you say stays on this phone.",
+    ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             BasicText("I speak", Modifier.padding(start = 4.dp, bottom = 8.dp), style = type.body)
             Choice(LANGUAGES.map { it.second }, LANGUAGES.indexOfFirst { it.first == set.voiceLanguage }.coerceAtLeast(0), Modifier.fillMaxWidth().height(48.dp)) {
@@ -180,10 +182,7 @@ fun VoiceSettings(s: CabinState, core: CabinCore, can: Languages?, session: Voic
         }
         if (taught > 0) {
             Line()
-            GoRow("Forget my own words", if (taught == 1) "One phrase you taught." else "$taught phrases you taught.") {
-                Speaking.phrases.forget()
-                taught = 0
-            }
+            SureRow("Forget my own words", "Tap again to forget them", if (taught == 1) "One phrase you taught." else "$taught phrases you taught.", "Forgotten") { Speaking.phrases.forget() }
         }
         if (missing.isNotEmpty()) {
             Line()
@@ -212,7 +211,7 @@ private fun InTheCar(resumed: Int) {
             }
             BasicText(
                 if (failed) "This phone did not keep the change. It needs your PC once: connect the phone, and run install-for-car there."
-                else "Android Auto only shows apps that were installed the way the Play Store does it. This installs Ambiance over itself that way; your looks stay. If Android asks to allow it, allow it and tap again.",
+                else "Android Auto wants Ambiance installed once more, its own way. One tap does it, and your moods stay. If Android asks for permission, give it and tap again.",
                 style = type.note.copy(color = Ink.Mid),
             )
             Spacer(Modifier.height(2.dp))

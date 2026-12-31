@@ -63,26 +63,23 @@ object Colours {
     /** What anyone would call it, for a screen reader and for the line under the car. */
     fun name(hex: String): String {
         val (h, rich) = hueAndRichness(hex)
-        if (rich < 0.1f) return "White"
+        if (rich < 0.095f) return "White"
         if (h > 15 && h < 70 && rich < 0.36f) return "Warm white"
         if (rich < 0.2f) return if (h < 70 || h > 330) "Warm white" else "Cool white"
         val n = when {
-            h < 10 -> "Red"
-            h < 20 -> if (rich < 0.7f) "Coral" else "Orange red"
-            h < 42 -> if (rich < 0.85f) "Amber" else "Orange"
-            h < 56 -> "Gold"
-            h < 70 -> "Yellow"
+            h < 12 -> "Red"
+            h < 44 -> if (rich < 0.6f) "Peach" else if (rich >= 0.85f) "Orange" else if (h < 38) "Amber" else "Gold"
+            h < 70 -> if (rich < 0.85f && h < 52) "Gold" else "Yellow"
             h < 95 -> "Lime"
             h < 150 -> "Green"
             h < 170 -> "Mint"
             h < 190 -> "Aqua"
             h < 208 -> "Sky blue"
             h < 246 -> "Blue"
-            h < 266 -> "Indigo"
-            h < 288 -> "Violet"
+            h < 258 -> "Indigo"
             h < 312 -> "Purple"
             h < 340 -> "Pink"
-            h < 352 -> "Rose"
+            h < 346 -> "Rose"
             else -> "Red"
         }
         return if (rich < 0.36f) "Pale ${n.lowercase()}" else n

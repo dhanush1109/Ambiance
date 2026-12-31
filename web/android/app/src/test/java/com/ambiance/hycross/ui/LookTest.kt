@@ -35,9 +35,9 @@ class LookTest {
 
     @Test fun coloursHaveNamesAnyoneUses() {
         for ((hex, name) in mapOf(
-            "#ff0000" to "Red", "#ff8a3d" to "Amber", "#ff5a0a" to "Orange red", "#ffd400" to "Gold", "#00ff00" to "Green", "#1fc8ff" to "Sky blue", "#2e6bff" to "Blue",
-            "#a341ff" to "Violet", "#ff3fb4" to "Pink", "#ffffff" to "White", "#fff4e6" to "White", "#ffd9b0" to "Warm white", "#ff2436" to "Red",
-            "#ffb3c6" to "Pale rose", "#ff8a00" to "Orange", "#b3d9ff" to "Pale blue", "#e8f4ff" to "White",
+            "#ff0000" to "Red", "#ff8a3d" to "Amber", "#ff5a0a" to "Orange", "#ffd400" to "Yellow", "#00ff00" to "Green", "#1fc8ff" to "Sky blue", "#2e6bff" to "Blue",
+            "#a341ff" to "Purple", "#ff3fb4" to "Pink", "#ffffff" to "White", "#fff4e6" to "Warm white", "#ffd9b0" to "Warm white", "#ff2436" to "Red",
+            "#d8b34a" to "Gold", "#ffb3c6" to "Pale rose", "#ff8a00" to "Orange", "#b3d9ff" to "Pale blue", "#e8f4ff" to "White",
         )) assertEquals(hex, name, Colours.name(hex))
     }
 
@@ -77,7 +77,7 @@ class LookTest {
         val amber = Scene(true, Light("#ff8a3d", 7), Light("#c22f06", 4), moodId = "ember-drift")
         assertEquals("Ember Drift", say(amber))
         assertEquals("The lights are off", say(amber.copy(power = false)))
-        assertEquals("Your song lights the car", say(amber, music = true))
+        assertEquals("The lights follow the music", say(amber, music = true))
         assertEquals("Blue", say(amber.copy(moodId = null, front = Light("#0000ff", 5), feet = Light("#0000ff", 5))))
         assertEquals("Blue, with red at the feet", say(amber.copy(moodId = null, front = Light("#0000ff", 5), feet = Light("#ff0000", 5))))
         assertEquals("Rainbow fade", say(amber.copy(effect = Effect("rgb", 1, "Rainbow Gradient"))))

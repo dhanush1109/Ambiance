@@ -77,6 +77,9 @@ fun Moods(
     val c = s.scene
     val lit = c.power && !s.music
     val kept = s.kept()
+    // made on the wheel and not kept: one tap on a mood would lose it
+    val mine = lit && kept == null && c.moodId == null && c.effect == null
+    fun offerBack(name: String) { if (mine) say(name, "Undo") { core.take(c) } }
     clock.Run(s.looks.any { it.effect != null })
 
     LazyVerticalGrid(
@@ -105,7 +108,7 @@ fun Moods(
             LookCard(
                 l.name, l.front, l.feet, l.effect, lit && kept?.id == l.id, i, picture, catalogue, clock, Modifier.animateItem(),
                 more = { touch.click(); more(l) },
-            ) { touch.click(); core.applyLook(l) }
+            ) { touch.click(); core.applyLook(l); offerBack(l.name) }
         }
         item(key = "ready", span = { GridItemSpan(maxLineSpan) }) {
             BasicText("Ready-made", Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = type.head)
@@ -114,6 +117,7 @@ fun Moods(
             LookCard(m.name, m.front, m.feet, null, lit && c.moodId == m.id, i, picture, catalogue, clock) {
                 touch.click()
                 core.look(m.front, m.feet, m.id)
+                offerBack(m.name)
             }
         }
     }

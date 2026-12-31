@@ -19,6 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +58,22 @@ fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = tr
 fun SmallButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, press: () -> Unit) {
     val touch = LocalTouch.current
     val type = LocalType.current
-    Box(
-        modifier.press(enabled = enabled) { touch.click(); press() }.heightIn(min = 36.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled) 0.18f else 0.07f)).padding(horizontal = 16.dp, vertical = 8.dp),
-        Alignment.Center,
-    ) { BasicText(text, style = type.label.copy(color = if (enabled) Ink.High else Ink.Low), maxLines = 1) }
+    // small to the eye, not to the thumb
+    Box(modifier.press(enabled = enabled) { touch.click(); press() }.heightIn(min = 48.dp), Alignment.Center) {
+        Box(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(Color.White.copy(alpha = if (enabled) 0.18f else 0.07f)).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
+            BasicText(text, style = type.label.copy(color = if (enabled) Ink.High else Ink.Low), maxLines = 1)
+        }
+    }
+}
+
+/** Something that cannot be taken back: the first tap asks, the second does it. */
+@Composable
+fun SureRow(title: String, sure: String, about: String, done: String, act: () -> Unit) {
+    var step by remember { mutableIntStateOf(0) }
+    GoRow(when (step) { 0 -> title; 1 -> sure; else -> done }, about, leads = false) {
+        if (step == 1) act()
+        if (step < 2) step++
+    }
 }
 
 /** On or off, for a row that is pressed as a whole ([SwitchRow]). */
@@ -116,9 +131,9 @@ fun SwitchRow(title: String, about: String? = null, on: Boolean, enabled: Boolea
     ) { Switch(on) }
 }
 
-/** A line that leads somewhere. */
+/** A line that leads somewhere. Without [leads] it does something on the spot, and has no arrow. */
 @Composable
-fun GoRow(title: String, about: String? = null, icon: Icon? = null, value: String? = null, go: () -> Unit) {
+fun GoRow(title: String, about: String? = null, icon: Icon? = null, value: String? = null, leads: Boolean = true, go: () -> Unit) {
     val touch = LocalTouch.current
     val type = LocalType.current
     RowScopeLine(title, about, icon, Modifier.press(give = 0.985f) { touch.click(); go() }) {
@@ -127,7 +142,7 @@ fun GoRow(title: String, about: String? = null, icon: Icon? = null, value: Strin
                 BasicText(value, style = type.label.copy(color = Ink.Mid), maxLines = 1)
                 Spacer(Modifier.width(6.dp))
             }
-            Glyph(Icon.Next, size = 18.dp, colour = Ink.Low, weight = 2.2f)
+            if (leads) Glyph(Icon.Next, size = 18.dp, colour = Ink.Low, weight = 2.2f)
         }
     }
 }
