@@ -23,7 +23,7 @@ class WishReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val said = intent.getStringExtra("text").orEmpty()
         Cabin.begin(ctx)
-        val lit = Cabin.state.value.lit
+        val lit = Cabin.core.lit()
         val does = try {
             Wish.of(words(ctx), saved(ctx)).read(said, Look.chosen(ctx)?.json, intArrayOf(lit.front, lit.feet))
         } catch (e: JSONException) {

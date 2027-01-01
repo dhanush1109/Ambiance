@@ -86,6 +86,8 @@ class CabinCore(private val phone: Phone) {
         fun claimWelcome(): Boolean
         /** Out of sight someone else sees to the welcome: the greeting, which comes with Android Auto if the owner wants it. */
         fun greets(): Boolean
+        /** The phone is in the car now (Android Auto). */
+        fun inCar(): Boolean
         /** If the owner said yes to a look for this time of the day, that is the one chosen now (smart/Habits). */
         fun keepPromise()
         fun read(key: String): String?
@@ -112,6 +114,8 @@ class CabinCore(private val phone: Phone) {
 
     /** Told of every choice by hand, on whichever screen (voice/VoiceSession.chosenByHand). */
     var onHand: () -> Unit = {}
+    /** Told when the cabin has been given the light of the hour ([hour]). */
+    var onHour: () -> Unit = {}
 
     private var inFront = false
     /** A control was touched, or "try again": the lights are wanted even where they are not reached for by themselves. */
@@ -129,12 +133,17 @@ class CabinCore(private val phone: Phone) {
     private var driftWaits = false
     /** The link was lost while the colours wandered: for a while they go on once it is back. This ends the wait. */
     private var driftCut: (() -> Unit)? = null
-    /** When it was last known, or chosen, how bright the cabin is. */
-    private var knownAt = -DRIVE_MS
+    /** How bright was chosen while the lights were out of reach. */
+    private var brightWaits = false
     /** The colours the lights were told last, by whichever screen; null until all of them are known. */
     private var heard: MusicLight? = null
     /** The greeting is fading the cabin up, or was a moment ago. */
     private var greetedAt = -GREETS_MS
+    private fun greetsNow() = phone.clock() - greetedAt < GREETS_MS
+    /** When the lights were last there. */
+    private var lastOn = 0L
+    /** It was dark already when the music took the lights. */
+    private var darkBefore = false
 
     private var saving: (() -> Unit)? = null
     private var newest = 0L
@@ -166,8 +175,8 @@ class CabinCore(private val phone: Phone) {
         inFront = on
         if (on) {
             musicIs(phone.musicIsOn())
-            recall(news = true)
-            settle()
+            // Long away from the lights, what they had gone on to by themselves is over: the hour's, or where colours wandered
+            recall(news = now.link == Link.ON || phone.inCar() || phone.clock() - lastOn < DRIVE_MS)
         } else {
             if (now.auto != Auto.DRIFT) stop(Why.HIDDEN) // colours that wander go on with the phone put away
             if (saving != null) save()
@@ -178,11 +187,6 @@ class CabinCore(private val phone: Phone) {
             driftWaits = false
         }
         hold()
-    }
-
-    /** Out of reach for long, nothing is lit: what comes on now comes as light does at this hour, if nobody says how bright. */
-    private fun settle() {
-        if (now.link != Link.ON && phone.clock() - knownAt > DRIVE_MS) now = now.copy(lit = now.scene.levels.atMost(phone.ceiling()))
     }
 
     /** Someone taps the state at the top: look for the lights now. */
@@ -209,6 +213,9 @@ class CabinCore(private val phone: Phone) {
         }
     }
 
+    /** How bright each part is, for who counts from it: in the greeting's fade, what that is on its way to. */
+    fun lit(): Levels = if (greetsNow()) now.scene.levels.atMost(phone.ceiling()) else now.lit
+
     /** Something else in Ambiance told the lights this: the car's screen, the old screens, or, [greeting], the closed app. */
     fun told(frame: ByteArray, greeting: Boolean) {
         val lit = now.lit
@@ -220,7 +227,6 @@ class CabinCore(private val phone: Phone) {
             stop(Why.HAND_ELSEWHERE)
             SceneJson.read(phone.read(CHOSEN))?.let { now = now.copy(scene = it.scene) } // what that screen starts from
         }
-        knownAt = phone.clock()
         if (next != lit) now = now.copy(lit = next)
     }
 
@@ -246,10 +252,9 @@ class CabinCore(private val phone: Phone) {
             lastLink = link
             linked()
         } else if (was == Link.ON) {
-            knownAt = phone.clock()
+            lastOn = phone.clock()
             stop(Why.LINK_LOST)
-            dayClock?.invoke()
-            dayClock = null
+            if (!phone.inCar()) endDay() // put away on the way, the phone lets them go: the day goes on all the same
         }
     }
 
@@ -267,9 +272,13 @@ class CabinCore(private val phone: Phone) {
         endWait()
         // Long before this drive, it is only the last thing chosen: that comes gently, as on any drive
         if (waiting && newDrive && phone.clock() - waitsSince > SOON_MS) waiting = false
+        val bright = brightWaits
+        brightWaits = false
         if (waiting) {
             waiting = false
             phone.claimWelcome() // what was just chosen is the welcome
+            // but a colour is no brightness: the last one may have been by day
+            if (newDrive && !bright) now = now.copy(lit = now.lit.atMost(phone.ceiling()))
             show()
             if (wanders) startDrift()
             return
@@ -281,7 +290,7 @@ class CabinCore(private val phone: Phone) {
         if (newDrive && !fresh) recall(news = false) // what will be greeted with, not where the lights had wandered to
         if (fresh) {
             touchedSinceLinked = false
-            if (inFront && !s.timeOfDayTheme) phone.keepPromise()
+            if (!s.timeOfDayTheme) phone.keepPromise()
             // The owner's look, wherever the lights had gone on to by themselves
             recall(news = false)
             now = now.copy(lit = now.scene.levels.atMost(phone.ceiling()))
@@ -292,7 +301,11 @@ class CabinCore(private val phone: Phone) {
         else if (back || (fresh && s.restoreLastState && chosen)) show()
         if (fresh && s.timeOfDayTheme && plain) {
             // after the fade, not instead of it
-            if (now.auto == Auto.WELCOME) after = ::theDay else theDay()
+            if (now.auto == Auto.WELCOME) after = ::theDay
+            else {
+                send(CardiFrames.power(true)) // with neither the fade nor the last look, nobody has said so yet
+                theDay()
+            }
         } else if (hour && plain) theDay()
         if (wanders) if (fresh) hold() else startDrift() // the engine was started, no more: they wander on
     }
@@ -391,13 +404,13 @@ class CabinCore(private val phone: Phone) {
         if (fromMusic) musicOff()
         if (saving == null) before = now.scene
         // The greeting stands down for a hand, wherever its fade has got to
-        val greets = phone.clock() - greetedAt < GREETS_MS
+        val greets = greetsNow()
         greetedAt = -GREETS_MS
-        if (greets) now = now.copy(lit = now.scene.levels.atMost(phone.ceiling())) else settle()
+        if (greets) now = now.copy(lit = now.scene.levels.atMost(phone.ceiling()))
         if (earlier.isEmpty()) earlier += Was(now.scene, now.lit) // the look this one takes over from
         val was = if (fromMusic) now.scene.copy(power = true) else now.scene // the music had them on
         val lit = bright(now.lit)
-        if (lit != now.lit) knownAt = phone.clock()
+        if (lit != now.lit) brightWaits = now.link != Link.ON
         now = now.copy(scene = change(was), lit = lit)
         asked = true
         hold()
@@ -535,6 +548,7 @@ class CabinCore(private val phone: Phone) {
     fun music(on: Boolean) {
         if (on == now.music) return
         if (on) {
+            darkBefore = phone.isDark()
             stop(Why.OTHER) // the rest of a fade first: there may be no song yet
             endWait()
             if (saving != null) save()
@@ -554,6 +568,8 @@ class CabinCore(private val phone: Phone) {
 
     private fun musicOff() {
         now = now.copy(music = false)
+        // It may have led from daylight into the dark, and nobody has lowered the owner's own light meanwhile
+        if (!darkBefore && phone.isDark()) now = now.copy(lit = now.lit.atMost(phone.ceiling()))
         remember(now.settings.copy(musicSync = false))
         phone.music(false)
     }
@@ -562,9 +578,10 @@ class CabinCore(private val phone: Phone) {
     fun musicIs(on: Boolean) {
         if (on == now.music) return
         if (on) {
+            darkBefore = phone.isDark()
             stop(Why.MUSIC)
             endWait()
-        }
+        } else if (!darkBefore && phone.isDark()) now = now.copy(lit = now.lit.atMost(phone.ceiling()))
         now = now.copy(music = on)
         if (now.settings.musicSync != on) remember(now.settings.copy(musicSync = on))
         hold()
@@ -591,6 +608,7 @@ class CabinCore(private val phone: Phone) {
         if (auto == Auto.DRIFT) {
             if (why == Why.LINK_LOST) driftCut = phone.later(DRIFT_BACK_MS) {
                 driftCut = null
+                recall(news = false) // the drive is over, and with it the wandering
                 hold()
             }
             hold() // it held the lights by itself with the phone put away
@@ -666,21 +684,39 @@ class CabinCore(private val phone: Phone) {
         val t = phone.dayTheme()
         val s = now.scene.copy(front = t.front, feet = t.feet, moodId = null)
         now = now.copy(scene = s, lit = s.levels.atMost(phone.ceiling()))
+        byHour = s
         paint(Part.FRONT, now.real.front)
         paint(Part.FEET, now.real.feet)
         heard = MusicLight(s.front.hex, s.feet.hex, 0, 0)
+        onHour()
     }
 
-    /** Dusk may come on the way. Not once someone has chosen for themselves. */
+    @Volatile private var byHour: Scene? = null
+
+    /** The light of the hour as it is in the cabin, for the car's screen, which only knows what was chosen; null if that is what is there. Any thread. */
+    fun hour(): Scene? = now.real.takeIf { byHour == now.scene && !now.music && now.auto == Auto.NONE }
+
+    /** Dusk may come on the way, with the phone put away too. Not once someone has chosen for themselves. */
     private fun watchTheDay() {
-        dayClock?.invoke()
+        endDay()
         dayClock = phone.later(DAY_MS) {
             dayClock = null
             val s = now
-            if (s.link != Link.ON) return@later
-            if (s.settings.timeOfDayTheme && inFront && !s.music && s.auto == Auto.NONE && s.scene.effect == null && s.scene.power && !touchedSinceLinked) theDay()
+            val riding = phone.inCar()
+            if (s.link != Link.ON && !riding) return@later
+            if (s.settings.timeOfDayTheme && (inFront || riding) && !s.music && s.auto == Auto.NONE && s.scene.effect == null && s.scene.power && !touchedSinceLinked) {
+                // The same light still: nothing to open the link for
+                val t = phone.dayTheme()
+                val same = s.scene.front == t.front && s.scene.feet == t.feet && s.lit == s.scene.levels.atMost(phone.ceiling())
+                if (!same || byHour != s.scene) theDay()
+            }
             watchTheDay()
         }
+    }
+
+    private fun endDay() {
+        dayClock?.invoke()
+        dayClock = null
     }
 
     // ----------------------------------------------------------- settings --
@@ -791,7 +827,7 @@ class CabinCore(private val phone: Phone) {
         private const val DRIFT_BACK_MS = 3 * 60_000L
         /** A step of the greeting's fade, and a little (smart/CarArrival). */
         private const val GREETS_MS = 450L
-        /** Without the lights for so long, the next link begins another drive (lights/LightRules, Drive). */
+        /** So long without the lights, it is another drive (lights/LightRules, Drive). */
         private const val DRIVE_MS = 20 * 60_000L
         /** From tapping a colour as one gets in to the lights answering: the car has to be switched on between. */
         private const val SOON_MS = 5 * 60_000L

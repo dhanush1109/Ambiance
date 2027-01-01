@@ -15,7 +15,7 @@ class CabinHands(private val app: Context, private val core: CabinCore) : LightH
     private val state get() = core.state.value
 
     override fun now(): Scene = state.scene
-    override fun lit(part: Part): Int = state.lit.of(part)
+    override fun lit(part: Part): Int = core.lit().of(part)
     override fun power(on: Boolean) = core.power(on)
     override fun colour(part: Part, hex: String) = core.colour(part, hex)
     override fun level(part: Part, level: Int) = core.level(part, level)

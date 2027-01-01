@@ -17,6 +17,7 @@ import com.ambiance.hycross.smart.Sun
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.CopyOnWriteArraySet
 
 /** [CabinCore] on this phone. There is one for as long as the process lives. Main thread only. */
 object Cabin {
@@ -47,6 +48,7 @@ object Cabin {
             MusicSyncBridge.remember(app, Settings.read(Here.read(CabinCore.SETTINGS)).musicSync, MusicSyncBridge.BY_PHONE)
         }
         core.begin()
+        core.onHour = { hourListeners.forEach(Runnable::run) }
         PageStore.of(app).registerOnSharedPreferenceChangeListener(onSaved)
         val lights = LightsLink.Listener { core.onLights(it.state, it.trouble, it.link) }
         LightsLink.addListener(lights)
@@ -67,7 +69,22 @@ object Cabin {
 
     /** How bright the cabin really is, for the car's screen and the steering wheel; null while nobody knows. Any thread. */
     @JvmStatic
-    fun lit(): Levels? = if (begun) core.state.value.lit else null
+    fun lit(): Levels? = if (begun) core.lit() else null
+
+    /** The light of the hour, while the cabin has it: the look of the page's store, as JSON; null if it has what was chosen. Any thread. */
+    @JvmStatic
+    fun hour(): String? = if (!begun) null else core.hour()?.let { s ->
+        "{\"1\":{\"hex\":\"${s.front.hex}\",\"brightness\":${s.front.level}},\"2\":{\"hex\":\"${s.feet.hex}\",\"brightness\":${s.feet.level}}}"
+    }
+
+    private val hourListeners = CopyOnWriteArraySet<Runnable>()
+
+    /** Told when the hour's light has gone to the cabin. */
+    @JvmStatic
+    fun addHourListener(r: Runnable) { hourListeners += r }
+
+    @JvmStatic
+    fun removeHourListener(r: Runnable) { hourListeners -= r }
 
     fun inFront(on: Boolean) {
         if (on) MusicSyncBridge.wake(app) // the access may just have been given in Android's settings
@@ -80,7 +97,8 @@ object Cabin {
         override fun retry() = LightsLink.near()
         override fun newDrive() = LightsLink.newDrive()
         override fun claimWelcome() = LightsLink.claimWelcome()
-        override fun greets() = CarArrival.connectedFor() > 0L && SmartSettings.of(app).start
+        override fun greets() = CarArrival.greets()
+        override fun inCar() = CarArrival.connectedFor() > 0L
         override fun keepPromise() { Habits.greeting(app)?.let { Look.nowShowing(app, it) } }
         override fun read(key: String): String? = PageStore.of(app).getString(key, null)
         override fun write(key: String, value: String) {

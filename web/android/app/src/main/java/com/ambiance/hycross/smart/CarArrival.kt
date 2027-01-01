@@ -96,7 +96,11 @@ object CarArrival {
         greeting = Greeting(app, look).also { it.begin() }
     }
 
+    /** The greeting waits for the lights, and will fade them up. Not if it has given up, or if nobody wants one. Main thread. */
+    fun greets(): Boolean = greeting?.waits == true
+
     private fun left() {
+        greeting?.finish()
         greeting?.end()
         greeting = null
         Daylight.carSays(null)
@@ -106,6 +110,8 @@ object CarArrival {
     private class Greeting(private val app: Context, private var look: Look) : LightsLink.Listener {
         private var over = false
         private var shown = false
+        private var fading = false
+        val waits: Boolean get() = !over && !shown
         private var since = 0L // a screen that sends something after this has the last word
         private val before = chosenNow()
         private var seen: String? = null
@@ -146,6 +152,12 @@ object CarArrival {
             LightsLink.want(app, LightsLink.Who.GREETING, false)
         }
 
+        /** Android Auto comes and goes in its first seconds, without a cable above all: a fade cut by that is not left half way. */
+        fun finish() {
+            if (over || !fading || touched()) return
+            for (b in look.levels(front, rear) + look.effect(app)) send(b)
+        }
+
         private fun touched() = LightsLink.lastHandAt() > since
 
         /** The look in the page's store, as it stands there. */
@@ -167,7 +179,9 @@ object CarArrival {
                 }
             }
             if (!mine) { // the same drive still, or a screen has greeted already
-                if (seen != before || Look.chosen(app)?.power == false) return end()
+                // a look chosen by hand meanwhile; the one promised for this time of the day is none
+                val chosen = Look.chosen(app)?.json
+                if (seen != before && chosen?.optString("by") != "greeting" || chosen?.optBoolean("power", true) == false) return end()
                 LightsLink.want(app, LightsLink.Who.GREETING, false)
                 main.postDelayed(followNight, SCREEN_MS)
                 return
@@ -178,6 +192,7 @@ object CarArrival {
             Look.nowShowing(app, look)
             send(CardiFrames.power(true))
             for (b in look.levels(1, 1) + look.colours()) send(b)
+            fading = true
             step(1)
         }
 
@@ -196,6 +211,7 @@ object CarArrival {
             if (over) return
             if (touched()) return end()
             if (i > STEPS) {
+                fading = false
                 for (b in look.effect(app)) send(b)
                 LightsLink.want(app, LightsLink.Who.GREETING, false) // it closes after a moment; the lights stay
                 main.postDelayed(lookOut, LOOK_MS)

@@ -530,7 +530,7 @@ object LightsLink {
                     waiting?.let { (k, f) -> queue.putBack(k, f) }
                     // Told a moment ago, and nobody has stayed: the engine was started, and the light is to come back all the same
                     if (users.isEmpty() && clock() < lingerUntil) {
-                        for ((k, f) in shown.again()) queue.put(k, f)
+                        for ((k, f) in shown.again().ifEmpty { savedLook() }) queue.put(k, f)
                         errandUntil = clock() + ERRAND_MS
                     }
                     if (!wanted()) return quiet()

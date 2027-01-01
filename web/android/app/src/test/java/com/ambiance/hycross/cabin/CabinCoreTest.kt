@@ -32,6 +32,8 @@ class CabinCoreTest {
         override fun newDrive() = fresh
         override fun claimWelcome() = fresh.also { fresh = false }
         override fun greets() = greeter
+        var car = false
+        override fun inCar() = car
         var promised: String? = null
         override fun keepPromise() { promised?.let { store[CabinCore.CHOSEN] = it } }
         override fun read(key: String) = store[key]
@@ -826,6 +828,73 @@ class CabinCoreTest {
         assertTrue(phone.fresh)
     }
 
+    @Test fun welcomedOutOfSightItIsTheLookPromisedForTheHourToo() {
+        phone.store[CabinCore.CHOSEN] = AMBER
+        phone.promised = SceneJson.write(cobalt, 50)
+        core.begin()
+        phone.greeter = false
+        phone.fresh = true
+        link()
+        assertEquals("cobalt-cruise", now.scene.moodId)
+    }
+
+    @Test fun theMusicThatPlayedFromDayIntoNightGivesBackTheNightsLight() {
+        open()
+        core.music(true)
+        phone.dark = true
+        phone.most = intArrayOf(3, 2)
+        core.music(false)
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+        // and so does a colour over it
+        phone.dark = false
+        core.levels(7, 4)
+        core.music(true)
+        phone.dark = true
+        phone.took()
+        core.colour(Part.ALL, "#0000ff")
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+    }
+
+    @Test fun openedLongAfterTheDriveItShowsTheOwnersLookAndNotWhereItHadWandered() {
+        open()
+        core.drift(true)
+        phone.pass(12_000)
+        core.inFront(false)
+        drop()
+        phone.pass(5 * 60_000L)
+        core.inFront(true)
+        assertEquals("#ff8a3d", now.scene.front.hex)
+    }
+
+    @Test fun openedLongAfterTheDriveTheHourIsOverToo() {
+        theHourWaitsForTheFade()
+        phone.pass(3_000)
+        core.inFront(false)
+        drop()
+        phone.pass(3 * 3_600_000L)
+        core.inFront(true)
+        assertEquals("#ff8a3d", now.scene.front.hex)
+        // but in the car the lights may be lit still, though nobody holds the link
+        phone.car = true
+        phone.fresh = true
+        link(2)
+        phone.pass(3_000)
+        core.inFront(false)
+        drop()
+        phone.pass(3_600_000L)
+        core.inFront(true)
+        assertEquals("#cfe4ff", now.scene.front.hex)
+    }
+
+    @Test fun inTheGreetingsFadeWhatCountsIsWhereItGoes() {
+        phone.most = intArrayOf(5, 3)
+        open()
+        told("<010102>", "<010201>", greeting = true)
+        assertEquals(Levels(5, 3), core.lit())
+        phone.pass(2_000)
+        assertEquals(Levels(2, 1), core.lit())
+    }
+
     @Test fun lightsSwitchedOffLastAreTheGreetingsToLightThoughTheHourIsFollowed() {
         phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true},"version":1}"""
         phone.store[CabinCore.CHOSEN] = OFF
@@ -939,6 +1008,59 @@ class CabinCoreTest {
         core.inFront(false)
         assertEquals("#cfe4ff", now.scene.front.hex)
         assertEquals("<10cfe4ff>", phone.took().last { it.startsWith("<10") })
+    }
+
+    @Test fun theDayGoesOnInTheCarWithThePhonePutAway() {
+        theHourWaitsForTheFade()
+        phone.pass(3_000)
+        phone.car = true
+        core.inFront(false)
+        core.onLights(LightsLink.State.IDLE, null, 1) // nobody holds them any more
+        phone.took()
+        phone.pass(31 * 60_000L)
+        assertEquals("the same light still: nothing to open the link for", emptyList<String>(), phone.took())
+        phone.theme = DayTheme.DUSK
+        phone.most = intArrayOf(5, 3)
+        phone.pass(30 * 60_000L)
+        assertEquals(listOf("<10ff8a3d>", "<010105>", "<09a34fa8>", "<010203>"), phone.took())
+        // until the owner chooses, on whichever screen
+        inTheCar(Scene(true, Light("#00ff00", 7), Light("#00ff00", 4), null, null, 4), 9_000_000)
+        phone.theme = DayTheme.NIGHT
+        phone.took()
+        phone.pass(61 * 60_000L)
+        assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun outOfTheCarTheDayEndsWithTheLink() {
+        theHourWaitsForTheFade()
+        phone.pass(3_000)
+        core.inFront(false)
+        core.onLights(LightsLink.State.IDLE, null, 1)
+        phone.theme = DayTheme.DUSK
+        phone.took()
+        phone.pass(61 * 60_000L)
+        assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun theCarsScreenHearsOfTheLightOfTheHour() {
+        var told = 0
+        core.onHour = { told++ }
+        theHourWaitsForTheFade()
+        assertNull("the fade first", core.hour())
+        phone.pass(3_000)
+        assertEquals(1, told)
+        assertEquals("#cfe4ff", core.hour()!!.front.hex)
+        core.colour(Part.ALL, "#00ff00")
+        assertNull("that is a choice, and every screen knows it", core.hour())
+    }
+
+    @Test fun theHourSwitchesTheLightsOnWithNeitherTheFadeNorTheLastLight() {
+        phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true,"welcomeAnimation":false,"restoreLastState":false},"version":1}"""
+        phone.store[CabinCore.CHOSEN] = AMBER
+        core.begin()
+        phone.fresh = true
+        link()
+        assertEquals(listOf("<0701>", "<10cfe4ff>", "<010107>", "<096f9ecb>", "<010204>"), phone.took())
     }
 
     /** The car's screen knows the owner's look, not the light of the hour: one part touched there, and both are as the screens show. */

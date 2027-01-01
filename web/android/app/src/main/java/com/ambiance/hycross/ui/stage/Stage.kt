@@ -261,7 +261,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
         backdrop.solid = cabin.settings.reduceGlass
         CompositionLocalProvider(LocalBackdrop provides backdrop, LocalSay provides say) {
             Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
-                Rehearsal(picture != null, busy = { dragging || tab != Tab.HOME || painting != null || over != null || voice.open }) { n ->
+                Rehearsal(picture != null, held = { dragging }, busy = { tab != Tab.HOME || painting != null || over != null || voice.open }) { n ->
                     val list = rememberLazyGridState()
                     when (n) {
                         0 -> Moods(cabin, core, catalogue, picture, favourites, remember { PictureClock() }, list, top + PAGE, bottom + 96.dp) {}
@@ -420,12 +420,13 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
  * moment, a hair high and behind the light.
  */
 @Composable
-private fun Rehearsal(ready: Boolean, busy: () -> Boolean, page: @Composable (Int) -> Unit) {
+private fun Rehearsal(ready: Boolean, held: () -> Boolean, busy: () -> Boolean, page: @Composable (Int) -> Unit) {
     var now by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         delay(2_600)
         for (n in 0..1) {
+            while (held()) delay(300) // it would stop under the finger
             if (busy()) return@LaunchedEffect // too late: it is being seen already
             now = n
             delay(350)
