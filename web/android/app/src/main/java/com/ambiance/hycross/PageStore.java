@@ -38,14 +38,13 @@ public final class PageStore {
     }
 
     /**
-     * Whether what {@code key} holds now came from the car screen. Once something else has been saved it is forgotten what the
-     * car wrote: the phone may choose the very same again, and the car has to hear of it.
+     * Whether what {@code key} holds now came from the car screen. Told by the very string, not by what it says (the store keeps
+     * the one it was given): the phone may choose the same again, a moment after something else, and the car has to hear of it.
      */
+    @SuppressWarnings("StringEquality")
     public static synchronized boolean isFromCar(@NonNull Context ctx, @Nullable String key) {
         if (key == null) return false;
         String v = of(ctx).getString(key, null);
-        if (v != null && v.equals(carWrote.get(key))) return true;
-        carWrote.remove(key);
-        return false;
+        return v != null && v == carWrote.get(key);
     }
 }
