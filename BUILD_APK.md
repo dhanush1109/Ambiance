@@ -1,3 +1,7 @@
+> **Version 2 is built with `tools/release.ps1`** and explained in [docs/VERSION-2.md](docs/VERSION-2.md). It is signed with this PC's
+> own debug key, the one the phones have: an APK with any other key cannot be installed over it, and uninstalling loses the
+> looks. What follows is version 1's text, kept for what it says about the tools. Do not follow its part on a signed release.
+
 # Building the Ambiance APK (Windows)
 
 Ambiance is a React app wrapped with Capacitor. The Android build turns it into

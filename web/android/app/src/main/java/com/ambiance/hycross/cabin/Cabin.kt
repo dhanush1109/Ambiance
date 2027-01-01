@@ -48,7 +48,9 @@ object Cabin {
         }
         core.begin()
         PageStore.of(app).registerOnSharedPreferenceChangeListener(onSaved)
-        LightsLink.addListener { core.onLights(it.state, it.trouble, it.link) }
+        val lights = LightsLink.Listener { core.onLights(it.state, it.trouble, it.link) }
+        LightsLink.addListener(lights)
+        lights.onLights(LightsLink.state()) // the music, the car or the greeting may have had them for long
         LightsLink.watch({ who, frame ->
             if (who == LightsLink.Who.MUSIC) {
                 val s = core.state.value.scene

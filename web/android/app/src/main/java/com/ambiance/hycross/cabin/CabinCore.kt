@@ -464,6 +464,8 @@ class CabinCore(private val phone: Phone) {
         } else {
             musicOff()
             hold()
+            // Nothing was ever chosen on this phone: they are on, and a warm light is a better beginning than none
+            if (earlier.isEmpty()) now = now.copy(scene = now.scene.copy(power = true))
             if (now.link == Link.ON) show() else repaint = true
         }
     }

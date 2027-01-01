@@ -19,7 +19,7 @@ param([string]$Apk = "", [string]$Serial = "", [int]$WaitSeconds = 300)
 $ErrorActionPreference = "Stop"
 $pkg = "com.ambiance.hycross"
 $play = "com.android.vending"
-if (-not $Apk) { $Apk = Join-Path $PSScriptRoot "..\Ambiance-music-sync.apk" }
+if (-not $Apk) { $Apk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Ambient Light\Ambiance-2.apk" } # where tools\release.ps1 puts it
 $Apk = (Resolve-Path $Apk).Path
 
 $ids = @((adb devices) | Select-String "\tdevice$" | ForEach-Object { ($_ -split "\t")[0] })

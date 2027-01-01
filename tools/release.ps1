@@ -1,4 +1,4 @@
-# Builds what goes on the phones, and keeps what is needed to read a crash of exactly this build later.
+# Builds what goes on the phones (the page, then the app), and keeps what is needed to read a crash of exactly this build later.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\release.ps1 [-NoBuild]
 #
@@ -11,6 +11,11 @@ $ErrorActionPreference = "Stop"
 $android = Join-Path $PSScriptRoot "..\web\android"
 $out = Join-Path $android "app\build\outputs"
 if (-not $NoBuild) {
+  # the page first: the car's screen, the dash cam and the lists of moods and effects come from it
+  $env:Path = "C:\Program Files\nodejs;$env:Path"
+  Push-Location (Join-Path $PSScriptRoot "..\web")
+  try { cmd /c "npm run android:sync" | Out-Null } finally { Pop-Location }
+  if ($LASTEXITCODE -ne 0) { throw "The page could not be built." }
   $jdk = Get-ChildItem "C:\Program Files\Eclipse Adoptium" -Directory -Filter "jdk-21*" | Select-Object -First 1
   if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
   Push-Location $android

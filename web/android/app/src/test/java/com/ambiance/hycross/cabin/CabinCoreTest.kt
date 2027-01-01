@@ -671,6 +671,21 @@ class CabinCoreTest {
         assertEquals("off is off", listOf("<0700>"), phone.took())
     }
 
+    @Test fun theMusicSwitchedOffDoesNotLeaveANewPhoneInTheDark() {
+        open(chosen = null)
+        core.music(true)
+        core.music(false)
+        assertTrue(now.scene.power)
+        assertEquals(listOf("<0701>", "<10ff8a3d>", "<010105>", "<09ff8a3d>", "<010205>"), phone.took())
+    }
+
+    @Test fun butLightsThatWereSwitchedOffAreOffAgainAfterTheMusic() {
+        open(OFF)
+        core.music(true)
+        core.music(false)
+        assertEquals(listOf("<0700>"), phone.took())
+    }
+
     @Test fun aColourTappedInTheCarDuringTheFadeIsShownWhole() {
         phone.fresh = true
         phone.store[CabinCore.CHOSEN] = AMBER
