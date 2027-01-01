@@ -15,11 +15,17 @@ class Wish private constructor(private val words: Map<String, Word>, private val
 
     class Word(val kind: Kind, val front: String = "", val rear: String = "", val frontLevel: Int = -1, val rearLevel: Int = -1, val zone: Int = 0, val mood: String? = null)
 
-    /** What to do. [look] is a look as the page saves it; [music]: Music Sync takes over. */
-    class Does(val look: JSONObject?, val music: Boolean, val says: String)
+    /**
+     * What to do. [look] is a look as the page saves it; [music]: Music Sync takes over. [most]: no brighter than this for
+     * the two parts, where the wish was not about that: a colour asked for at night is no wish for more light.
+     */
+    class Does(val look: JSONObject?, val music: Boolean, val says: String, val most: IntArray = intArrayOf(9, 9))
 
-    /** Null when none of it was understood: then nothing changes. [now] is the look on the lights, or none. */
-    fun read(text: String, now: JSONObject?): Does? {
+    /**
+     * Null when none of it was understood: then nothing changes. [now] is the look on the lights, or none; [lit] how bright
+     * the two parts really are, if that is known: after dark, light that came by itself is held below what was chosen.
+     */
+    fun read(text: String, now: JSONObject?, lit: IntArray? = null): Does? {
         val found = find(text)
         if (found.isEmpty()) return null
         if (found.any { it.kind == Kind.MUSIC }) return Does(null, true, "Music Sync")
@@ -61,6 +67,8 @@ class Wish private constructor(private val words: Map<String, Word>, private val
                 waiting?.let { put(hex, it.front, ALL) }
             }
         }
+        // "dimmer" counts from what is there
+        if (lit != null && looks.isEmpty() && found.any { it.kind == Kind.UP || it.kind == Kind.DOWN }) for (i in 0..1) level[i] = lit[i]
         for (w in found) when (w.kind) {
             Kind.UP -> for (i in 0..1) level[i] += STEP
             Kind.DOWN -> for (i in 0..1) level[i] -= STEP
@@ -70,7 +78,8 @@ class Wish private constructor(private val words: Map<String, Word>, private val
         }
         // Asked for light: never none of it
         for (i in 0..1) level[i] = level[i].coerceIn(1, 9)
-        return Does(look(hex, level, mode, mood, true), false, text.trim())
+        val bright = looks.isNotEmpty() || found.any { it.kind == Kind.UP || it.kind == Kind.DOWN || it.kind == Kind.MAX || it.kind == Kind.MIN }
+        return Does(look(hex, level, mode, mood, true), false, text.trim(), if (bright || lit == null) intArrayOf(9, 9) else IntArray(2) { lit[it].coerceAtLeast(1) })
     }
 
     private fun put(hex: Array<String>, to: String, zone: Int) {

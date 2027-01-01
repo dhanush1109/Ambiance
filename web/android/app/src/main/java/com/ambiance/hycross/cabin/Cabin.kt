@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 object Cabin {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var app: Context
-    private var begun = false
+    @Volatile private var begun = false
     private val written = HashMap<String, String>()
     private val music = MutableStateFlow<MusicLight?>(null)
 
@@ -65,6 +65,10 @@ object Cabin {
         CarArrival.watch(app)
     }
 
+    /** How bright the cabin really is, for the car's screen and the steering wheel; null while nobody knows. Any thread. */
+    @JvmStatic
+    fun lit(): Levels? = if (begun) core.state.value.lit else null
+
     fun inFront(on: Boolean) {
         if (on) MusicSyncBridge.wake(app) // the access may just have been given in Android's settings
         core.inFront(on)
@@ -74,7 +78,9 @@ object Cabin {
         override fun send(frame: ByteArray) { LightsLink.send(app, LightsLink.Who.PHONE, frame) }
         override fun want(on: Boolean) = LightsLink.want(app, LightsLink.Who.PHONE, on)
         override fun retry() = LightsLink.near()
+        override fun newDrive() = LightsLink.newDrive()
         override fun claimWelcome() = LightsLink.claimWelcome()
+        override fun greets() = CarArrival.connectedFor() > 0L && SmartSettings.of(app).start
         override fun keepPromise() { Habits.greeting(app)?.let { Look.nowShowing(app, it) } }
         override fun read(key: String): String? = PageStore.of(app).getString(key, null)
         override fun write(key: String, value: String) {

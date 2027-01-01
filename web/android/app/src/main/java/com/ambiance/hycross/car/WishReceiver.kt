@@ -6,6 +6,7 @@ import android.content.Intent
 import android.util.Log
 import com.ambiance.hycross.MusicSyncBridge
 import com.ambiance.hycross.PageStore
+import com.ambiance.hycross.cabin.Cabin
 import com.ambiance.hycross.lights.LightsLink
 import com.ambiance.hycross.smart.Look
 import com.ambiance.hycross.voice.Wish
@@ -21,8 +22,10 @@ import org.json.JSONObject
 class WishReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val said = intent.getStringExtra("text").orEmpty()
+        Cabin.begin(ctx)
+        val lit = Cabin.state.value.lit
         val does = try {
-            Wish.of(words(ctx), saved(ctx)).read(said, Look.chosen(ctx)?.json)
+            Wish.of(words(ctx), saved(ctx)).read(said, Look.chosen(ctx)?.json, intArrayOf(lit.front, lit.feet))
         } catch (e: JSONException) {
             Log.w(TAG, "the words could not be read", e)
             null
@@ -44,7 +47,7 @@ class WishReceiver : BroadcastReceiver() {
         if (MusicSyncBridge.isOn(ctx)) MusicSyncBridge.stop(ctx, MusicSyncBridge.BY_CAR)
         CarPrefs.setPower(ctx, look.power)
         PageStore.of(ctx).edit().putString(Look.CHOSEN, o.toString()).apply()
-        for (frame in look.whole(ctx)) LightsLink.send(ctx, LightsLink.Who.CAR, frame)
+        for (frame in look.whole(ctx, does.most[0], does.most[1])) LightsLink.send(ctx, LightsLink.Who.CAR, frame)
     }
 
     private fun words(ctx: Context) = JSONObject(ctx.assets.open("wishes.json").bufferedReader().use { it.readText() })

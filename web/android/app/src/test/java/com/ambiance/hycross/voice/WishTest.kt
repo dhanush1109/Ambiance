@@ -54,6 +54,16 @@ class WishTest {
         assertTrue(read("lights on on car lights")!!.look!!.getBoolean("power"))
     }
 
+    /** After dark the cabin is held below what was chosen: a colour is no wish for more light, and "dimmer" counts from what is there. */
+    @Test fun atNightItStartsFromTheLightThatIsThere() {
+        fun at(s: String) = Wish.of(list, saved).read(s, now, intArrayOf(2, 1))!!
+        assertEquals("the look keeps its own brightness", 4, at("blue").look!!.getJSONObject("zones").getJSONObject("1").getInt("brightness"))
+        assertEquals("but is shown no brighter than it was", listOf(2, 1), at("blue").most.toList())
+        assertEquals(1, at("dimmer").look!!.getJSONObject("zones").getJSONObject("1").getInt("brightness"))
+        assertEquals(4, at("brighter").look!!.getJSONObject("zones").getJSONObject("1").getInt("brightness"))
+        for (s in listOf("brighter", "sunset", "look 1")) assertEquals(s, listOf(9, 9), at(s).most.toList())
+    }
+
     @Test fun musicTakesOver() { assertTrue(read("music")!!.music) }
 
     @Test fun whatIsNotUnderstoodChangesNothing() {

@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.ambiance.hycross.PageStore;
+import com.ambiance.hycross.afterglow.AfterglowThemes;
 import com.ambiance.hycross.lights.LightsLink;
 
 import org.json.JSONArray;
@@ -127,6 +128,18 @@ public class CarPageTest {
         SystemClock.sleep(900);
     }
 
+    /** The theme that the Afterglow on the car's screen is painting. */
+    private String painted() throws Exception {
+        Object o = host;
+        for (String name : new String[] {"afterglow", "painter", "theme"}) {
+            Field f = o.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            o = f.get(o);
+            assertNotNull(name, o);
+        }
+        return String.valueOf(o);
+    }
+
     private void hears(String frame) {
         long end = SystemClock.uptimeMillis() + 6_000;
         while (!told.contains(frame)) {
@@ -171,6 +184,7 @@ public class CarPageTest {
         String saved = PageStore.of(ctx).getString("ambiance.chosen", "");
         assertEquals("the phone's screens hear of it", "cobalt-cruise", new JSONObject(saved).optString("moodId"));
         assertTrue("the page is not painted", look("moods") > 200);
+        assertEquals("and the page can ask how bright the cabin really is", "\"{\\\"1\\\":6,\\\"2\\\":3}\"", page("AmbianceCar.lit()"));
 
         tap("Home");
         told.clear();
@@ -192,6 +206,12 @@ public class CarPageTest {
         onMain(host::showAfterglow);
         assertTrue(host.afterglowShowing());
         assertTrue("Afterglow is not painted", look("afterglow") > 100);
+        // chosen on the phone meanwhile (Music, How Afterglow looks): the car follows at once
+        for (String theme : new String[] {"trip", "music"}) {
+            AfterglowThemes.INSTANCE.choose(ctx, theme);
+            SystemClock.sleep(400);
+            assertEquals(theme, painted());
+        }
         onMain(() -> host.closeAfterglow("the test"));
         tap("Home");
         assertTrue(look("after") > 200);

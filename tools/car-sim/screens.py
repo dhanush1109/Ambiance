@@ -251,7 +251,10 @@ def lights_listen():
     tap('Done'); tap('Effects'); tap_still('Listening')
     tap('Let the lights listen')
     shows('listening', listening=True)
-    tap('Let the lights listen')
+    # off and on again: a whole look, with the "on" among it
+    tap('Home'); tap('Lights'); shows('off', power=False)
+    tap('Lights'); shows('and listening again', power=True, listening=True)
+    tap('Effects'); tap_still('Let the lights listen')
     shows('not any more', listening=False, front='fff4e6')
 
 

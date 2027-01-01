@@ -302,6 +302,10 @@ object LightsLink {
         }
     }
 
+    /** A drive has begun and nobody has welcomed it yet: asked without taking it ([claimWelcome]). */
+    @JvmStatic
+    fun newDrive(): Boolean = synchronized(this) { freshDrive }
+
     /**
      * True once a drive, to whoever asks first: the lights have not been linked for a while, so a
      * welcome is in order. Everyone after that leaves the cabin as it is.
@@ -524,6 +528,11 @@ object LightsLink {
                     found = null
                     plan.reset()
                     waiting?.let { (k, f) -> queue.putBack(k, f) }
+                    // Told a moment ago, and nobody has stayed: the engine was started, and the light is to come back all the same
+                    if (users.isEmpty() && clock() < lingerUntil) {
+                        for ((k, f) in shown.again()) queue.put(k, f)
+                        errandUntil = clock() + ERRAND_MS
+                    }
                     if (!wanted()) return quiet()
                     retryAt = clock() + plan.failed()
                     tell(State.CONNECTING, "Reconnecting to your controller", null)
@@ -611,14 +620,13 @@ object LightsLink {
             h.postDelayed(pumpRun, wait)
             return
         }
-        val next = queue.poll() ?: return
-        val (kind, frame) = next
-        if (micUnknown && (LightRules.isColour(kind) || kind == Kind.MODE)) {
-            micUnknown = false
-            queue.putBack(kind, frame)
-            queue.putFirst(Kind.MIC, CardiFrames.mic(false))
-            return pump()
+        var next = queue.poll() ?: return
+        if (micUnknown && (LightRules.isColour(next.first) || next.first == Kind.MODE)) {
+            // past the queue, which holds one command of a kind: an "on" may be waiting there
+            queue.putBack(next.first, next.second)
+            next = Kind.MIC to CardiFrames.mic(false)
         }
+        val (kind, frame) = next
         if (kind == Kind.MIC) micUnknown = LightRules.on(frame)
         flying = next
         lastSentAt = clock()

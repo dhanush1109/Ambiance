@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.car.app.connection.CarConnection
+import com.ambiance.hycross.cabin.Cabin
 import com.ambiance.hycross.MusicSyncBridge
 import com.ambiance.hycross.afterglow.AfterglowConductor
 import com.ambiance.hycross.afterglow.AfterglowLights
@@ -61,8 +62,10 @@ object CarArrival {
         if (watching) return
         watching = true
         val app = ctx.applicationContext
+        // everything that begins this process comes by here
+        Cabin.begin(app)
         Habits.watch(app)
-        CarSound.start(app) // everything that begins this process comes by here
+        CarSound.start(app)
         try {
             CarConnection(app).type.observeForever { type ->
                 val now = type == CarConnection.CONNECTION_TYPE_PROJECTION
@@ -151,7 +154,9 @@ object CarArrival {
         override fun onLights(now: LightsLink.Now) {
             if (over || shown || now.state != LightsLink.State.READY) return
             shown = true
-            if (touched()) return end() // picked in the car's menus while the lights were not there yet: it is out already
+            // First of all: whoever gets the welcome sends at once, and that is no hand on the lights
+            val mine = LightsLink.claimWelcome()
+            if (mine && touched()) return end() // picked in the car's menus while the lights were not there yet: it is out already
             // Picked on a page meanwhile, which only saves it until the lights answer: that is the look to greet with
             seen = chosenNow()
             if (seen != before) {
@@ -161,8 +166,8 @@ object CarArrival {
                     return end()
                 }
             }
-            if (!LightsLink.claimWelcome()) { // the same drive still, or a screen has greeted already
-                if (Look.chosen(app)?.power == false) return end()
+            if (!mine) { // the same drive still, or a screen has greeted already
+                if (seen != before || Look.chosen(app)?.power == false) return end()
                 LightsLink.want(app, LightsLink.Who.GREETING, false)
                 main.postDelayed(followNight, SCREEN_MS)
                 return

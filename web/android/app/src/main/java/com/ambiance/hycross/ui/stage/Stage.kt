@@ -261,7 +261,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
         backdrop.solid = cabin.settings.reduceGlass
         CompositionLocalProvider(LocalBackdrop provides backdrop, LocalSay provides say) {
             Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
-                Rehearsal(picture != null, busy = { tab != Tab.HOME || painting != null || over != null || voice.open }) { n ->
+                Rehearsal(picture != null, busy = { dragging || tab != Tab.HOME || painting != null || over != null || voice.open }) { n ->
                     val list = rememberLazyGridState()
                     when (n) {
                         0 -> Moods(cabin, core, catalogue, picture, favourites, remember { PictureClock() }, list, top + PAGE, bottom + 96.dp) {}

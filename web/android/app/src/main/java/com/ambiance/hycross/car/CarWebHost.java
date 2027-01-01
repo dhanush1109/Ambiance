@@ -44,6 +44,8 @@ import com.ambiance.hycross.PageStore;
 import com.ambiance.hycross.afterglow.AfterglowConductor;
 import com.ambiance.hycross.afterglow.AfterglowDesigns;
 import com.ambiance.hycross.afterglow.AfterglowLights;
+import com.ambiance.hycross.cabin.Cabin;
+import com.ambiance.hycross.cabin.Levels;
 import com.ambiance.hycross.lights.LightsLink;
 import com.ambiance.hycross.smart.CarArrival;
 import com.ambiance.hycross.smart.Habits;
@@ -593,6 +595,11 @@ final class CarWebHost implements SurfaceCallback {
     private void savedElsewhere(SharedPreferences prefs, String key) {
         if (key == null) return;
         if (AfterglowDesigns.KEY.equals(key)) tellDesign();
+        if (THEME_KEY.equals(key) && !PageStore.isFromCar(car, key)) { // chosen on the phone: an Afterglow showing here follows
+            emit("afterglowTheme", "{\"theme\":" + JSONObject.quote(savedTheme()) + "}");
+            if (afterglow != null) afterglow.theme(savedTheme());
+            changed();
+        }
         if (!PageStore.isFromCar(car, key)) emit("saved", "{\"key\":" + JSONObject.quote(key) + "}");
     }
 
@@ -924,6 +931,13 @@ final class CarWebHost implements SurfaceCallback {
         @JavascriptInterface
         public String lightsState() {
             return lightsJson(LightsLink.state());
+        }
+
+        /** How bright the two parts really are: after dark, less than the page has chosen. Null while nobody knows. */
+        @JavascriptInterface
+        public String lit() {
+            Levels l = Cabin.lit();
+            return l == null ? null : "{\"1\":" + l.getFront() + ",\"2\":" + l.getFeet() + "}";
         }
 
         @JavascriptInterface
