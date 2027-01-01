@@ -141,7 +141,7 @@ html[data-shell='car'] .app-rail .screen {
 }
 
 html[data-shell='car'] .app-link {
-  right: calc(max(8px, var(--sar)) + var(--car-corner, 72px));
+  right: calc(8px + var(--sar) + var(--car-corner, 72px));
 }
 
 /* On a phone the microphone, the status and Settings reach left over the middle of

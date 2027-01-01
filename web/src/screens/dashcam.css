@@ -395,8 +395,7 @@
   display: flex;
   flex-direction: column;
   background: #000;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
   /* The player takes the whole screen: it fades up rather than cutting in, and
      out again, quicker (DashcamScreen.jsx holds it for that long). Two poses, as
      the sheet has: closed while it is still fading up, it turns round. */
