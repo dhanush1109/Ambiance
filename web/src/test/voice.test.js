@@ -9,7 +9,7 @@ import { COLOURS } from '../voice/words'
 
 const ctx = {
   look: { zones: { 1: { hex: '#12e060', brightness: 5 }, 2: { hex: '#1c55ff', brightness: 3 } } },
-  saved: [{ id: 'f1', name: 'Papa ka mood' }, { id: 'f2', name: 'Red' }, { id: 'f3', name: 'Goa trip' }],
+  saved: ['Papa ka mood', 'Red', 'Goa trip'].map((name, i) => ({ id: `f${i + 1}`, name, z1: { hex: `#0A0B${i}0`, brightness: 6 }, z2: { hex: `#0c0d${i}0`, brightness: 3 } })),
 }
 
 const nameOf = (hex) => Object.entries(COLOURS).find(([, v]) => v[0] === hex)?.[0]
@@ -25,6 +25,7 @@ function short(did) {
         case 'music': return d.on ? 'music' : 'nomusic'
         case 'mood': case 'saved': case 'design': case 'theme': return `${d.do}:${d.id}${d.zone && d.zone !== 3 ? `/${d.zone}` : ''}`
         case 'effect': return `effect:${d.family}${d.index}`
+        case 'leave': return `leave:${d.colours.join()}`
         case 'surprise': return `surprise${z === 'all' ? '' : `/${z}`}`
         case 'speed': return `speed${d.by > 0 ? '+' : ''}${d.by}`
         case 'drift': return d.on ? 'drift' : 'nodrift'
@@ -39,7 +40,7 @@ const DOES = {
   'all:blue': ['blue', 'make it blue', 'blue please', 'turn the lights blue', 'change the colour to blue', 'can you make it blue', 'i want blue', 'neela', 'neela kar do', 'neeli light lagao', 'light neeli kar do', 'नीला', 'लाइट नीली कर दो', 'लाइक नीली कर दो', 'लाइट्स को ब्लू कर दो', 'लाइफ को ब्लू कर दो', 'नीला रंग लगाओ', 'make it blew', 'poori cabin neeli kar do', 'पूरी केबिन नीली कर दो', 'everything blue', 'make both blue', 'ekdum neela', 'royal blue', 'गाड़ी के अंदर नीली लाइट', 'surprise me with something blue'],
   'all:red': ['make everything red', 'laal kar do', 'laal light jalao', 'लाल कर दो', 'रेड कर दो'],
   'all:green': ['hara rang karo', 'हरा रंग कर दो', 'go green'],
-  'all:pink': ['gulabi kar do yaar', 'गुलाबी कर दो', 'pink lights', 'hot pink', 'baby pink'],
+  'all:pink': ['gulabi kar do yaar', 'गुलाबी कर दो', 'pink lights', 'hot pink', 'baby pink', 'the light is hot pink'],
   'all:purple': ['baingani kar do', 'बैंगनी कर दो', 'purple please bro'],
   'all:white': ['safed light chalu karo', 'सफेद लाइट जलाओ', 'white light'],
   'all:warmwhite': ['warm white', 'off white'],
@@ -95,8 +96,8 @@ const DOES = {
   '1:rain 2:rain': ['something for the rain', 'rainy mood', 'baarish wala mood', 'बारिश का मूड'],
   '1:diwali 2:diwali': ['diwali', 'diwali lights', 'diwali wala look', 'दिवाली की लाइट'],
   '1:sleep 2:sleep': ['i am sleepy', 'sleep mode', 'neend wala', 'नींद', 'नींद आ रही है', 'neend aa rahi hai', 'मुझे नींद आ रही है'],
-  '1:warm 2:warm': ['warm', 'thand lag rahi hai', 'ठंड लग रही है', 'i am cold'],
-  '1:snow 2:snow': ['garmi lag rahi hai', 'गर्मी लग रही है', 'i am hot'],
+  '1:warm 2:warm': ['warm', 'thand lag rahi hai', 'ठंड लग रही है', 'i am cold', 'it is cold', 'its cold in here', 'its a bit cold', 'its freezing', 'bahut thand hai', 'ठंड है', 'बहुत ठंड हो रही है', 'light thandi hai'],
+  '1:snow 2:snow': ['garmi lag rahi hai', 'गर्मी लग रही है', 'i am hot', 'its hot in here', 'bahut garam hai', 'गर्मी है', 'cold', 'something cold'],
   '1:night 2:night': ['night mode', 'raat wala', 'रात वाला मूड'],
   '1:india 2:india': ['tiranga', 'indian flag', 'तिरंगा लगाओ'],
   '1:read 2:read': ['i cant see anything', 'i dropped something', 'kuch dikhai nahi de raha'],
@@ -113,14 +114,17 @@ const DOES = {
   // ---------------------------------------------------------- effects
   'effect:rgb1': ['rainbow', 'rainbow effect', 'rang birangi lights', 'रंग बिरंगी लाइट', 'indradhanush'],
   'effect:rgb25': ['breathing', 'make it breathe', 'saans'],
-  still: ['stop', 'ruko', 'hold still', 'रुको', 'stop the rainbow', 'don\'t listen', 'effect band karo', 'turn off the animation'],
+  still: ['stop', 'ruko', 'hold still', 'रुको', 'stop the rainbow', 'don\'t listen', 'effect band karo', 'turn off the animation', 'stop listening', 'stand still'],
   'speed+1': ['faster', 'speed up', 'thoda faster', 'तेजी से', 'speed badhao', 'increase the speed'],
   'speed-1': ['slower', 'dheere', 'धीरे', 'speed kam karo', 'स्पीड कम करो'],
-  drift: ['drift', 'start drift'],
-  nodrift: ['no drift please', 'stop the drift'],
-  listen: ['listen', 'use the microphone', 'माइक चालू करो'],
+  drift: ['drift', 'start drift', 'wandering', 'start wandering'],
+  nodrift: ['no drift please', 'stop the drift', 'stop wandering', 'wandering off'],
+  listen: ['listen', 'use the microphone', 'माइक चालू करो', 'listening', 'let the lights listen'],
   // ------------------------------------------------------ and the rest
-  undo: ['go back', 'undo', 'pehle jaisa kar do', 'pehle wala', 'wapas karo', 'पहले जैसा कर दो', 'पहली जैसा कर दो', 'वापस करो', 'put it back', 'party mode off', 'party mode band karo', 'velvet hour off'],
+  undo: ['go back', 'undo', 'pehle jaisa kar do', 'pehle wala', 'wapas karo', 'पहले जैसा कर दो', 'पहली जैसा कर दो', 'वापस करो', 'put it back'],
+  'leave:#ff1fb0,#2b3cff': ['party mode off', 'party mode band karo'],
+  'leave:#a341ff,#2b1e9c': ['velvet hour off'],
+  'leave:#0a0b20,#0c0d20': ['goa trip off'],
   surprise: ['surprise me', 'Surprise me!', 'please surprise me bro', 'suprise me', 'सरप्राइज मी', 'सरप्राइज करो', 'kuch naya karo', 'kuch naya dikhao', 'कुछ नया दिखाओ', 'something new', 'something different please', 'change the colour', 'colour change karo', 'rang badlo', 'रंग बदल दो'],
   'surprise/1': ['surprise me in front'],
   'design:galaxy': ['galaxy design', 'afterglow galaxy', 'गैलेक्सी डिजाइन'],
@@ -135,7 +139,7 @@ const NOTHING = [
   'call my brother about the red car', 'what is the weather today', 'set an alarm for seven', 'navigate to the airport', 'how far is mysore from here',
   'did you see the cricket match last evening', 'mummy ko phone lagao', 'petrol pump kahan hai', 'aaj mausam kaisa hai', 'मम्मी को फोन लगाओ', 'पेट्रोल पंप कहां है', 'आज मौसम कैसा है',
   'okay so then she told him', 'haan bhai bol', 'hmm', '', '   ', 'ek do teen', 'the price of tomatoes went up again', 'order biryani for two',
-  'turn right', 'bhook lag rahi hai', 'pyaas lag rahi hai', 'प्यास लग रही है', 'kaise ho', 'chalo', 'खाना लगा दो', 'make it two colours', 'set the mood for two', 'speed 5 karo', 'my brother has a surprise party tomorrow evening',
+  'i was wondering', 'turn right', 'bhook lag rahi hai', 'pyaas lag rahi hai', 'प्यास लग रही है', 'kaise ho', 'chalo', 'खाना लगा दो', 'make it two colours', 'set the mood for two', 'speed 5 karo', 'my brother has a surprise party tomorrow evening',
 ]
 
 describe('what people say to the lights', () => {
@@ -183,6 +187,11 @@ describe('no and less', () => {
     }
   })
 
+  it('leaves a dark car dark when a look is to end', () => {
+    const dark = { ...ctx, look: { ...ctx.look, power: false } }
+    for (const p of ['party mode off', 'velvet hour off', 'goa trip off']) expect(understand(p, dark).did, p).toEqual([{ do: 'nothing' }])
+  })
+
   it('never flashes', () => {
     for (const p of ['flash', 'strobe lights', 'make it blink red', 'party with flashing', 'फ्लैश करो']) {
       const did = understand(p, ctx).did
@@ -207,7 +216,7 @@ describe('what is said of it', () => {
   })
 
   it('gives a look the owner called "Bright White" before the one that is', () => {
-    expect(short(understand('bright white', { ...ctx, saved: [{ id: 'f9', name: 'Bright White' }] }).did)).toBe('saved:f9')
+    expect(short(understand('bright white', { ...ctx, saved: [{ ...ctx.saved[0], id: 'f9', name: 'Bright White' }] }).did)).toBe('saved:f9')
   })
 })
 

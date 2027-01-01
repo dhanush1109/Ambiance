@@ -3,6 +3,7 @@ import { adopt, choose, lookBefore, lookNow } from '../services/chosenLook'
 import { startDrift } from '../services/cabin'
 import { openAfterglow, startMusicSync, stopMusicSync } from '../services/musicSync'
 import { ambient } from '../engine/ambientEngine'
+import { carJson } from '../services/carShell'
 import { MOODS } from '../data/moods'
 import { useLightStore } from '../state/lightStore'
 import { useSettingsStore } from '../state/settingsStore'
@@ -18,7 +19,14 @@ import { useAfterglowThemeStore } from '../state/afterglowThemeStore'
 
 const clamp = (n) => Math.max(0, Math.min(9, Math.round(n)))
 
-function brightness(d) {
+/** What says how bright the lights are to be, besides a colour that has its own brightness. */
+const SETS_LEVEL = ['bright', 'mood', 'saved', 'look', 'surprise', 'undo', 'leave']
+
+/**
+ * @param {{1?: number, 2?: number}} lit how bright the parts really are, where that is known. After dark, light that came by
+ *   itself is held below the look that was chosen: counted from that, "dimmer" would make it brighter.
+ */
+function brightness(d, lit) {
   // The music has the lights: it is the music's light that is too bright, not a reason to end it
   if (useSettingsStore.getState().musicSync) {
     const { musicLevel, set } = useSettingsStore.getState()
@@ -28,11 +36,40 @@ function brightness(d) {
   const { zones, power } = useLightStore.getState()
   for (const z of d.zone === 3 ? [1, 2] : [d.zone]) {
     // "dimmer" is never "off"
-    const to = d.to ?? Math.max(1, zones[z].brightness + d.by)
+    const to = d.to ?? Math.max(1, (lit[z] ?? zones[z].brightness) + d.by)
     controller.setBrightness(z, clamp(to))
   }
   // "full brightness" in a dark car
   if (!power && (d.by > 0 || d.to > 0)) controller.setPower(true)
+}
+
+/**
+ * The colours wander no more. Where this page does not move them it may be the phone, which goes on with its screen off:
+ * it stands down at a colour from here (cabin/CabinCore.kt, told).
+ */
+function endDrift() {
+  const { power, zones, activeMode } = useLightStore.getState()
+  if (ambient.isRunning()) ambient.stop('user')
+  else if (power && !activeMode && !useSettingsStore.getState().musicSync) {
+    for (const z of [1, 2]) controller.setColor(z, zones[z].hex, { manual: false, show: false })
+  }
+}
+
+/** For lookBefore: whether a look is the one of these two colours, however bright, or still has one of them. */
+function partOf(colours) {
+  const shown = (look) => [look.zones[1].hex, look.zones[2].hex].map((hex) => hex.toLowerCase())
+  const isIt = (look) => shown(look).join() === colours.join()
+  let been = isIt(lookNow()) // from there on, a look that only shares a colour with it is another one
+  return (look) => {
+    const it = isIt(look)
+    been ||= it
+    return it || (!been && shown(look).some((hex) => colours.includes(hex)))
+  }
+}
+
+function goTo(look) {
+  if (!look) throw new Error('There is no earlier look to go back to')
+  show(look)
 }
 
 const ACTIONS = {
@@ -55,20 +92,18 @@ const ACTIONS = {
   listen: () => controller.setListening(),
   music: (d) => (d.on ? startMusicSync() : stopMusicSync()),
   afterglow: () => openAfterglow(),
-  drift: (d) => (d.on ? startDrift() : ambient.stop('user')),
+  drift: (d) => (d.on ? startDrift() : endDrift()),
   still: async () => {
-    ambient.stop('user')
+    endDrift()
     if (useSettingsStore.getState().musicSync) await stopMusicSync()
     else if (useLightStore.getState().activeMode) controller.returnToStatic()
   },
   speed: (d) => controller.setSpeed(useLightStore.getState().speed + d.by),
   design: (d) => useAfterglowDesignStore.getState().setDesign(d.id),
   theme: (d) => useAfterglowThemeStore.getState().setTheme(d.id),
-  undo: () => {
-    const look = lookBefore()
-    if (!look) throw new Error('There is no earlier look to go back to')
-    show(look)
-  },
+  undo: () => goTo(lookBefore()),
+  // after "party mode" and "too bright", one step back is the party again, only brighter
+  leave: (d) => goTo(lookBefore(partOf(d.colours))),
   nothing: () => {},
   help: () => {},
 }
@@ -97,10 +132,13 @@ function surprise(d, draw) {
  */
 export async function act(did, draw = any) {
   const told = []
+  // only the car's screen can ask, and only before this wish has changed it
+  const lit = { ...carJson('lit', null) }
   // a colour for one part must not be repainted by a sheet of others: in the order they were said
   for (const d of did) {
     if (d.do === 'surprise') told.push(surprise(d, draw))
-    else await ACTIONS[d.do]?.(d)
+    else await ACTIONS[d.do]?.(d, lit)
+    if (d.brightness != null || SETS_LEVEL.includes(d.do)) for (const z of [1, 2]) if (d.zone !== 3 - z) delete lit[z]
   }
   return told.join(' · ')
 }

@@ -127,6 +127,93 @@ describe('telling the lights', () => {
     expect(lit(), 'the music has the lights').toBe(false)
   })
 
+  it('leaves a look for good, however much was changed in it since', async () => {
+    const say = (wish) => speak({ 'en-IN': [wish] })
+    const shown = () => [light.getState().zones[1].hex, light.getState().zones[2].hex].join(' ')
+    for (const [look, since] of [
+      ['party mode', []], ['party mode', ['too bright']], ['party mode', ['too bright', 'faster', 'dimmer']],
+      ['party mode', ['front red']], ['party mode', ['front red', 'a bit dimmer']], ['velvet hour', ['front red', 'faster']],
+    ]) {
+      await say('blue')
+      await say(look)
+      for (const wish of since) await say(wish)
+      await say(`${look} off`)
+      expect(sheet(), since.join()).toContain('Back to the look before')
+      expect(shown(), `${look}, ${since}`).toBe('#1c55ff #1c55ff')
+    }
+    // red is in "christmas", too, and is the look before it all the same
+    await say('red')
+    await say('christmas')
+    await say('dimmer')
+    await say('christmas off')
+    expect(shown()).toBe('#ff1a2e #ff1a2e')
+  })
+
+  it('changes nothing when there is no look before the one that is to end', async () => {
+    const party = { power: true, zones: { 1: { hex: '#ff1fb0', brightness: 9 }, 2: { hex: '#2b3cff', brightness: 7 } }, mode: null, moodId: null, speed: 3 }
+    const { adopt, choose, saveNow } = await import('../services/chosenLook')
+    adopt(party)
+    choose()
+    await saveNow()
+    await speak({ 'en-IN': ['too bright'] })
+    await speak({ 'en-IN': ['party mode off'] })
+    expect(sheet()).toContain('There is no earlier look to go back to')
+    expect(light.getState().zones[1]).toEqual({ hex: '#ff1fb0', brightness: 6 })
+  })
+
+  it('tells the lights their colours when told to stop, for it may be the phone that moves them', async () => {
+    await speak({ 'en-IN': ['velvet hour'] })
+    const before = light.getState()
+    for (const wish of ['stop', 'stop wandering']) {
+      await speak({ 'en-IN': [wish] })
+      expect(sheet()).toContain('Still again')
+      expect(native.sent, wish).toEqual(expect.arrayContaining([expect.stringMatching(/^<10[0-9a-f]{6}>$/), expect.stringMatching(/^<09[0-9a-f]{6}>$/)]))
+    }
+    expect(light.getState().zones).toEqual(before.zones)
+    expect(light.getState().activeMoodId).toBe('velvet-hour')
+    // not into the dark, and not over the music
+    await speak({ 'en-IN': ['lights off'] })
+    await speak({ 'en-IN': ['stop'] })
+    expect(native.sent).toEqual([])
+  })
+
+  it('stops its own wandering where it is', async () => {
+    await speak({ 'en-IN': ['blue'] })
+    await speak({ 'en-IN': ['wander'] })
+    await later(9000)
+    const hex = light.getState().zones[1].hex
+    expect(hex).not.toBe('#1c55ff')
+    await speak({ 'en-IN': ['stop wandering'] })
+    await later(9000)
+    expect(native.sent).toEqual([])
+    expect(light.getState().zones[1].hex).toBe(hex)
+  })
+
+  it('counts "dimmer" from how bright the cabin really is, where the car can tell', async () => {
+    const real = { 1: 5, 2: 3 }
+    light.setState({ power: true, zones: { 1: { hex: '#fff4e6', brightness: 9 }, 2: { hex: '#ffe9cc', brightness: 8 }, 3: { hex: '#fff4e6', brightness: 9 } } })
+    window.AmbianceCar = { lit: () => JSON.stringify(real) } // the look is 9 and 8, and after dark the greeting holds it at 5 and 3
+    try {
+      await speak({ 'en-IN': ['dimmer'] })
+      expect(native.sent).toEqual(['<010103>', '<010201>'])
+      Object.assign(real, { 1: 3, 2: 1 })
+      await speak({ 'en-IN': ['front a bit brighter'] })
+      expect(native.sent).toEqual(['<010104>'])
+      // what this very wish has set counts, and not what the car knew before it
+      await speak({ 'en-IN': ['party but not too bright'] })
+      expect(native.sent.filter((f) => f.startsWith('<01'))).toEqual(['<010109>', '<010207>', '<010106>', '<010204>'])
+      // an older app cannot say, or does not know
+      for (const lit of [undefined, () => null, () => 'null']) {
+        light.getState().setZoneBrightness(3, 8)
+        window.AmbianceCar = { lit }
+        await speak({ 'en-IN': ['dimmer'] })
+        expect(native.sent).toEqual(['<010106>', '<010206>'])
+      }
+    } finally {
+      delete window.AmbianceCar
+    }
+  })
+
   it('goes back to the look before', async () => {
     await speak({ 'en-IN': ['blue'] })
     await speak({ 'en-IN': ['something romantic'] })

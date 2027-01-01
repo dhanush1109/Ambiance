@@ -97,7 +97,8 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
             is Action.Afterglow -> hands.afterglow()
             is Action.Design -> hands.design(d.id)
             is Action.Theme -> hands.theme(d.id)
-            is Action.Undo -> if (!hands.goBack()) throw CannotDo("There is no earlier look to go back to")
+            is Action.Undo -> if (!hands.goBack()) throw CannotDo(NO_EARLIER)
+            is Action.Leave -> leave(d)
             is Action.Help, is Action.None -> {}
         }
         return null
@@ -115,10 +116,35 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
         if (!hands.now().power && (d.by > 0 || (d.to ?: 0) > 0)) hands.power(true)
     }
 
+    /**
+     * One step back may still be that look: after "party mode" and "too bright" it is the party, only brighter. So back until
+     * it is behind, and over what was changed in it since. With nothing before it, all is put back as it was.
+     */
+    private fun leave(d: Action.Leave) {
+        // as bright as it really is: with the brightness that was chosen it would flare up after dark
+        val was = hands.now().run { copy(front = front.copy(level = hands.lit(Part.FRONT)), feet = feet.copy(level = hands.lit(Part.FEET))) }
+        var been = d.isIt(was)
+        var moved = false
+        do {
+            if (!hands.goBack()) {
+                if (moved) hands.take(was)
+                throw CannotDo(NO_EARLIER)
+            }
+            moved = true
+            val at = hands.now()
+            val isIt = d.isIt(at)
+            been = been || isIt
+        } while (isIt || !been && d.isIn(at))
+    }
+
     /** A ready-made look, and not the one there is. Not the bright white one either: that is for finding things. */
     private fun surprise(part: Part): String {
         val id = draw(Words.MOODS.keys.filter { it != hands.now().moodId && it != "clear-cabin" })
         hands.mood(id, part)
-        return Words.MOODS.getValue(id)
+        return Words.MOODS.getValue(id).name
+    }
+
+    private companion object {
+        const val NO_EARLIER = "There is no earlier look to go back to"
     }
 }

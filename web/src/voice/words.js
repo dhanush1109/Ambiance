@@ -26,7 +26,7 @@ export const COLOURS = {
   purple: ['#8a2bff', 'purple | violet | baingani | baigani | jamuni | jaamuni | बैंगनी | बैगनी | जामुनी | पर्पल | वायलेट'],
   lavender: ['#a98bff', 'lavender | lilac | लैवेंडर | लवेंडर'],
   magenta: ['#ff1fb0', 'magenta | rani | rani colour | मैजेंटा | रानी'],
-  pink: ['#ff4fa5', 'pink | gulabi | गुलाबी | पिंक | hot pink | baby pink | neon pink'],
+  pink: ['#ff4fa5', 'pink | gulabi | गुलाबी | पिंक | hot pink | is hot pink | its hot pink | baby pink | neon pink'],
   rose: ['#ff6fa5', 'rose | रोज'],
   maroon: ['#a00f28', 'maroon | wine | wine red | maroon colour | मैरून'],
   white: ['#ffffff', 'white | safed | safeda | सफेद | वाइट | व्हाइट | cool white'],
@@ -50,7 +50,7 @@ export const ACTS = {
   max: 'full | maximum | max | full brightness | brightest | poori roshni | puri roshni | फुल | पूरी रोशनी | मैक्सिमम | सबसे तेज | sabse tez | sabse zyada | sabse jyada | सबसे ज्यादा',
   min: 'minimum | lowest | very dim | dimmest | sabse kam | सबसे कम | मिनिमम | bilkul kam | बिल्कुल कम',
   undo: 'undo | go back | back to before | like before | previous | last one | last look | as before | the last one | put it back | change it back | pehle jaisa | pehle jaisi | pahle jaisa | pehle wala | pehle wali | wapas | vapas | wapis | पहले जैसा | पहले जैसी | पहली जैसा | पहले वाला | पहले वाली | वापस | वापिस | अनडू',
-  stop: 'stop | freeze | hold still | still | steady | ruk | ruko | rok | roko | रुको | रुक | रोको | रोक | स्टॉप',
+  stop: 'stop | freeze | hold still | stand still | still | steady | ruk | ruko | rok | roko | रुको | रुक | रोको | रोक | स्टॉप',
   faster: 'faster | fast | speed up | quicker | jaldi | tezi se | तेजी से | जल्दी | फास्ट',
   slower: 'slower | slow | slow down | aaram se | aahista | ahista | dheere | dhire | आराम से | आहिस्ता | धीरे | स्लो',
   help: 'help | what can i say | what can you do | kya bol sakta hun | kya bolun | madad | मदद | हेल्प | क्या बोल सकता हूं | क्या बोलूं',
@@ -66,8 +66,8 @@ export const AMOUNTS = {
 export const THINGS = {
   music: 'music sync | music | song | songs | gaana | gana | gaane | gane | gaano | beat | beats | the beat | rhythm | म्यूजिक | म्यूजिक सिंक | संगीत | गाना | गाने | गने | गानों | बीट | बीट्स | सॉन्ग',
   afterglow: 'afterglow | after glow | lyrics | lyrics screen | आफ्टरग्लो | लिरिक्स | बोल',
-  listen: 'listen | hear | microphone | mic | suno | sunao | सुनो | माइक',
-  drift: 'drift | wander | ड्रिफ्ट',
+  listen: 'listen | listening | hear | microphone | mic | suno | sunao | सुनो | माइक',
+  drift: 'drift | wander | wandering | ड्रिफ्ट',
   brightness: 'brightness | light level | roshni | ब्राइटनेस | रोशनी | चमक',
   lights: 'lights | light | lite | lamps | batti | battiyan | लाइट | लाइट्स | लाइटें | लाइटों | लाइफ | लाइक | बत्ती | बत्तियां',
   theme: 'theme | थीम',
@@ -103,7 +103,7 @@ export const FILLER =
   'a | an | the | anything | any | effect | effects | pattern | animation | raha | rahi | rahe | use | pick | choose | apply | have | but | par | it | its | is | this | that | to | of | in | on the | my | me | i | im | am | we | us | you | can | could | would | will | please | plz | pls | make | set | put | paint | car | cars | gaadi | gadi | गाडी | पेंट | turn | change | switch | give | show | want | need | feel | feels | feeling | like | something | some | kind | sort | for | be | do | go | get | let | lets | now | just | bro | yaar | bhai | hey | ok | okay | ambiance | ambience | colour | color | colours | colors | mood | mode | look | vibe | vibes | lagao | laga | lagado | karo | kar | kardo | karna | karke | do | de | dena | dedo | dijiye | kijiye | chahiye | chaiye | wala | wali | wale | jaisa | jaisi | jaise | sa | si | se | ka | ki | ke | ko | ho | hai | hain | hona | mein | me | main | mai | par | pe | bana | banao | badal | badlo | rakho | rakh | mujhe | kuch | koi | ek | rang | thats | too much | at | by | really | so | bit of | time | tone | and | actually | maybe | i want | i need | one | lights | light | sath | saath | chalao | chala | chalado | follow | play | start | dance | move | sync | match | with | along | एक | कुछ | कोई | मुझे | रंग | कलर | कर | करो | करदो | करना | कीजिए | दो | दे | दीजिए | देना | लगाओ | लगा | लगादो | बनाओ | बना | वाला | वाली | वाले | जैसा | जैसी | जैसे | सा | सी | से | का | की | के | को | हो | है | हैं | में | पर | मूड | मोड | मोद | मॉड | मोर | चाहिए | प्लीज | यार | भाई | बदलो | बदल | रखो | रख | साथ | चलाओ | चला | चलो | अब | ये | यह | वो | इसे | इसको | जी | हां | ओके | माहौल | mahaul | mahol | maahaul | aa | lag | आ | लग | रहा | रही | रहे | both | dono | दोनों | ekdum | bilkul | एकदम | बिल्कुल | hisaab | hisab | हिसाब | bajao | baja | बजाओ | बजा | in here | andar | अंदर | place | chalo | इफेक्ट | एनिमेशन'
 
 /** One letter from a word here, and never taken for it: "turn right" is not "bright", nor is "bhook" "bhoot". */
-export const OTHER = 'right | later | ready | clean | class | store | story | train | driver | heart | kaise | paise | ghanta | aadmi | bhagwan | bhool | bhook | bhookh | pyaas | pyas | खाना | बोलो | बुरा | सुंदर | घंटा | भगवान | होगी | सपना | प्यास'
+export const OTHER = 'right | later | ready | wondering | clean | class | store | story | train | driver | heart | kaise | paise | ghanta | aadmi | bhagwan | bhool | bhook | bhookh | pyaas | pyas | खाना | बोलो | बुरा | सुंदर | घंटा | भगवान | होगी | सपना | प्यास'
 
 /**
  * Ideas: what a word looks like as light. [front, handles and feet, brightness front, brightness
@@ -116,9 +116,9 @@ export const IDEAS = {
   forest: ['#2fd573', '#0b6b3a', 5, 3, 'forest | jungle | trees | nature | garden | leaves | जंगल | पेड़ | बगीचा | नेचर'],
   rain: ['#4f86c6', '#1f3f7a', 4, 2, 'rain | rainy | monsoon | baarish | barish | barsaat | बारिश | बरसात | मानसून | रेन'],
   storm: ['#5a4bff', '#141a6b', 6, 2, 'storm | thunder | toofan | तूफान'],
-  snow: ['#dff1ff', '#6fb4ff', 7, 4, 'snow | ice | icy | winter | cold | thanda | thandi | barf | sardi | बर्फ | ठंडा | ठंडी | सर्दी | cool | कूल | too warm | too hot | i am hot | im hot | feeling hot | garmi lag rahi hai | bahut garmi hai | गर्मी लग रही है | बहुत गर्मी है'],
+  snow: ['#dff1ff', '#6fb4ff', 7, 4, 'snow | ice | icy | winter | cold | thanda | thandi | barf | sardi | बर्फ | ठंडा | ठंडी | सर्दी | cool | कूल | too warm | too hot | i am hot | im hot | feeling hot | garmi lag rahi hai | bahut garmi hai | गर्मी लग रही है | बहुत गर्मी है | is hot | its hot | is so hot | its so hot | is very hot | its very hot | is really hot | its really hot | is a bit hot | its a bit hot | is a little hot | its a little hot | hot in here | garmi hai | garam hai | garmi ho rahi hai | गर्मी है | गरम है | गर्मी हो रही है'],
   fire: ['#ff4a0f', '#c21807', 7, 5, 'fire | flame | bonfire | campfire | hot | aag | garam | आग | गरम | फायर'],
-  warm: ['#ff9a4a', '#b5471a', 5, 3, 'warm | cosy | cozy | homely | sukoon wali garmi | वार्म | too cold | i am cold | im cold | feeling cold | thand lag rahi hai | sardi lag rahi hai | ठंड लग रही है | सर्दी लग रही है'],
+  warm: ['#ff9a4a', '#b5471a', 5, 3, 'warm | cosy | cozy | homely | sukoon wali garmi | वार्म | too cold | i am cold | im cold | feeling cold | thand lag rahi hai | sardi lag rahi hai | ठंड लग रही है | सर्दी लग रही है | is cold | its cold | is so cold | its so cold | is very cold | its very cold | is really cold | its really cold | is a bit cold | its a bit cold | is a little cold | its a little cold | cold in here | is freezing | its freezing | thand hai | thanda hai | thandi hai | sardi hai | thand ho rahi hai | ठंड है | ठंडा है | ठंडी है | सर्दी है | ठंड हो रही है'],
   candle: ['#ffa040', '#7a3410', 3, 1, 'candle | candlelight | lamp | diya | diye | deepak | दीया | दिया जलाओ | दीये | दीपक | मोमबत्ती | mombatti'],
   romantic: ['#ff3f7f', '#7a1250', 4, 2, 'romantic | romance | love | date | date night | pyaar | pyar | ishq | rumani | रोमांटिक | रोमेंटिक | प्यार | इश्क | रूमानी | anniversary | valentine'],
   party: ['#ff1fb0', '#2b3cff', 9, 7, 'party | dance floor | club | disco | dj | celebration | jashn | dhamaal | masti | पार्टी | डिस्को | क्लब | जश्न | धमाल | मस्ती'],

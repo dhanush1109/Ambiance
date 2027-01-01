@@ -19,6 +19,7 @@ import { fireEvent } from '@testing-library/dom'
 import LaunchOverlay from '../components/LaunchOverlay'
 import { useSettingsStore } from '../state/settingsStore'
 import { useLaunchStore } from '../state/launchStore'
+import { useUiStore } from '../state/uiStore'
 
 const src = (p) => readFileSync(path.resolve(process.cwd(), `src/${p}`), 'utf8')
 const css = () => src('components/LaunchOverlay.css')
@@ -82,6 +83,7 @@ const q = (c, sel) => c.querySelector(sel)
 beforeEach(() => {
   useSettingsStore.setState({ reduceMotion: false })
   useLaunchStore.setState({ gate: 'open' })
+  useUiStore.setState({ tab: 'home', openedFor: null })
   setReducedMotionMedia(false)
   setHidden(false)
 })
@@ -470,6 +472,47 @@ describe('the gate into the car tracer', () => {
     useSettingsStore.setState({ reduceMotion: true })
     render(<LaunchOverlay />)
     expect(useLaunchStore.getState().gate).toBe('open')
+  })
+})
+
+describe('opened for one thing, such as the dash cam', () => {
+  afterEach(() => { delete window.ambianceTab })
+
+  it('shows that at once, with no film', () => {
+    window.ambianceTab = 'dashcam'
+    const { container } = render(<LaunchOverlay />)
+    expect(q(container, '.launch')).toBeNull()
+    expect(useLaunchStore.getState().gate).toBe('open')
+  })
+
+  it('never begins the film when that is told a moment after the page is there', async () => {
+    vi.useFakeTimers()
+    const play = vi.fn(() => Promise.resolve())
+    stubMediaElement({ play })
+    const { container } = render(<LaunchOverlay />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(60) })
+    act(() => { useUiStore.setState({ tab: 'dashcam', openedFor: 'dashcam' }) })
+    expect(q(container, '.launch').className).toMatch(/is-leaving/)
+    await act(async () => { await vi.advanceTimersByTimeAsync(EXIT_MS + 20) })
+    expect(q(container, '.launch')).toBeNull()
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('cuts the film short when it is told late', () => {
+    vi.useFakeTimers()
+    stubMediaElement()
+    const { container } = render(<LaunchOverlay />)
+    act(() => { vi.advanceTimersByTime(HOLD_MS + 1000) })
+    act(() => { useUiStore.setState({ tab: 'dashcam', openedFor: 'dashcam' }) })
+    act(() => { vi.advanceTimersByTime(EXIT_MS + 20) })
+    expect(q(container, '.launch')).toBeNull()
+  })
+
+  it('still plays when the page opens by itself', () => {
+    stubMediaElement()
+    const { container } = render(<LaunchOverlay />)
+    act(() => { useUiStore.setState({ tab: 'dashcam' }) })
+    expect(q(container, '.launch').className).not.toMatch(/is-leaving/)
   })
 })
 

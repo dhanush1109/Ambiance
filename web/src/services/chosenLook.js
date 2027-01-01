@@ -52,12 +52,17 @@ export function saveNow() {
   return writeJson(CHOSEN_KEY, look)
 }
 
-/** The look before the last one, and forget the last; null when there is none. */
-export function lookBefore() {
+/**
+ * The look before the last one, and forget the last; null when there is none, and then nothing is forgotten.
+ * @param {(look: object) => boolean} [past] go further back over such looks; asked from the newest on
+ */
+export function lookBefore(past = () => false) {
   if (timer) saveNow()
-  if (earlier.length < 2) return null
-  earlier.pop()
-  return earlier.at(-1)
+  let at = earlier.length - 2
+  while (at >= 0 && past(earlier[at])) at -= 1
+  if (at < 0) return null
+  earlier.length = at + 1
+  return earlier[at]
 }
 
 function valid(look) {

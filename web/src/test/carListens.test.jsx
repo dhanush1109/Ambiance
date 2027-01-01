@@ -84,6 +84,22 @@ describe('listening as Ambiance opens in the car', () => {
     expect(car.listened).toEqual([])
   })
 
+  it('dims from how bright the cabin really is, and lets the phone hear "stop"', async () => {
+    await start({ opened: false, answers: [['dimmer'], ['lights on'], ['stop']] })
+    car.lit = () => '{"1":5,"2":3}'
+    const wish = async () => {
+      car.sent.length = 0
+      car.opened = true
+      await emit('opened')
+      await later(4000)
+    }
+    await wish()
+    expect(car.sent).toEqual(['<010103>', '<010201>'])
+    await wish()
+    await wish()
+    expect(car.sent).toEqual([expect.stringMatching(/^<10[0-9a-f]{6}>$/), expect.stringMatching(/^<09[0-9a-f]{6}>$/)])
+  })
+
   it('listens again each time it is opened', async () => {
     await start({ opened: false, answers: ['nothing', ['red']] })
     await later(3000)

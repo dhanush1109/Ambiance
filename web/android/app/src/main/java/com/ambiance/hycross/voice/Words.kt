@@ -28,6 +28,9 @@ internal object Words {
 
     class Effect(val family: String, val index: Int, val words: String)
 
+    /** A ready-made look: its name, and the colours of the front and of the feet. */
+    data class Mood(val name: String, val front: String, val feet: String)
+
     val COLOURS = mapOf(
         "red" to Colour("#ff1a2e", "red | rad | crimson | scarlet | लाल | रेड | रैड | laal | lal"),
         "orange" to Colour("#ff5a0a", "orange | नारंगी | ऑरेंज | संतरी | naarangi | narangi | santri"),
@@ -46,7 +49,7 @@ internal object Words {
         "purple" to Colour("#8a2bff", "purple | violet | baingani | baigani | jamuni | jaamuni | बैंगनी | बैगनी | जामुनी | पर्पल | वायलेट"),
         "lavender" to Colour("#a98bff", "lavender | lilac | लैवेंडर | लवेंडर"),
         "magenta" to Colour("#ff1fb0", "magenta | rani | rani colour | मैजेंटा | रानी"),
-        "pink" to Colour("#ff4fa5", "pink | gulabi | गुलाबी | पिंक | hot pink | baby pink | neon pink"),
+        "pink" to Colour("#ff4fa5", "pink | gulabi | गुलाबी | पिंक | hot pink | is hot pink | its hot pink | baby pink | neon pink"),
         "rose" to Colour("#ff6fa5", "rose | रोज"),
         "maroon" to Colour("#a00f28", "maroon | wine | wine red | maroon colour | मैरून"),
         "white" to Colour("#ffffff", "white | safed | safeda | सफेद | वाइट | व्हाइट | cool white"),
@@ -68,7 +71,7 @@ internal object Words {
         Verb.MAX to "full | maximum | max | full brightness | brightest | poori roshni | puri roshni | फुल | पूरी रोशनी | मैक्सिमम | सबसे तेज | sabse tez | sabse zyada | sabse jyada | सबसे ज्यादा",
         Verb.MIN to "minimum | lowest | very dim | dimmest | sabse kam | सबसे कम | मिनिमम | bilkul kam | बिल्कुल कम",
         Verb.UNDO to "undo | go back | back to before | like before | previous | last one | last look | as before | the last one | put it back | change it back | pehle jaisa | pehle jaisi | pahle jaisa | pehle wala | pehle wali | wapas | vapas | wapis | पहले जैसा | पहले जैसी | पहली जैसा | पहले वाला | पहले वाली | वापस | वापिस | अनडू",
-        Verb.STOP to "stop | freeze | hold still | still | steady | ruk | ruko | rok | roko | रुको | रुक | रोको | रोक | स्टॉप",
+        Verb.STOP to "stop | freeze | hold still | stand still | still | steady | ruk | ruko | rok | roko | रुको | रुक | रोको | रोक | स्टॉप",
         Verb.FASTER to "faster | fast | speed up | quicker | jaldi | tezi se | तेजी से | जल्दी | फास्ट",
         Verb.SLOWER to "slower | slow | slow down | aaram se | aahista | ahista | dheere | dhire | आराम से | आहिस्ता | धीरे | स्लो",
         Verb.HELP to "help | what can i say | what can you do | kya bol sakta hun | kya bolun | madad | मदद | हेल्प | क्या बोल सकता हूं | क्या बोलूं",
@@ -83,8 +86,8 @@ internal object Words {
     val THINGS = mapOf(
         Thing.MUSIC to "music sync | music | song | songs | gaana | gana | gaane | gane | gaano | beat | beats | the beat | rhythm | म्यूजिक | म्यूजिक सिंक | संगीत | गाना | गाने | गने | गानों | बीट | बीट्स | सॉन्ग",
         Thing.AFTERGLOW to "afterglow | after glow | lyrics | lyrics screen | आफ्टरग्लो | लिरिक्स | बोल",
-        Thing.LISTEN to "listen | hear | microphone | mic | suno | sunao | सुनो | माइक",
-        Thing.DRIFT to "drift | wander | ड्रिफ्ट",
+        Thing.LISTEN to "listen | listening | hear | microphone | mic | suno | sunao | सुनो | माइक",
+        Thing.DRIFT to "drift | wander | wandering | ड्रिफ्ट",
         Thing.BRIGHTNESS to "brightness | light level | roshni | ब्राइटनेस | रोशनी | चमक",
         Thing.LIGHTS to "lights | light | lite | lamps | batti | battiyan | लाइट | लाइट्स | लाइटें | लाइटों | लाइफ | लाइक | बत्ती | बत्तियां",
         Thing.THEME to "theme | थीम",
@@ -120,7 +123,7 @@ internal object Words {
         "a | an | the | anything | any | effect | effects | pattern | animation | raha | rahi | rahe | use | pick | choose | apply | have | but | par | it | its | is | this | that | to | of | in | on the | my | me | i | im | am | we | us | you | can | could | would | will | please | plz | pls | make | set | put | paint | car | cars | gaadi | gadi | गाडी | पेंट | turn | change | switch | give | show | want | need | feel | feels | feeling | like | something | some | kind | sort | for | be | do | go | get | let | lets | now | just | bro | yaar | bhai | hey | ok | okay | ambiance | ambience | colour | color | colours | colors | mood | mode | look | vibe | vibes | lagao | laga | lagado | karo | kar | kardo | karna | karke | do | de | dena | dedo | dijiye | kijiye | chahiye | chaiye | wala | wali | wale | jaisa | jaisi | jaise | sa | si | se | ka | ki | ke | ko | ho | hai | hain | hona | mein | me | main | mai | par | pe | bana | banao | badal | badlo | rakho | rakh | mujhe | kuch | koi | ek | rang | thats | too much | at | by | really | so | bit of | time | tone | and | actually | maybe | i want | i need | one | lights | light | sath | saath | chalao | chala | chalado | follow | play | start | dance | move | sync | match | with | along | एक | कुछ | कोई | मुझे | रंग | कलर | कर | करो | करदो | करना | कीजिए | दो | दे | दीजिए | देना | लगाओ | लगा | लगादो | बनाओ | बना | वाला | वाली | वाले | जैसा | जैसी | जैसे | सा | सी | से | का | की | के | को | हो | है | हैं | में | पर | मूड | मोड | मोद | मॉड | मोर | चाहिए | प्लीज | यार | भाई | बदलो | बदल | रखो | रख | साथ | चलाओ | चला | चलो | अब | ये | यह | वो | इसे | इसको | जी | हां | ओके | माहौल | mahaul | mahol | maahaul | aa | lag | आ | लग | रहा | रही | रहे | both | dono | दोनों | ekdum | bilkul | एकदम | बिल्कुल | hisaab | hisab | हिसाब | bajao | baja | बजाओ | बजा | in here | andar | अंदर | place | chalo | इफेक्ट | एनिमेशन"
 
     /** One letter from a word here, and never taken for it: "turn right" is not "bright", nor is "bhook" "bhoot". */
-    const val OTHER = "right | later | ready | clean | class | store | story | train | driver | heart | kaise | paise | ghanta | aadmi | bhagwan | bhool | bhook | bhookh | pyaas | pyas | खाना | बोलो | बुरा | सुंदर | घंटा | भगवान | होगी | सपना | प्यास"
+    const val OTHER = "right | later | ready | wondering | clean | class | store | story | train | driver | heart | kaise | paise | ghanta | aadmi | bhagwan | bhool | bhook | bhookh | pyaas | pyas | खाना | बोलो | बुरा | सुंदर | घंटा | भगवान | होगी | सपना | प्यास"
 
     /** Two ideas in one wish light the two parts ("sunset by the sea"). */
     val IDEAS = mapOf(
@@ -130,9 +133,9 @@ internal object Words {
         "forest" to Idea("#2fd573", "#0b6b3a", 5, 3, "forest | jungle | trees | nature | garden | leaves | जंगल | पेड़ | बगीचा | नेचर"),
         "rain" to Idea("#4f86c6", "#1f3f7a", 4, 2, "rain | rainy | monsoon | baarish | barish | barsaat | बारिश | बरसात | मानसून | रेन"),
         "storm" to Idea("#5a4bff", "#141a6b", 6, 2, "storm | thunder | toofan | तूफान"),
-        "snow" to Idea("#dff1ff", "#6fb4ff", 7, 4, "snow | ice | icy | winter | cold | thanda | thandi | barf | sardi | बर्फ | ठंडा | ठंडी | सर्दी | cool | कूल | too warm | too hot | i am hot | im hot | feeling hot | garmi lag rahi hai | bahut garmi hai | गर्मी लग रही है | बहुत गर्मी है"),
+        "snow" to Idea("#dff1ff", "#6fb4ff", 7, 4, "snow | ice | icy | winter | cold | thanda | thandi | barf | sardi | बर्फ | ठंडा | ठंडी | सर्दी | cool | कूल | too warm | too hot | i am hot | im hot | feeling hot | garmi lag rahi hai | bahut garmi hai | गर्मी लग रही है | बहुत गर्मी है | is hot | its hot | is so hot | its so hot | is very hot | its very hot | is really hot | its really hot | is a bit hot | its a bit hot | is a little hot | its a little hot | hot in here | garmi hai | garam hai | garmi ho rahi hai | गर्मी है | गरम है | गर्मी हो रही है"),
         "fire" to Idea("#ff4a0f", "#c21807", 7, 5, "fire | flame | bonfire | campfire | hot | aag | garam | आग | गरम | फायर"),
-        "warm" to Idea("#ff9a4a", "#b5471a", 5, 3, "warm | cosy | cozy | homely | sukoon wali garmi | वार्म | too cold | i am cold | im cold | feeling cold | thand lag rahi hai | sardi lag rahi hai | ठंड लग रही है | सर्दी लग रही है"),
+        "warm" to Idea("#ff9a4a", "#b5471a", 5, 3, "warm | cosy | cozy | homely | sukoon wali garmi | वार्म | too cold | i am cold | im cold | feeling cold | thand lag rahi hai | sardi lag rahi hai | ठंड लग रही है | सर्दी लग रही है | is cold | its cold | is so cold | its so cold | is very cold | its very cold | is really cold | its really cold | is a bit cold | its a bit cold | is a little cold | its a little cold | cold in here | is freezing | its freezing | thand hai | thanda hai | thandi hai | sardi hai | thand ho rahi hai | ठंड है | ठंडा है | ठंडी है | सर्दी है | ठंड हो रही है"),
         "candle" to Idea("#ffa040", "#7a3410", 3, 1, "candle | candlelight | lamp | diya | diye | deepak | दीया | दिया जलाओ | दीये | दीपक | मोमबत्ती | mombatti"),
         "romantic" to Idea("#ff3f7f", "#7a1250", 4, 2, "romantic | romance | love | date | date night | pyaar | pyar | ishq | rumani | रोमांटिक | रोमेंटिक | प्यार | इश्क | रूमानी | anniversary | valentine"),
         "party" to Idea("#ff1fb0", "#2b3cff", 9, 7, "party | dance floor | club | disco | dj | celebration | jashn | dhamaal | masti | पार्टी | डिस्को | क्लब | जश्न | धमाल | मस्ती"),
@@ -188,21 +191,21 @@ internal object Words {
     /** Names the ready-made looks had before, and still answer to. */
     val LOOKS = mapOf("clear-cabin" to "clear cabin")
 
-    /** The ready-made looks, id to name (web/src/data/moods.js). */
+    /** The ready-made looks, by id (web/src/data/moods.js). */
     val MOODS = mapOf(
-        "ember-drift" to "Ember Drift",
-        "copper-lounge" to "Copper Lounge",
-        "nocturne-gold" to "Nocturne Gold",
-        "kinetic-red" to "Kinetic Red",
-        "blush-drive" to "Blush Drive",
-        "velvet-hour" to "Velvet Hour",
-        "aurora-split" to "Aurora Split",
-        "cobalt-cruise" to "Cobalt Cruise",
-        "arctic-rail" to "Arctic Rail",
-        "teal-tide" to "Teal Tide",
-        "verdant-calm" to "Verdant Calm",
-        "ash-rose" to "Ash Rose",
-        "clear-cabin" to "Bright White",
-        "midnight-ink" to "Midnight Ink",
+        "ember-drift" to Mood("Ember Drift", "#ff8a3d", "#c22f06"),
+        "copper-lounge" to Mood("Copper Lounge", "#ffb64a", "#a8480a"),
+        "nocturne-gold" to Mood("Nocturne Gold", "#d8b34a", "#7a4a0f"),
+        "kinetic-red" to Mood("Kinetic Red", "#ff2436", "#ff5a0a"),
+        "blush-drive" to Mood("Blush Drive", "#ff6fa5", "#7a1250"),
+        "velvet-hour" to Mood("Velvet Hour", "#a341ff", "#2b1e9c"),
+        "aurora-split" to Mood("Aurora Split", "#4ff0c0", "#7a2bff"),
+        "cobalt-cruise" to Mood("Cobalt Cruise", "#2e6bff", "#0b2b8a"),
+        "arctic-rail" to Mood("Arctic Rail", "#9fe4ff", "#0e5a9c"),
+        "teal-tide" to Mood("Teal Tide", "#16d9c4", "#06537a"),
+        "verdant-calm" to Mood("Verdant Calm", "#63e6a4", "#0d7a4f"),
+        "ash-rose" to Mood("Ash Rose", "#e8b9a6", "#8c5568"),
+        "clear-cabin" to Mood("Bright White", "#fff4e6", "#ffe9cc"),
+        "midnight-ink" to Mood("Midnight Ink", "#1e40a8", "#2a1466"),
     )
 }
