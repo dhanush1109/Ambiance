@@ -213,6 +213,22 @@ public class CarPageTest {
             for (int i = 0; i < 40 && !theme.equals(painted()); i++) SystemClock.sleep(75);
             assertEquals(theme, painted());
         }
+        // several in a row, and none of them comes back: the page used to save each once more, some after the next
+        for (String theme : new String[] {"trip", "speed", "mix", "music"}) {
+            AfterglowThemes.INSTANCE.choose(ctx, theme);
+            SystemClock.sleep(15);
+        }
+        SystemClock.sleep(900);
+        assertEquals("music", painted());
+        // the car's own choice, then another on the phone, then the car's again
+        page("AmbianceCar.prefsSet('ambiance.afterglowTheme', JSON.stringify({state:{theme:'trip'},version:1}))");
+        SystemClock.sleep(300);
+        for (String theme : new String[] {"music", "trip"}) {
+            AfterglowThemes.INSTANCE.choose(ctx, theme);
+            for (int i = 0; i < 40 && !theme.equals(painted()); i++) SystemClock.sleep(75);
+            assertEquals(theme, painted());
+        }
+        AfterglowThemes.INSTANCE.choose(ctx, "music");
         onMain(() -> host.closeAfterglow("the test"));
         tap("Home");
         assertTrue(look("after") > 200);

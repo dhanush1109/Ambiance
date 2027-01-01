@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { storage } from '../services/storage'
+import { storage, withoutSaving } from '../services/storage'
 import { carCall, onCarEvent } from '../services/carShell'
 
 /**
@@ -44,6 +44,6 @@ export const useAfterglowThemeStore = create()(
 onCarEvent('afterglowTheme', (data) => {
   const id = data && data.theme
   if (IDS.has(id) && useAfterglowThemeStore.getState().theme !== id) {
-    useAfterglowThemeStore.setState({ theme: id })
+    withoutSaving('ambiance.afterglowTheme', () => useAfterglowThemeStore.setState({ theme: id }))
   }
 })

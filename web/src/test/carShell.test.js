@@ -161,6 +161,33 @@ describe('the car screen', () => {
     expect(shows()).toEqual(['#cfe4ff', 7, '#6f9ecb', 4])
   })
 
+  it('shows what the phone has chosen without saving it once more, which brought back the choice before the last', async () => {
+    const soon = () => new Promise((r) => setTimeout(r, 20))
+    const { useAfterglowThemeStore } = await import('../state/afterglowThemeStore')
+    const { useAfterglowDesignStore } = await import('../state/afterglowDesignStore')
+    const { useSettingsStore } = await import('../state/settingsStore')
+    await import('../services/sharedStores')
+    await soon()
+    const wrote = vi.spyOn(car, 'prefsSet')
+
+    emit('afterglowTheme', { theme: 'trip' })
+    emit('afterglowDesign', { design: 'waves' })
+    car.prefs.set('ambiance.settings', JSON.stringify({ state: { nightLevel: { 1: 7, 2: 3 } }, version: 1 }))
+    emit('saved', { key: 'ambiance.settings' })
+    await soon()
+    expect(useAfterglowThemeStore.getState().theme).toBe('trip')
+    expect(useAfterglowDesignStore.getState().design).toBe('waves')
+    expect(useSettingsStore.getState().nightLevel).toEqual({ 1: 7, 2: 3 })
+    expect(wrote).not.toHaveBeenCalled()
+
+    // what is chosen here is saved as ever
+    useAfterglowThemeStore.getState().setTheme('speed')
+    useAfterglowDesignStore.getState().setDesign('glow')
+    useSettingsStore.getState().set('haptics', false)
+    await soon()
+    expect(wrote.mock.calls.map((c) => c[0]).sort()).toEqual(['ambiance.afterglowDesign', 'ambiance.afterglowTheme', 'ambiance.settings'])
+  })
+
   describe('with the light of the hour in the cabin', () => {
     const DAY = { 1: { hex: '#cfe4ff', brightness: 7 }, 2: { hex: '#6f9ecb', brightness: 4 } }
     const AMBER = { power: true, zones: { 1: { hex: '#ff8a3d', brightness: 9 }, 2: { hex: '#c22f06', brightness: 9 } }, mode: null, moodId: null, speed: 3, at: 5 }

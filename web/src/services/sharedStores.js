@@ -1,5 +1,5 @@
 import { onSaved } from './savedElsewhere'
-import { readJson } from './storage'
+import { readJson, withoutSaving } from './storage'
 import { useSettingsStore } from '../state/settingsStore'
 import { useFavoritesStore } from '../state/favoritesStore'
 
@@ -20,5 +20,5 @@ onSaved('ambiance.settings', async () => {
     // some are objects (nightLevel), and those just read are never the same one
     if (JSON.stringify(now[key]) !== JSON.stringify(value)) news[key] = value
   }
-  if (Object.keys(news).length) useSettingsStore.setState(news)
+  if (Object.keys(news).length) withoutSaving('ambiance.settings', () => useSettingsStore.setState(news))
 })

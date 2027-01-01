@@ -111,6 +111,20 @@ const HOLD_MS = 100
 let held = null // { box, value } not written yet
 let holdTimer = null
 
+/**
+ * Something chosen elsewhere (on the phone, by the car's buttons) and saved there already is only to be shown here. Saved once
+ * more from here, it could arrive after the next choice made there, and take it back.
+ */
+let shownOnly = null
+export function withoutSaving(key, change) {
+  shownOnly = key
+  try {
+    change()
+  } finally {
+    shownOnly = null
+  }
+}
+
 async function write(box, key, value) {
   if (box) {
     try {
@@ -157,6 +171,7 @@ export const storage = {
   },
 
   async setItem(key, value) {
+    if (key === shownOnly) return
     const box = await preferences()
     // A browser's own storage, and the car screen's, answer on the spot
     if (key !== HELD_KEY || !box?.phone) return write(box, key, String(value))

@@ -27,7 +27,7 @@ public final class PageStore {
     }
 
     /** The page on the car screen saves something. */
-    public static void saveFromCar(@NonNull Context ctx, @NonNull String key, @Nullable String value) {
+    public static synchronized void saveFromCar(@NonNull Context ctx, @NonNull String key, @Nullable String value) {
         if (value == null) {
             carWrote.remove(key);
             of(ctx).edit().remove(key).apply();
@@ -37,10 +37,15 @@ public final class PageStore {
         of(ctx).edit().putString(key, value).apply();
     }
 
-    /** Whether what {@code key} holds now came from the car screen. */
-    public static boolean isFromCar(@NonNull Context ctx, @Nullable String key) {
+    /**
+     * Whether what {@code key} holds now came from the car screen. Once something else has been saved it is forgotten what the
+     * car wrote: the phone may choose the very same again, and the car has to hear of it.
+     */
+    public static synchronized boolean isFromCar(@NonNull Context ctx, @Nullable String key) {
         if (key == null) return false;
         String v = of(ctx).getString(key, null);
-        return v != null && v.equals(carWrote.get(key));
+        if (v != null && v.equals(carWrote.get(key))) return true;
+        carWrote.remove(key);
+        return false;
     }
 }

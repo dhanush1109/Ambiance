@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { storage } from '../services/storage'
+import { storage, withoutSaving } from '../services/storage'
 import { onCarEvent } from '../services/carShell'
 
 /**
@@ -41,7 +41,7 @@ export const useAfterglowDesignStore = create()(
 onCarEvent('afterglowDesign', (data) => {
   const id = data && data.design
   if (IDS.has(id) && useAfterglowDesignStore.getState().design !== id) {
-    useAfterglowDesignStore.setState({ design: id })
+    withoutSaving('ambiance.afterglowDesign', () => useAfterglowDesignStore.setState({ design: id }))
   }
 })
 
