@@ -99,7 +99,7 @@ object Cabin {
         override fun claimWelcome() = LightsLink.claimWelcome()
         override fun greets() = CarArrival.greets()
         override fun inCar() = CarArrival.connectedFor() > 0L
-        override fun keepPromise() { Habits.greeting(app)?.let { Look.nowShowing(app, it) } }
+        override fun keepPromise() { if (SmartSettings.of(app).start) Habits.greeting(app)?.let { Look.nowShowing(app, it) } }
         override fun read(key: String): String? = PageStore.of(app).getString(key, null)
         override fun write(key: String, value: String) {
             written[key] = value

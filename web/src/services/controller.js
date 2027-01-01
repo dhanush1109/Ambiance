@@ -38,6 +38,9 @@ let reach = null // open the link for something just touched (reconnect.js)
 let dropped = null // the link dropped: get it back (reconnect.js)
 // A look was chosen by hand while the lights were not ours to set: send it once they are
 let chosen = false
+// ... and how bright was part of it: a slider, a mood, a saved look
+let chosenBright = false
+const withBrightness = () => { chosenBright = chosen }
 
 export function onHandsOn(fn) {
   giveBack = fn
@@ -252,12 +255,14 @@ export const controller = {
       chosen = true
       reach?.()
     }
+    withBrightness()
   },
 
-  /** Whether the link that just opened was opened for a look chosen by hand. Asked once. */
+  /** Whether the link that just opened was opened for a look chosen by hand: 'bright' if it says how bright, else 'colour'. Asked once. */
   tookOver() {
-    const was = chosen
+    const was = chosen && (chosenBright ? 'bright' : 'colour')
     chosen = false
+    chosenBright = false
     conn().setTakingOver(false)
     return was
   },
@@ -265,6 +270,7 @@ export const controller = {
   /** Music Sync is on again: nothing chosen before it is waiting any more. */
   handsOff() {
     chosen = false
+    chosenBright = false
     conn().setTakingOver(false)
   },
 
@@ -309,6 +315,7 @@ export const controller = {
 
   setBrightness(zone, level, opts) {
     manual(opts)
+    if (opts?.manual !== false) withBrightness()
     if (opts?.show !== false) light().setZoneBrightness(zone, level)
     const l = Math.max(0, Math.min(9, Math.round(level)))
     // How bright someone wants it at night, by their own hand: automatic light keeps to that from now on
@@ -378,6 +385,7 @@ export const controller = {
    */
   applyMood(mood, opts) {
     showIt(opts)
+    withBrightness()
     const zone = opts?.zone ?? light().selectedZone
     const paint = (id, half) => {
       controller.setColor(id, half.hex, { manual: false })
@@ -396,6 +404,7 @@ export const controller = {
 
   applyFavorite(fav, opts) {
     showIt(opts)
+    withBrightness()
     light().applyPair(fav.z1, fav.z2, null)
     controller.setColor(1, fav.z1.hex, { manual: false })
     controller.setBrightness(1, fav.z1.brightness, { manual: false })

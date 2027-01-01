@@ -126,7 +126,8 @@ object CarArrival {
                 val c = SmartSettings.ceiling(app)
                 val f = look.frontLevel.coerceAtMost(c[0])
                 val r = look.rearLevel.coerceAtMost(c[1])
-                if ((f != front || r != rear) && !(MusicSyncBridge.isOn(app) && !AfterglowConductor.quiet())) {
+                // The light of the hour has its own brightness, and comes and goes by CabinCore's clock
+                if ((f != front || r != rear) && Cabin.core.hour() == null && !(MusicSyncBridge.isOn(app) && !AfterglowConductor.quiet())) {
                     Log.i(TAG, "it is ${if (Daylight.isDark()) "dark" else "light"} now: brightness $f and $r")
                     front = f
                     rear = r

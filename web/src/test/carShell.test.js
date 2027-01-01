@@ -161,6 +161,77 @@ describe('the car screen', () => {
     expect(shows()).toEqual(['#cfe4ff', 7, '#6f9ecb', 4])
   })
 
+  describe('with the light of the hour in the cabin', () => {
+    const DAY = { 1: { hex: '#cfe4ff', brightness: 7 }, 2: { hex: '#6f9ecb', brightness: 4 } }
+    const AMBER = { power: true, zones: { 1: { hex: '#ff8a3d', brightness: 9 }, 2: { hex: '#c22f06', brightness: 9 } }, mode: null, moodId: null, speed: 3, at: 5 }
+    const soon = () => new Promise((r) => setTimeout(r, 40))
+    const told = () => car.calls.filter((c) => c[0] === 'write').map((c) => String.fromCharCode(...c[1].match(/../g).map((h) => parseInt(h, 16))))
+
+    async function linkedPage() {
+      car.prefs.set('ambiance.chosen', JSON.stringify(AMBER))
+      car.hour = () => JSON.stringify(DAY)
+      car.lightsWelcome = () => false
+      const { controller } = await import('../services/controller')
+      const cabin = await import('../services/cabin')
+      const { useLightStore } = await import('../state/lightStore')
+      const { useSettingsStore } = await import('../state/settingsStore')
+      const { useSmartStore } = await import('../services/smart')
+      controller.init()
+      cabin.paintWhenLinked()
+      await soon()
+      const link = async () => {
+        const linking = controller.connectPinned()
+        emit('lights', { state: 'READY', detail: 'Connected' })
+        await linking
+        await soon()
+      }
+      return { controller, cabin, light: useLightStore, settings: useSettingsStore, smart: useSmartStore, link, hex: () => useLightStore.getState().zones[1].hex }
+    }
+
+    it('still shows it after a look at another app', async () => {
+      const p = await linkedPage()
+      await p.link()
+      expect(p.hex()).toBe('#cfe4ff')
+      expect(p.light.getState().zones[3].brightness).toBe(7) // "All cabin" too, or its bar starts from the old look's
+      emit('saved', { key: 'ambiance.chosen' }) // what coming back from Maps does as well (savedElsewhere.js)
+      await soon()
+      expect(p.hex()).toBe('#cfe4ff')
+      car.hour = () => null // someone has chosen on the phone
+      emit('saved', { key: 'ambiance.chosen' })
+      await soon()
+      expect(p.hex()).toBe('#ff8a3d')
+    })
+
+    it('gives the cabin that, and not the old look, when the music ends', async () => {
+      const p = await linkedPage()
+      p.cabin.repaintWhenLinked()
+      await p.link()
+      expect(told()).toContain('<10cfe4ff>')
+      expect(told()).not.toContain('<10ff8a3d>')
+    })
+
+    it('a colour tapped before the lights answer is no wish for the brightness of the day', async () => {
+      const night = { dawn: 24 * 60, dusk: 24 * 60 } // dark all day long
+      for (const [tap, level] of [
+        [(c) => c.setColor(3, '#0000ff'), 5],
+        [(c) => { c.setColor(3, '#0000ff'); c.setBrightness(1, 8) }, 8],
+        [(c) => c.applyMood({ id: 'x', z1: { hex: '#0000ff', brightness: 7 }, z2: { hex: '#0000ff', brightness: 6 } }), 7],
+      ]) {
+        vi.resetModules()
+        delete window.__ambianceCar
+        car = fakeCar()
+        window.AmbianceCar = car
+        const p = await linkedPage()
+        car.hour = () => null
+        p.smart.setState({ sun: night })
+        p.settings.setState({ nightDim: true, nightLevel: { 1: 5, 2: 3 } })
+        tap(p.controller)
+        await p.link()
+        expect(told().filter((f) => f.startsWith('<01010')).at(-1)).toBe(`<01010${level}>`)
+      }
+    })
+  })
+
   it('stops reconnecting when another app takes the car screen', async () => {
     const { useSettingsStore } = await import('../state/settingsStore')
     useSettingsStore.getState().set('autoReconnect', true)

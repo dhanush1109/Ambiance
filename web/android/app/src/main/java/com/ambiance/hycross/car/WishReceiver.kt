@@ -7,6 +7,7 @@ import android.util.Log
 import com.ambiance.hycross.MusicSyncBridge
 import com.ambiance.hycross.PageStore
 import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.cabin.SceneJson
 import com.ambiance.hycross.lights.LightsLink
 import com.ambiance.hycross.smart.Look
 import com.ambiance.hycross.voice.Wish
@@ -23,9 +24,11 @@ class WishReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val said = intent.getStringExtra("text").orEmpty()
         Cabin.begin(ctx)
+        // "Dimmer" begins with what the cabin has, which may be the light of the hour and not what was chosen
         val lit = Cabin.core.lit()
+        val there = Look.chosen(ctx)?.let { JSONObject(SceneJson.write(Cabin.core.state.value.scene, 0)) }
         val does = try {
-            Wish.of(words(ctx), saved(ctx)).read(said, Look.chosen(ctx)?.json, intArrayOf(lit.front, lit.feet))
+            Wish.of(words(ctx), saved(ctx)).read(said, there, intArrayOf(lit.front, lit.feet))
         } catch (e: JSONException) {
             Log.w(TAG, "the words could not be read", e)
             null

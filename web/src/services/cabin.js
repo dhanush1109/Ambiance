@@ -1,7 +1,8 @@
 import { controller } from './controller'
 import { getTransport } from './transport'
-import { recall } from './chosenLook'
+import { CHOSEN_KEY, recall } from './chosenLook'
 import { carJson, onCarEvent } from './carShell'
+import { onSaved } from './savedElsewhere'
 import { ambient } from '../engine/ambientEngine'
 import { useConnectionStore } from '../state/connectionStore'
 import { useLightStore } from '../state/lightStore'
@@ -26,10 +27,12 @@ export function repaintWhenLinked() {
 async function linked() {
   const settings = useSettingsStore.getState()
   const before = useLightStore.getState().lastManualAt
-  // A look chosen by hand while the lights were not ours: that look, at once
-  if (controller.tookOver()) {
+  // A look chosen by hand while the lights were not ours: that look, at once. But a colour is no brightness: after dark the
+  // one it is given may have been chosen by day.
+  const took = controller.tookOver()
+  if (took) {
     repaint = false
-    controller.replay()
+    controller.replay({ auto: took === 'colour' })
     return
   }
   await recall({ here: true }) // the other screen may have chosen since
@@ -41,10 +44,13 @@ async function linked() {
   // Touched in the moment that took: that is the look now, whole, and nothing is painted over it.
   // (What was touched has gone out by itself, but not that the lights are on: they were thought to be.)
   if (useLightStore.getState().lastManualAt !== before) {
-    if (controller.tookOver() || painted || fresh) controller.replay()
+    const late = controller.tookOver()
+    if (late || painted || fresh) controller.replay({ auto: late === 'colour' })
     return
   }
 
+  // What the phone's side has put there by the hour is what this screen shows, and what comes back after the music
+  if (!fresh) showHour(carJson('hour', null))
   const { power, activeMode } = useLightStore.getState()
   if (fresh && settings.welcomeAnimation && power && !activeMode) ambient.start('welcome', { onLost: repaintWhenLinked })
   else if (painted || ((fresh || !t.selfHealing) && settings.restoreLastState)) controller.replay({ auto: true }) // after the music too: nobody has just asked for it bright
@@ -52,7 +58,7 @@ async function linked() {
     // after the fade, not instead of it
     if (ambient.current() === 'welcome') ambient.after(() => ambient.start('timeOfDay'))
     else ambient.start('timeOfDay')
-  } else if (!fresh) showHour(carJson('hour', null))
+  }
 }
 
 /**
@@ -74,6 +80,8 @@ export function paintWhenLinked() {
   if (following) return
   following = true
   onCarEvent('hour', showHour)
+  // Back from another app, or something saved elsewhere: the chosen look has just been read again (chosenLook.js)
+  onSaved(CHOSEN_KEY, () => recall().then(() => showHour(carJson('hour', null))))
   // The look you chose, from the start: what is touched before the lights answer builds on it
   const saved = useLightStore.persist
   if (saved.hasHydrated()) recall()

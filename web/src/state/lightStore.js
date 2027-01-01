@@ -81,7 +81,7 @@ export const useLightStore = create()(
           zones: {
             1: { ...s.zones[1], ...z1 },
             2: { ...s.zones[2], ...z2 },
-            3: { ...s.zones[3], hex: z1.hex ?? s.zones[3].hex },
+            3: { ...s.zones[3], ...z1 }, // "All cabin" shows the front's
           },
           activeMode: null,
           activeMoodId: moodId,
