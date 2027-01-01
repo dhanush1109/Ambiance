@@ -421,6 +421,11 @@
   color: #fff;
 }
 
+/* In the car the top right corner is Android Auto's: an X there could not be tapped, and there was no other way out */
+html[data-shell='car'] .dc-player-bar {
+  flex-direction: row-reverse;
+}
+
 .dc-player-title {
   flex: 1;
   min-width: 0;

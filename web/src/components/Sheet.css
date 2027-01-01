@@ -195,6 +195,17 @@
   color: var(--text-muted);
 }
 
+/* In the car the top right corner is Android Auto's own button, and beside another app a sheet reaches up to it: the X
+   stands on the other side there, before the title. */
+html[data-shell='car'] .sheet-head {
+  justify-content: flex-start;
+}
+
+html[data-shell='car'] .sheet-close {
+  order: -1;
+  margin: 0 0 0 calc(var(--s2) * -1);
+}
+
 /* It scrolls, so it clips: out to the panel's own edges, not to its padding.
    There it cut the ring round a preset and round the name field, took the top off
    the zone's name, and let the body slide sideways under a grey scroll bar. */
@@ -281,8 +292,17 @@
 
 /* A phone on its side is wide enough for the dialog and has no height to spare */
 @media (min-width: 900px) and (max-height: 500px) {
+  .sheet-layer.is-anchored {
+    padding-bottom: var(--s3);
+  }
+
   .sheet-layer.is-anchored .sheet {
     margin-top: 0;
-    max-height: calc(100dvh - var(--s6) * 2);
+    max-height: calc(100dvh - var(--s6) - var(--s3));
+  }
+
+  /* All of it in view: in the car nothing can be scrolled under the finger (car/CarWebHost.java, onScroll) */
+  .sheet-layer.is-anchored .colorfield-pad {
+    height: clamp(64px, calc(100dvh - 326px), 160px);
   }
 }

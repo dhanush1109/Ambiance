@@ -164,7 +164,7 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --nav-h: 72px;
-  --rail-w: 108px;
+  --rail-w: calc(108px + var(--sal)); /* a notch, or a car screen's rounded corner, is no room for a tab */
 }
 
 /* ---------- animatable light colour ----------

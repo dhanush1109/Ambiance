@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+
 import { labelFor } from '../data/effectGroups'
 import CarHero from '../components/CarHero'
 import ControlDock from '../components/ControlDock'
@@ -65,7 +66,8 @@ function Readout() {
       <div className="home-readout-line">
         <span className="home-swatch" style={{ background: zone.hex }} aria-hidden="true" />
         <span>
-          <b>{zoneName}</b> · {zone.hex.toUpperCase()} · brightness{' '}
+          <b>{zoneName}</b>
+          <span className="home-readout-hex"> · {zone.hex.toUpperCase()}</span> · brightness{' '}
           <span className="tnum">{zone.brightness}</span>/9
         </span>
       </div>

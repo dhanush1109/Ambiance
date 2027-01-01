@@ -118,13 +118,16 @@
     width: auto;
     aspect-ratio: 4 / 3;
     margin: 0 auto;
-    mask-image:
-      linear-gradient(to bottom, transparent 0, #000 10%, #000 88%, transparent 100%),
-      linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%);
+    /* a long way out at the sides, where there is only light: a short one still looked like the edge of a box */
+    --down: linear-gradient(to bottom, transparent 0, rgb(0 0 0 / 0.3) 4%, #000 11%, #000 86%, rgb(0 0 0 / 0.5) 93%, transparent 100%);
+    --across: linear-gradient(
+      to right,
+      transparent 0, rgb(0 0 0 / 0.05) 4%, rgb(0 0 0 / 0.24) 10%, rgb(0 0 0 / 0.62) 16%, #000 23%,
+      #000 77%, rgb(0 0 0 / 0.62) 84%, rgb(0 0 0 / 0.24) 90%, rgb(0 0 0 / 0.05) 96%, transparent 100%
+    );
+    mask-image: var(--down), var(--across);
     mask-composite: intersect;
-    -webkit-mask-image:
-      linear-gradient(to bottom, transparent 0, #000 10%, #000 88%, transparent 100%),
-      linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%);
+    -webkit-mask-image: var(--down), var(--across);
     -webkit-mask-composite: source-in;
   }
 }

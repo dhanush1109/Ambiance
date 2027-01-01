@@ -1,0 +1,59 @@
+/* The rendered car, on the car's screen (CabinPicture.jsx). The painter puts the frame where it belongs, in whole px of the
+   screen: stretched by a fraction, every seam of the car went soft. */
+.cabinpic {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+}
+
+.cabinpic-frame {
+  position: absolute;
+}
+
+.cabinpic-frame canvas,
+.cabinpic-touch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The air around it, and no further than the page's own column: the wider pool behind the drawing ended in a straight edge */
+.carhero:has(.cabinpic) .carhero-wash {
+  background: radial-gradient(
+    ellipse 46% 42% at 50% 48%,
+    var(--wash),
+    transparent 74%
+  );
+}
+
+/* Nose to tail, once, when the lights have answered */
+.cabinpic-sweep {
+  animation: cabin-sweep var(--dur-sheen) var(--ease-in-out) 1 both;
+}
+
+@keyframes cabin-sweep {
+  to { transform: translateY(2600px); }
+}
+
+/* Between a prompt and a running effect there may be no room for a car: a thumbnail of one says nothing */
+.cabinpic-frame.is-tiny,
+.carhero:has(.cabinpic-frame.is-tiny) .carhero-wash {
+  visibility: hidden;
+}
+
+/* A mood's card: as high as the card's picture, and sharp */
+.moodcard-swatch:has(.cabinpic-card) {
+  width: 100%;
+  padding: 0;
+}
+
+.moodcard-swatch .cabinpic-card {
+  position: relative;
+  width: auto;
+  height: 96px;
+  max-height: none;
+  flex: none;
+}

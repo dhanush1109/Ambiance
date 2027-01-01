@@ -782,6 +782,15 @@ Settings' pinned card and Music Sync's knob pulse. Colour handles ride a rail by
 (`data-grab` turns the glide off under a finger). A saved look sweeps the same sheen as a mood.
 Effect previews pan a wider child (`.effectcard-paint`) by `transform`, out of step with each other.
 
+**How the car screen looks.** Android Auto sends the page as a video of some 700 lines, and the car stretches it over its own
+screen, 4K or not. So there (and only there) the car on Home and on the mood cards is the rendered one of version 2's own
+screens (`engine/cabinPicture.js`, `components/CabinPicture.jsx`; maps made by `tools/cabin-render/web.py`), worked out in a
+canvas with the phone's own sums; lines, small print and the backdrop are a little stronger (`App.css`,
+`AmbientBackdrop.css`). The page fills the whole surface, into Android Auto's rounded corners; `CarWebHost.edges()` says how
+much of each side to keep clear, and `carShell.js` puts that into `--sat`/`--sar`/`--sab`/`--sal`. The top right corner is
+Android Auto's own button: no control of ours stands there. Home is never scrolled: what is left of the height goes to the
+car and the moods. `CarShapesTest` (androidTest) draws every page at any car's size, to look at.
+
 **The car screen.** Its existing motion is unchanged, the launch video included. New decorative
 motion is off there: glides (`calm()`), the ripple and the ping (`html[data-shell='car']`).
 

@@ -9,8 +9,11 @@ import {
   ZONE_CAPTION,
 } from '../data/pieces'
 import { useLaunchStore } from '../state/launchStore'
+import { useCabin } from '../hooks/useCabin'
 import { useHeroMoments } from '../hooks/useHeroMoments'
 import { haptics } from '../services/haptics'
+import CabinPicture from './CabinPicture'
+import CarHit from './CarHit'
 import './CarHero.css'
 
 /** Matches --dur-draw. A floor so a missing animationend cannot leave the tracer on. */
@@ -32,6 +35,9 @@ const DRAW_MS = 1200
  * group that holds the SVG filter REPLACES it (a presentation attribute loses
  * to any stylesheet rule). On one group, the selected zone lost its glow to a
  * brightness() rule, and the bloom showed only on the zone that was not picked.
+ *
+ * On the car's screen the same car is a picture with real light in it (CabinPicture.jsx): enlarged to a wide screen in the
+ * dashboard, this drawing was a few faint outlines.
  */
 export default function CarHero({
   zones,
@@ -94,6 +100,7 @@ export default function CarHero({
   // power-off is a fade. (Set to `transparent`, the pool was already invisible
   // when its fade began, and power-off cut where power-on faded.)
   const washZone = selectedZone === 2 ? z2 : z1
+  const pictured = useCabin()
 
   const select = (zone, doorId) => {
     haptics.tick()
@@ -119,186 +126,201 @@ export default function CarHero({
         aria-hidden="true"
         style={{
           '--wash': washZone.hex,
-          opacity: power ? 0.5 + 0.5 * (washZone.brightness / 9) : 0,
+          opacity: power ? poolOf(washZone, pictured, activeMode) : 0,
         }}
       />
 
-      <svg
-        className="carhero-svg"
-        viewBox={CAR_VIEWBOX}
-        role="group"
-        aria-label="Cabin light map. Tap a part of the car to select its zone."
-      >
-        <defs>
-          <filter id={id('glow1')} x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id={id('glow2')} x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-
-          {/* Metallic body: light along the flanks, dark at nose and tail */}
-          <linearGradient id={id('body')} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0a0c10" />
-            <stop offset="28%" stopColor="#14181f" />
-            <stop offset="50%" stopColor="#181c24" />
-            <stop offset="72%" stopColor="#12151b" />
-            <stop offset="100%" stopColor="#0a0c10" />
-          </linearGradient>
-
-          {/* Rim catches more light at the nose, like a real body crease */}
-          <linearGradient id={id('rim')} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
-            <stop offset="45%" stopColor="rgba(255,255,255,0.10)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.05)" />
-          </linearGradient>
-
-          <linearGradient id={id('sheen')} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.07)" />
-            <stop offset="30%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="70%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.03)" />
-          </linearGradient>
-
-          <linearGradient id={id('glass')} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgba(160,190,230,0.10)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.02)" />
-          </linearGradient>
-
-          {/* Darker than black is impossible on OLED, so the "shadow" under the
-              car is a faint cool light pool that grounds it instead. */}
-          <radialGradient id={id('floor')} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(140,160,200,0.05)" />
-            <stop offset="45%" stopColor="rgba(140,160,200,0.02)" />
-            <stop offset="72%" stopColor="rgba(140,160,200,0)" />
-          </radialGradient>
-
-          {/* Top to bottom: the sweep runs nose to tail */}
-          <linearGradient id={id('sweep')} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="50%" stopColor="rgba(255,255,255,0.30)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-          </linearGradient>
-
-          <clipPath id={id('clip')}>
-            <path d={BODY_D} />
-          </clipPath>
-        </defs>
-
-        {/* ---- showroom floor ---- */}
-        <ellipse
-          className="carhero-floor"
-          cx="210"
-          cy="354"
-          rx="196"
-          ry="344"
-          fill={`url(#${id('floor')})`}
-          aria-hidden="true"
+      {pictured ? (
+        <CabinPicture
+          z1={z1}
+          z2={z2}
+          power={power}
+          selectedZone={selectedZone}
+          pulse={pulse}
+          activeMode={activeMode}
+          held={gate === 'held'}
+          sweeping={sweeping}
+          endSweep={endSweep}
+          onSelect={select}
         />
+      ) : (
+        <svg
+          className="carhero-svg"
+          viewBox={CAR_VIEWBOX}
+          role="group"
+          aria-label="Cabin light map. Tap a part of the car to select its zone."
+        >
+          <defs>
+            <filter id={id('glow1')} x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="5" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id={id('glow2')} x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="5" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
 
-        {/* ---- body shell ---- */}
-        <path
-          className="chrome-shell"
-          d={BODY_D}
-          fill={`url(#${id('body')})`}
-          stroke={`url(#${id('rim')})`}
-          strokeWidth="2"
-          aria-hidden="true"
-        />
+            {/* Metallic body: light along the flanks, dark at nose and tail */}
+            <linearGradient id={id('body')} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0a0c10" />
+              <stop offset="28%" stopColor="#14181f" />
+              <stop offset="50%" stopColor="#181c24" />
+              <stop offset="72%" stopColor="#12151b" />
+              <stop offset="100%" stopColor="#0a0c10" />
+            </linearGradient>
 
-        {/* ---- interior ---- */}
-        <g className="carhero-chrome" aria-hidden="true">
-          {CABIN_CHROME.filter((s) => s.id !== 'body').map((s) => (
-            <Chrome key={s.id} shape={s} glassFill={`url(#${id('glass')})`} />
-          ))}
-          <path d={BODY_D} fill={`url(#${id('sheen')})`} pointerEvents="none" />
-        </g>
+            {/* Rim catches more light at the nose, like a real body crease */}
+            <linearGradient id={id('rim')} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
+              <stop offset="45%" stopColor="rgba(255,255,255,0.10)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.05)" />
+            </linearGradient>
 
-        {/* ---- door labels ---- */}
-        <g className="carhero-doorlabels" aria-hidden="true">
-          {DOORS.map((d) => (
-            <text key={d.id} x={d.labelAt.x} y={d.labelAt.y} textAnchor="middle">
-              {d.short}
-            </text>
-          ))}
-        </g>
+            <linearGradient id={id('sheen')} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.07)" />
+              <stop offset="30%" stopColor="rgba(255,255,255,0)" />
+              <stop offset="70%" stopColor="rgba(255,255,255,0)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.03)" />
+            </linearGradient>
 
-        {/* ---- first-run outline tracer ---- */}
-        {intro ? (
+            <linearGradient id={id('glass')} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(160,190,230,0.10)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0.02)" />
+            </linearGradient>
+
+            {/* Darker than black is impossible on OLED, so the "shadow" under the
+                car is a faint cool light pool that grounds it instead. */}
+            <radialGradient id={id('floor')} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(140,160,200,0.05)" />
+              <stop offset="45%" stopColor="rgba(140,160,200,0.02)" />
+              <stop offset="72%" stopColor="rgba(140,160,200,0)" />
+            </radialGradient>
+
+            {/* Top to bottom: the sweep runs nose to tail */}
+            <linearGradient id={id('sweep')} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+              <stop offset="50%" stopColor="rgba(255,255,255,0.30)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+            </linearGradient>
+
+            <clipPath id={id('clip')}>
+              <path d={BODY_D} />
+            </clipPath>
+          </defs>
+
+          {/* ---- showroom floor ---- */}
+          <ellipse
+            className="carhero-floor"
+            cx="210"
+            cy="354"
+            rx="196"
+            ry="344"
+            fill={`url(#${id('floor')})`}
+            aria-hidden="true"
+          />
+
+          {/* ---- body shell ---- */}
           <path
-            className="carhero-outline"
+            className="chrome-shell"
             d={BODY_D}
-            pathLength="100"
-            fill="none"
-            stroke="rgba(255,255,255,0.35)"
+            fill={`url(#${id('body')})`}
+            stroke={`url(#${id('rim')})`}
             strokeWidth="2"
             aria-hidden="true"
-            // The outline carries two animations (the draw, then its fade):
-            // only the draw ending means the intro is over.
-            onAnimationEnd={(e) => {
-              if (e.animationName === 'amb-draw') endIntro()
-            }}
           />
-        ) : null}
 
-        {/* ---- Zone 1: front cabin — ONE filter for all 12 pieces ---- */}
-        <g data-zone="1" className={zoneClass(1)}>
-          {/* The filter stays on with the power off: at that opacity the bloom
-              cannot be seen, and taking it away at the instant of power-off
-              made the glow go out before the strips did. */}
-          <g className="carhero-glow" filter={`url(#${id('glow1')})`} opacity={o1}>
-            {byZone[1].map((p) => (
-              <Lit key={p.id} piece={p} color={z1.hex} />
+          {/* ---- interior ---- */}
+          <g className="carhero-chrome" aria-hidden="true">
+            {CABIN_CHROME.filter((s) => s.id !== 'body').map((s) => (
+              <Chrome key={s.id} shape={s} glassFill={`url(#${id('glass')})`} />
+            ))}
+            <path d={BODY_D} fill={`url(#${id('sheen')})`} pointerEvents="none" />
+          </g>
+
+          {/* ---- door labels ---- */}
+          <g className="carhero-doorlabels" aria-hidden="true">
+            {DOORS.map((d) => (
+              <text key={d.id} x={d.labelAt.x} y={d.labelAt.y} textAnchor="middle">
+                {d.short}
+              </text>
             ))}
           </g>
-        </g>
 
-        {/* ---- Zone 2: handles & feet — ONE filter for all 7 pieces ---- */}
-        <g data-zone="2" className={zoneClass(2)}>
-          <g className="carhero-glow" filter={`url(#${id('glow2')})`} opacity={o2}>
-            {byZone[2].map((p) => (
-              <Lit key={p.id} piece={p} color={z2.hex} />
+          {/* ---- first-run outline tracer ---- */}
+          {intro ? (
+            <path
+              className="carhero-outline"
+              d={BODY_D}
+              pathLength="100"
+              fill="none"
+              stroke="rgba(255,255,255,0.35)"
+              strokeWidth="2"
+              aria-hidden="true"
+              // The outline carries two animations (the draw, then its fade):
+              // only the draw ending means the intro is over.
+              onAnimationEnd={(e) => {
+                if (e.animationName === 'amb-draw') endIntro()
+              }}
+            />
+          ) : null}
+
+          {/* ---- Zone 1: front cabin — ONE filter for all 12 pieces ---- */}
+          <g data-zone="1" className={zoneClass(1)}>
+            {/* The filter stays on with the power off: at that opacity the bloom
+                cannot be seen, and taking it away at the instant of power-off
+                made the glow go out before the strips did. */}
+            <g className="carhero-glow" filter={`url(#${id('glow1')})`} opacity={o1}>
+              {byZone[1].map((p) => (
+                <Lit key={p.id} piece={p} color={z1.hex} />
+              ))}
+            </g>
+          </g>
+
+          {/* ---- Zone 2: handles & feet — ONE filter for all 7 pieces ---- */}
+          <g data-zone="2" className={zoneClass(2)}>
+            <g className="carhero-glow" filter={`url(#${id('glow2')})`} opacity={o2}>
+              {byZone[2].map((p) => (
+                <Lit key={p.id} piece={p} color={z2.hex} />
+              ))}
+            </g>
+          </g>
+
+          {/* ---- connect sweep: in the page only while it plays ---- */}
+          {sweeping ? (
+            <g clipPath={`url(#${id('clip')})`} aria-hidden="true">
+              <rect
+                className="carhero-sweep"
+                x="0"
+                y="-170"
+                width="420"
+                height="170"
+                fill={`url(#${id('sweep')})`}
+                onAnimationEnd={endSweep}
+              />
+            </g>
+          ) : null}
+
+          {/* ---- hit targets: transparent, fattened, focusable ---- */}
+          <g className="carhero-hits">
+            {PIECES.map((p) => (
+              <CarHit
+                key={p.id}
+                piece={p}
+                selected={selectedZone === p.zone}
+                onSelect={() => select(p.zone, p.door)}
+              />
             ))}
           </g>
-        </g>
-
-        {/* ---- connect sweep: in the page only while it plays ---- */}
-        {sweeping ? (
-          <g clipPath={`url(#${id('clip')})`} aria-hidden="true">
-            <rect
-              className="carhero-sweep"
-              x="0"
-              y="-170"
-              width="420"
-              height="170"
-              fill={`url(#${id('sweep')})`}
-              onAnimationEnd={endSweep}
-            />
-          </g>
-        ) : null}
-
-        {/* ---- hit targets: transparent, fattened, focusable ---- */}
-        <g className="carhero-hits">
-          {PIECES.map((p) => (
-            <Hit
-              key={p.id}
-              piece={p}
-              selected={selectedZone === p.zone}
-              onSelect={() => select(p.zone, p.door)}
-            />
-          ))}
-        </g>
-      </svg>
+        </svg>
+      )}
 
       {/* One line under the car, in a box that never changes height. While an
           effect runs it names the effect: an effect runs across all 19 pieces,
@@ -323,6 +345,14 @@ export default function CarHero({
 }
 
 /* ------------------------------------------------------------------ */
+
+/** How strong the pool of light is. The picture throws its own light around it: behind that one it is only the air, and no
+    chosen colour is in the air while an effect runs through others. */
+function poolOf(zone, pictured, activeMode) {
+  const level = zone.brightness / 9
+  if (!pictured) return 0.5 + 0.5 * level
+  return activeMode ? 0 : 0.14 + 0.2 * level
+}
 
 const Chrome = memo(function Chrome({ shape, glassFill }) {
   const cls = `chrome-${shape.role}`
@@ -385,33 +415,4 @@ function Lit({ piece, color }) {
       className="lit"
     />
   )
-}
-
-/** Invisible, generously fattened tap/focus target for one piece. */
-function Hit({ piece, selected, onSelect }) {
-  const label = `${piece.label}, ${piece.zone === 1 ? 'Front cabin' : 'Handles and feet'} zone`
-  const common = {
-    className: 'carhero-hit',
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': label,
-    'aria-pressed': selected,
-    onClick: onSelect,
-    onKeyDown: (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        onSelect()
-      }
-    },
-  }
-
-  if (piece.kind === 'ring') {
-    return <circle {...common} cx={piece.cx} cy={piece.cy} r={(piece.r ?? 9) + 16} />
-  }
-  if (piece.kind === 'ellipse') {
-    return (
-      <ellipse {...common} cx={piece.cx} cy={piece.cy} rx={(piece.rx ?? 20) + 12} ry={(piece.ry ?? 12) + 14} />
-    )
-  }
-  return <path {...common} d={piece.d} strokeWidth={40} strokeLinecap="round" fill="none" />
 }

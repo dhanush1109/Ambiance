@@ -25,6 +25,7 @@ something like ten minutes (an estimate from small runs); beside other builds it
 | `scene.py` | Materials, the 19 lamps, the moonlight, the camera |
 | `render.py` | Renders in passes and keeps their mean in `work/<name>/mean.npz` |
 | `denoise.py` | OpenImageDenoise on each light group |
+| `web.py` | The same maps for the page on the car's screen, from the finished files: `web/src/assets/cabin/planes.webp`, `web/src/data/cabinMap.js`. Run it after every new picture |
 | `compose.py` | Lens glow, soft border, encoding, `cabin.json`, and previews with the app's own formula |
 
 ## The files

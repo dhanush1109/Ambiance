@@ -1,4 +1,6 @@
 import { BODY_D, PIECES } from '../data/pieces'
+import { useCabin } from '../hooks/useCabin'
+import { CabinCard } from './CabinPicture'
 
 /**
  * A tiny, static version of the cabin map for mood and preview cards.
@@ -10,12 +12,14 @@ import { BODY_D, PIECES } from '../data/pieces'
  *
  * Rotated a quarter turn so the car lies nose-right and fills a wide swatch,
  * and drawn with much heavier strokes so the pieces survive the ~0.13 scale.
+ * On the car's screen it is the rendered car instead.
  */
 
 const STROKE_SCALE = 3
 
 export default function MiniCar({ z1, z2, b1 = 7, b2 = 5, className = '' }) {
   const op = (b) => 0.35 + 0.65 * (Math.max(0, Math.min(9, b)) / 9)
+  if (useCabin()) return <CabinCard z1={z1} z2={z2} b1={b1} b2={b2} className={className} />
 
   return (
     <svg

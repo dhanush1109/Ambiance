@@ -2,7 +2,7 @@
 // Boots the real App, walks every tab, opens a sheet, drives the controls.
 // Any runtime error, bad import or crashing render surfaces here.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { act } from 'react'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 import App from '../App'
@@ -61,5 +61,6 @@ describe('end-to-end smoke', () => {
     const real = errors.filter((e) => !/not wrapped in act|ReactDOMTestUtils/i.test(e))
     expect(real, `console errors:\n${real.join('\n')}`).toHaveLength(0)
     spy.mockRestore()
+    cleanup() // the door just tapped is still pulsing: on a busy PC that timer outlived the page
   })
 })

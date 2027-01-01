@@ -43,12 +43,25 @@ html[data-shell='car'] .ambient-blob {
   will-change: transform;
 }
 
+/* On the way to the car's screen the picture becomes a video: thirteen shades over a whole screen came out as bands, and a
+   background that moved in every frame took the sharpness from everything that stood still. So there is twice the light, and
+   it moves twice a second, by less than a px. */
 html[data-shell='car'] .ambient-blob-a {
-  animation: ambient-drift-a 46s var(--ease-loop) infinite alternate;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--light) 12%, transparent),
+    transparent 62%
+  );
+  animation: ambient-drift-a 46s steps(92) infinite alternate;
 }
 
 html[data-shell='car'] .ambient-blob-b {
-  animation: ambient-drift-b 58s var(--ease-loop) infinite alternate;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--light) 9%, transparent),
+    transparent 60%
+  );
+  animation: ambient-drift-b 58s steps(116) infinite alternate;
 }
 
 @keyframes ambient-drift-a {

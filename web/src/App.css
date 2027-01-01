@@ -115,8 +115,19 @@ html[data-scrolled] .app::before {
      scrolling (HomeScreen.css). */
 html[data-shell='car'] {
   --nav-h: 60px;
-  /* The page reaches into the screen's rounded corners (car/CarWebHost.java, edges): the rail is that much wider */
-  --rail-w: calc(108px + var(--sal));
+  /* Android Auto sends the page as a video of some 700 lines, and the car stretches it over its own screen, 4K or not. Lines
+     of 7% white were gone by then, and the small grey words with them: a little more of both, the look is the same. */
+  --hairline: rgba(255, 255, 255, 0.12);
+  --hairline-strong: rgba(255, 255, 255, 0.2);
+  --text-muted: #a5adba;
+}
+
+@media (min-width: 560px) {
+  html[data-shell='car'] {
+    --t-label: 0.875rem;
+    --t-caption: 0.875rem;
+    --t-caps: 0.8125rem;
+  }
 }
 
 /* ... and its upper edge is the screen's own: a shine on it was a stray line in the rounded corner */
