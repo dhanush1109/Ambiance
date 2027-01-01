@@ -106,6 +106,8 @@ class SendQueue {
 
     fun peek(): Kind? = waiting.keys.firstOrNull()
 
+    fun forget(vararg kinds: Kind) = kinds.forEach(waiting::remove)
+
     fun clear() = waiting.clear()
 
     private fun endEffect() {

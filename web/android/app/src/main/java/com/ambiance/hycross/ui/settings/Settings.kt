@@ -48,6 +48,7 @@ import com.ambiance.hycross.cabin.CabinCore
 import com.ambiance.hycross.cabin.CabinState
 import com.ambiance.hycross.cabin.LightsCheck
 import com.ambiance.hycross.lights.LightsLink
+import com.ambiance.hycross.smart.Days
 import com.ambiance.hycross.smart.Habits
 import com.ambiance.hycross.ui.home.Choice
 import com.ambiance.hycross.ui.parts.BigButton
@@ -80,7 +81,7 @@ private val LANGUAGES = listOf("both" to "Both", "en-IN" to "English", "hi-IN" t
 
 /** Everything that is set once and then forgotten about. What matters first; what few need, behind "More". */
 @Composable
-fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test: () -> Unit, voice: @Composable () -> Unit) {
+fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, ready: () -> Unit, days: () -> Unit, looks: () -> Unit, test: () -> Unit, voice: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val say = LocalSay.current
     val type = LocalType.current
@@ -97,6 +98,8 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
                 GoRow("A switch in the quick panel", "The lights on and off from anywhere, with a swipe from the top.", Icon.Power) { quickSwitch(ctx) { say(it) } }
                 Line()
             }
+            GoRow("My moods on another phone", "Send them as a file, or add the ones you were sent.", Icon.Heart, go = looks)
+            Line()
             GoRow("The old Ambiance", "The screens from before this version.", Icon.Clock) { classic(ctx, null) }
         }
 
@@ -107,7 +110,20 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
             Line()
             SwitchRow("Follow the time of day", "Cool light by day, warm light after dark, until you choose a colour.", set.timeOfDayTheme) { core.settings(set.copy(timeOfDayTheme = it)) }
             Line()
+            SwitchRow("Festive light on special days", "On Diwali, Holi and the like, and on your own days, the cabin greets you in that day’s light. Your own is back the day after.", set.specialDays) {
+                core.settings(set.copy(specialDays = it))
+                if (!it && Days.lit(ctx) != null) Days.notToday(ctx)
+            }
+            Line()
+            if (set.specialDays) {
+                GoRow("Which days", remember(resumed) { nextDay(ctx)?.let { "Next: $it. " }.orEmpty() } + "Choose them, and add birthdays.", go = days)
+                Line()
+            }
             GoRow("Keep Ambiance awake", "Samsung puts apps to sleep that are rarely opened. Add Ambiance to “Never sleeping apps”.") { neverSleep(ctx) }
+        }
+
+        Group("While you drive") {
+            SwitchRow("Glow at your feet", "A soft light there while Ambiance listens to you, and while your phone rings or you are on a call in the car. Then your light is back.", set.signs) { core.settings(set.copy(signs = it)) }
         }
 
         voice()
@@ -123,6 +139,8 @@ fun ColumnScope.SettingsBody(s: CabinState, core: CabinCore, resumed: Int, test:
         }
 
         Group("Help") {
+            GoRow("Is everything ready?", "Your lights, the car’s screen, music and voice, at a glance.", Icon.Check, go = ready)
+            Line()
             GoRow("Test my lights", "Ambiance shows a few things and asks what you saw. It takes a minute.", Icon.Sun, go = test)
         }
 
@@ -217,21 +235,25 @@ private fun InTheCar(resumed: Int) {
             )
             Spacer(Modifier.height(2.dp))
             BigButton(if (failed) "Try again" else "Show Ambiance in the car", Modifier.fillMaxWidth(), !busy) {
-                val allow = CarInstall.allowance(ctx)
-                if (allow != null) return@BigButton open(ctx, allow) { say("Allow Ambiance to install apps in your phone’s settings") }
                 busy = true
                 scope.launch {
-                    try {
-                        val go = withContext(Dispatchers.IO) { CarInstall.prepare(ctx) }
-                        open(ctx, go) { say("This phone’s installer did not open") }
-                    } catch (_: IOException) {
-                        say("There is not enough space on the phone for this")
-                    } finally {
-                        busy = false
-                    }
+                    showInTheCar(ctx) { say(it) }
+                    busy = false
                 }
             }
         }
+    }
+}
+
+/** Install Ambiance over itself the way Android Auto wants it; or, before that, Android's page where that is allowed. */
+internal suspend fun showInTheCar(ctx: Context, say: (String) -> Unit) {
+    val allow = CarInstall.allowance(ctx)
+    if (allow != null) return open(ctx, allow) { say("Allow Ambiance to install apps in your phone’s settings") }
+    try {
+        val go = withContext(Dispatchers.IO) { CarInstall.prepare(ctx) }
+        open(ctx, go) { say("This phone’s installer did not open") }
+    } catch (_: IOException) {
+        say("There is not enough space on the phone for this")
     }
 }
 

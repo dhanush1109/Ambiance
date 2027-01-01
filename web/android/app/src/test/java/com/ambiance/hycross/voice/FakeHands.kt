@@ -38,7 +38,10 @@ internal class FakeHands : LightHands {
 
     override fun now() = scene
     override fun power(on: Boolean) = hear(if (on) "on" else "off") { it.copy(power = on) }
-    override fun colour(part: Part, hex: String) = hear("$part $hex") { it.with(part) { l -> l.copy(hex = hex) }.copy(power = true, effect = null, moodId = null) }
+    override fun colour(part: Part, hex: String, level: Int?) {
+        hear("$part $hex") { it.with(part) { l -> l.copy(hex = hex) }.copy(power = true, effect = null, moodId = null) }
+        if (level != null) level(part, level)
+    }
     override fun level(part: Part, level: Int) = hear("$part $level") { it.with(part) { l -> l.copy(level = level) } }
     override fun mood(id: String, part: Part) = hear("mood $id $part") { 
         val m = Words.MOODS.getValue(id)
@@ -47,6 +50,10 @@ internal class FakeHands : LightHands {
             front = if (part == Part.FEET) it.front else it.front.copy(hex = m.front), feet = if (part == Part.FRONT) it.feet else it.feet.copy(hex = m.feet),
         )
     }
+    override fun cabin(id: String) = hear("cabin $id")
+    /** The colours of the mood of the whole cabin that is on. */
+    var cabinIs: Pair<String, String>? = null
+    override fun cabinOver(front: String, feet: String) = (cabinIs == front to feet).also { if (it) hear("cabin over") }
     override fun saved(id: String) = hear("saved $id")
     override fun take(scene: Scene) = hear("take ${scene.front.hex} ${scene.feet.hex}") { scene }
     override fun effect(effect: Effect) = hear("effect ${effect.id}") { it.copy(power = true, effect = effect, moodId = null) }

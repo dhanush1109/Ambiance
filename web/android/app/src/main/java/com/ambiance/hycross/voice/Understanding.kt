@@ -252,6 +252,8 @@ object Understanding {
         var isSo = false
         /** It names moving light: an effect, an animation. */
         var moving = false
+        /** "Party mode" is more than a light for a party. */
+        var mode = false
         /** [number] is what something is to be set to. */
         var sets = false
         var flashing = false
@@ -282,6 +284,7 @@ object Understanding {
     private val SETS = "set | make | put | kar | karo | kardo | karna | kijiye | rakho | rakh | कर | करो | करदो | करना | कीजिए | रखो | रख".split(" | ")
     private val COUNTED = "colour | colours | color | colors | tone | mood | mode | look | time | effect | effects | rang | रंग | कलर | मूड | मोड".split(" | ")
     private val MOVING = "effect | effects | animation | pattern | इफेक्ट | एनिमेशन".split(" | ")
+    private val MODE = listOf("mode", "मोड")
 
     private fun clauses(tokens: List<Token>): MutableList<Clause> {
         val texts = tokens.map { it.text }
@@ -330,6 +333,7 @@ object Understanding {
             val s = t.senses
             var c = out.last()
             if (t.text in MOVING) c.moving = true
+            if (t.text in MODE) c.mode = true
             when {
                 s.and && !s.more -> if (c.hasWish) next()
                 s.not -> {}
@@ -525,6 +529,10 @@ object Understanding {
         // colours and ideas, and what is not wanted
         val hues = c.colours.map { Hue(it, null) } + c.ideas.map { Hue(it, Words.IDEAS.getValue(it)) }
         val level = if (c.number != null || c.half) levelOf(c) else null
+        // "party mode": all of the cabin, when nothing else is said of it
+        if (c.mode && alone && c.ideas.size == 1 && hues.size == 1 && c.looks.isEmpty() && all == Part.ALL && level == null && c.notColours.isEmpty() &&
+            c.notIdeas.isEmpty() && (c.act == null || c.act == Verb.ON) && c.things.isEmpty() && !c.more && !c.also && c.amount == 0
+        ) Words.CABIN[c.ideas[0]]?.let { (id, name) -> return add(Action.Cabin(id), name) }
         if (hues.isNotEmpty()) {
             val louder = when (c.act) {
                 Verb.UP, Verb.MAX -> 9

@@ -21,6 +21,10 @@ export const useSettingsStore = create()(
       nightDim: true,
       nightLevel: { 1: 5, 2: 3 }, // the most automatic light may be after dark, front and handles & feet
       learn: true,
+      // A light at the feet while Ambiance listens, and during a call in the car (android/.../smart/Signs.kt)
+      signs: true,
+      // Festive light on special days (android/.../smart/Days.kt); which days, the phone's settings say
+      specialDays: true,
       // The brightest the music may make the lights, 2–9 ("dimmer" said while it plays; AfterglowLights.kt)
       musicLevel: 9,
       // What is spoken to the lights: 'both' | 'en-IN' | 'hi-IN' (services/voice.js)

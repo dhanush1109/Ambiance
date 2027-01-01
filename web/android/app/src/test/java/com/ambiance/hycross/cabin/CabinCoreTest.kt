@@ -1,6 +1,9 @@
 package com.ambiance.hycross.cabin
 
 import com.ambiance.hycross.lights.LightsLink
+import com.ambiance.hycross.voice.Act
+import com.ambiance.hycross.voice.LightHands
+import com.ambiance.hycross.voice.Understanding
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +39,9 @@ class CabinCoreTest {
         override fun inCar() = car
         var promised: String? = null
         override fun keepPromise() { promised?.let { store[CabinCore.CHOSEN] = it } }
+        /** Today's own light, put in the place of the chosen look (smart/Days). */
+        var festive: String? = null
+        override fun special() = festive?.let { store[CabinCore.CHOSEN] = it } != null
         override fun read(key: String) = store[key]
         override fun write(key: String, value: String) { store[key] = value }
         override fun clock() = time
@@ -91,6 +97,119 @@ class CabinCoreTest {
         assertEquals(emptyList<String>(), phone.took())
         assertTrue(phone.wanted)
         assertEquals(Link.ON, now.link)
+    }
+
+    /** The hands a spoken wish has, as CabinHands has them, as far as colours and brightness go. */
+    private inner class Hands : LightHands by (java.lang.reflect.Proxy.newProxyInstance(LightHands::class.java.classLoader, arrayOf(LightHands::class.java)) { _, m, _ -> error(m.name) } as LightHands) {
+        override fun now() = now.scene
+        override fun lit(part: Part) = core.lit().of(part)
+        override val musicLeads get() = now.music
+        override fun level(part: Part, level: Int) = core.level(part, level)
+        override fun colour(part: Part, hex: String, level: Int?) = if (level == null) core.colour(part, hex) else Light(hex, level).let { core.look(it, it, part = part) }
+    }
+
+    @Test fun anIdeaSaidAfterDarkIsAsBrightAsItSaysAndNoWishForHowBrightNightsAre() {
+        phone.dark = true
+        phone.most = intArrayOf(5, 3)
+        open()
+        fun say(words: String) = Act(Hands()).act(Understanding.understand(words).did, "")
+        for ((words, bright) in mapOf("party" to Levels(9, 7), "something romantic" to Levels(4, 2), "bright red" to Levels(9, 9), "front blue at 50 percent" to Levels(5, 9))) {
+            say(words)
+            assertEquals(words, bright, now.lit)
+            assertEquals(words, 5 to 3, now.settings.nightFront to now.settings.nightFeet)
+        }
+        say("brightness 2")
+        assertEquals("that is one", 2 to 2, now.settings.nightFront to now.settings.nightFeet)
+    }
+
+    @Test fun moodsFromAnotherPhoneJoinTheOwnersAndNoneComesTwice() {
+        open()
+        core.saveLook("Blue")
+        val sent = listOf(
+            SavedLook("", "blue", Light("#0000ff", 5), Light("#00ffff", 3), null, 0), SavedLook("", "Blue", Light("#0000ff", 5), Light("#00ffff", 3), null, 0),
+            SavedLook("", "The same as Blue", now.scene.front, now.scene.feet, null, 0), SavedLook("", "Blue", Light("#00ff00", 5), Light("#00ffff", 3), null, 0),
+        )
+        assertEquals(2, core.addLooks(sent))
+        assertEquals(listOf("Blue", "blue 2", "Blue 3"), now.looks.map { it.name })
+        assertEquals("each can be told apart", 3, now.looks.map { it.id }.toSet().size)
+        assertEquals("sent once more", 0, core.addLooks(sent))
+        assertEquals("the lights hear nothing of it", emptyList<String>(), phone.took())
+    }
+
+    /** Party by day, over after the drive; and the next drive is after dark. */
+    @Test fun theMusicEndedAfterTheDriveLeavesTheNextOneToTheGreeting() {
+        phone.store[CabinCore.CHOSEN] = SceneJson.write(Scene(true, Light("#ff1fb0", 9), Light("#2b3cff", 7)), 50)
+        phone.musicOn = true
+        core.begin()
+        link()
+        phone.pass(30 * 60_000L)
+        drop()
+        phone.pass(20 * 60_000L)
+        core.music(false)
+        phone.took()
+        phone.pass(8 * 3_600_000L)
+        phone.dark = true
+        phone.most = intArrayOf(5, 3)
+        phone.fresh = true
+        link(2)
+        phone.pass(3_000)
+        assertEquals("not a word: the greeting fades it up", emptyList<String>(), phone.took())
+    }
+
+    @Test fun onDiwaliTheLightAfterTheMusicIsDiwalisAndNotTheHours() {
+        phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true},"version":1}"""
+        phone.store[CabinCore.CHOSEN] = AMBER
+        phone.festive = SceneJson.write(Scene(true, Light("#ffb01f", 8), Light("#c2185b", 6)), 60)
+        phone.musicOn = true
+        phone.car = true
+        core.begin()
+        phone.fresh = true
+        link()
+        phone.took()
+        core.music(false)
+        phone.pass(40 * 60_000L)
+        assertEquals("#ffb01f" to "#c2185b", now.scene.front.hex to now.scene.feet.hex)
+        assertEquals("<10ffb01f>", phone.took().last { it.startsWith("<10") })
+    }
+
+    @Test fun onDiwaliTheDriveBeginsWithItsLightAndNeitherThePromiseNorTheHourPutsItOut() {
+        val diwali = SceneJson.write(Scene(true, Light("#ffb01f", 8), Light("#c2185b", 6)), 60)
+        for (settings in listOf("""{"state":{},"version":1}""", """{"state":{"timeOfDayTheme":true},"version":1}""")) {
+            val p = Fake()
+            val c = CabinCore(p)
+            p.store[CabinCore.SETTINGS] = settings
+            p.store[CabinCore.CHOSEN] = AMBER
+            p.promised = SceneJson.write(Scene(true, Light("#2e6bff", 6), Light("#0b2b8a", 3), null, "cobalt-cruise"), 50)
+            p.festive = diwali
+            p.greeter = false
+            p.car = true
+            c.begin()
+            p.fresh = true
+            c.onLights(LightsLink.State.READY, null, 1)
+            p.pass(3_000)
+            assertEquals(settings, "#ffb01f" to "#c2185b", c.state.value.scene.run { front.hex to feet.hex })
+            val sent = p.took()
+            assertEquals("<10ffb01f>", sent.last { it.startsWith("<10") })
+            assertEquals("<010108>", sent.last { it.startsWith("<0101") })
+            p.pass(60 * 60_000L)
+            assertEquals("an hour later still", emptyList<String>(), p.took())
+        }
+    }
+
+    @Test fun fromTheLightOfTheHourBackToTheOwnersOwnAndItStays() {
+        phone.store[CabinCore.SETTINGS] = """{"state":{"timeOfDayTheme":true,"welcomeAnimation":false},"version":1}"""
+        phone.fresh = true
+        open()
+        assertTrue("the hour has the cabin", core.hour() != null)
+        phone.dark = true
+        phone.most = intArrayOf(5, 3)
+        core.mine()
+        assertEquals("#ff8a3d" to "#c22f06", now.scene.front.hex to now.scene.feet.hex)
+        assertEquals("chosen as bright as ever, but nobody has just asked for that", Levels(7, 4) to Levels(5, 3), now.scene.levels to now.lit)
+        assertEquals(listOf("<0701>", "<10ff8a3d>", "<010105>", "<09c22f06>", "<010203>"), phone.took())
+        phone.pass(40 * 60_000L)
+        assertEquals("the hour has nothing to say any more", "#ff8a3d", now.scene.front.hex)
+        assertEquals(null, core.hour())
     }
 
     @Test fun letsGoOfTheLightsWhenOutOfSight() {

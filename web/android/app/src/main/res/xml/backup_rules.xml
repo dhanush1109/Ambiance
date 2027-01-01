@@ -5,4 +5,5 @@
     <exclude domain="sharedpref" path="ambiance_player_sounds.xml" />
     <exclude domain="sharedpref" path="ambiance_lights.xml" />
     <exclude domain="file" path="song_sounds.json" />
+    <exclude domain="file" path="drive_report.txt" />
 </full-backup-content>

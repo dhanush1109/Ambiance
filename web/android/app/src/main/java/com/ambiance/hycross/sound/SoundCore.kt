@@ -86,6 +86,11 @@ internal class SoundCore(
         val bars: Curve get() = Chain.bars(curve, BuzzGuard.step(guard), own)
     }
 
+    /** A style whatever the song, for as long as a mood of the whole cabin lasts (cabin/MoodCore). [name] is the mood's. */
+    private class ForNow(val style: Style, val name: String)
+
+    private var forNow: ForNow? = null
+
     private val decider = Decider(scope, { withContext(disk) { songs.find(it) } }, ::remember, around::kindOf)
 
     private var watching: Job? = null // while it is switched on
@@ -111,17 +116,30 @@ internal class SoundCore(
 
     // ---- what a screen can ask for ([CarSound] says what each does)
 
-    fun turn(on: Boolean) = change { it.copy(on = on) }
+    fun turn(on: Boolean) {
+        if (!on) forNow = null
+        change { it.copy(on = on) }
+    }
+
+    /** [style] for now, or null for the sound there would be without it. Nothing of it is written down. */
+    fun forNow(style: Style?, name: String) {
+        forNow = style?.let { ForNow(it, name) }
+        refresh()
+    }
     fun guard(step: Int) = change { it.copy(guard = step.coerceIn(BuzzGuard.FIRST, BuzzGuard.LAST)) }
     fun everywhere(on: Boolean) = change { it.copy(everywhere = on) }
     fun simple(on: Boolean) = change { it.copy(simple = on) }
     fun car(name: String?) = change { it.copy(car = name.orEmpty()) }
 
     /** The first time it begins with what is heard now. After that, with what the owner has made of it. */
-    fun own(on: Boolean) = change { it.copy(own = on, ownBars = it.ownBars ?: if (on) bars() else null) }
+    fun own(on: Boolean) {
+        forNow = null // theirs from here, and what was only lent is not to become it
+        change { it.copy(own = on, ownBars = it.ownBars ?: if (on) bars() else null) }
+    }
 
     /** Heard at once, and written down when the finger rests. */
     fun draw(bars: Curve) {
+        forNow = null
         settings = settings.copy(own = true, ownBars = bars)
         drawing?.cancel()
         drawing = scope.launch {
@@ -133,6 +151,7 @@ internal class SoundCore(
 
     fun keep() {
         val s = song ?: return
+        forNow = null
         val d = Decision(decision?.style ?: Style.NEUTRAL, From.OWN, bars())
         deciding?.cancel()
         decision = d
@@ -142,6 +161,7 @@ internal class SoundCore(
 
     fun forget() {
         val s = song ?: return
+        forNow = null
         deciding?.cancel()
         deciding = scope.launch {
             withContext(disk) { songs.forget(s.name.key) }
@@ -188,6 +208,7 @@ internal class SoundCore(
 
     private fun aim(s: SoundSettings): Aim = when {
         comparing != null -> Aim(Curve.FLAT, s.guard, own = false) // the guard stays, for the doors' sake
+        forNow != null -> Aim(forNow!!.style.curve, s.guard, own = false)
         s.own -> Aim(s.ownBars ?: Curve.FLAT, s.guard, own = true)
         else -> (decision ?: before).let { Aim(it?.curve ?: Curve.FLAT, s.guard, it?.own == true) }
     }
@@ -285,9 +306,10 @@ internal class SoundCore(
             status = SoundWords.status(reach, player),
             help = if (reach == Reach.STARTING && !lasts) null else SoundWords.help(reach, player, playing?.playing == true, s.on && around.canSearch, bluetooth.firstOrNull()?.name),
             song = playing,
-            sound = if (playing == null) "" else SoundWords.sound(s.own, decision),
-            why = if (playing == null) "" else SoundWords.why(s.own, decision),
-            bars = if (active || s.own) aim.bars else Curve.FLAT,
+            sound = forNow?.name ?: if (playing == null) "" else SoundWords.sound(s.own, decision),
+            why = forNow?.let { SoundWords.forNow(it.style, it.name) } ?: if (playing == null) "" else SoundWords.why(s.own, decision),
+            // their own bars stay in sight under a mood's sound: a finger on one of them goes on from there
+            bars = if (forNow != null && s.own) Aim(s.ownBars ?: Curve.FLAT, s.guard, own = true).bars else if (active || s.own) aim.bars else Curve.FLAT,
             guard = s.guard, own = s.own, kept = decision?.own == true, holds = !active || desk.holds,
             everywhere = s.everywhere, simple = s.simple, bluetooth = bluetooth.map { it.name }, car = carOf(bluetooth, s.car),
         )

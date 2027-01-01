@@ -45,10 +45,13 @@ import com.ambiance.hycross.afterglow.AfterglowConductor;
 import com.ambiance.hycross.afterglow.AfterglowDesigns;
 import com.ambiance.hycross.afterglow.AfterglowLights;
 import com.ambiance.hycross.cabin.Cabin;
+import com.ambiance.hycross.cabin.CabinMoods;
 import com.ambiance.hycross.cabin.Levels;
+import com.ambiance.hycross.drive.DriveLog;
 import com.ambiance.hycross.lights.LightsLink;
 import com.ambiance.hycross.smart.CarArrival;
 import com.ambiance.hycross.smart.Habits;
+import com.ambiance.hycross.smart.Signs;
 import com.ambiance.hycross.sound.AutoEq;
 import com.ambiance.hycross.sound.SoundCard;
 import com.ambiance.hycross.voice.Ears;
@@ -205,6 +208,7 @@ final class CarWebHost implements SurfaceCallback {
 
     private final LightsLink.Listener onLights = now -> emit("lights", lightsJson(now));
     private final AutoEq.Listener onAutoEq = now -> emit("autoEq", now.json().toString());
+    private final Runnable onMood = () -> emit("cabinMood", "{\"id\":" + (CabinMoods.id() == null ? "null" : JSONObject.quote(CabinMoods.id())) + "}");
     private final Runnable onHour = () -> {
         String light = Cabin.hour();
         if (light != null) emit("hour", light);
@@ -238,6 +242,7 @@ final class CarWebHost implements SurfaceCallback {
         saved().registerOnSharedPreferenceChangeListener(onSaved);
         LightsLink.addListener(onLights);
         Cabin.addHourListener(onHour);
+        CabinMoods.addListener(onMood);
         SoundCard.addListener(car, onAutoEq);
         trip = new TripMeter(car);
         trip.setListener(t -> {
@@ -267,6 +272,7 @@ final class CarWebHost implements SurfaceCallback {
     /** The car screen is up: keep the link, and let the page know it is in front. */
     void resume() {
         shown = true;
+        DriveLog.screen(true);
         if (pageWantsLights) LightsLink.want(car, LightsLink.Who.CAR, true);
         if (web != null) web.onResume();
         watchFrames();
@@ -278,10 +284,12 @@ final class CarWebHost implements SurfaceCallback {
     /** Another app is on the car screen: the lights stay as they are, and the link closes after a moment. */
     void pause() {
         shown = false;
+        DriveLog.screen(false);
         openedAt = 0;
         emit("screen", "{\"shown\":false}");
         LightsLink.want(car, LightsLink.Who.CAR, false);
         Ears.stop(Ears.CAR);
+        Signs.listening(car, Ears.CAR, false); // the page hears of it, but may not get to say so any more
         if (web != null) web.onPause();
         if (afterglow != null) afterglow.pause();
         cancelDrag();
@@ -293,6 +301,7 @@ final class CarWebHost implements SurfaceCallback {
         saved().unregisterOnSharedPreferenceChangeListener(onSaved);
         LightsLink.removeListener(onLights);
         Cabin.removeHourListener(onHour);
+        CabinMoods.removeListener(onMood);
         SoundCard.removeListener(car, onAutoEq);
         if (trip != null) trip.stop();
         closeAfterglow("the car screen closed");
@@ -972,6 +981,24 @@ final class CarWebHost implements SurfaceCallback {
             return edges;
         }
 
+        /** The mood of the whole cabin that is on, by its id, or null; a change comes as "cabinMood" {id}. */
+        @JavascriptInterface
+        public String cabinMoodNow() {
+            return CabinMoods.id();
+        }
+
+        /** Light, Afterglow and sound together. */
+        @JavascriptInterface
+        public void cabinMood(String id) {
+            CabinMoods.choose(id);
+        }
+
+        /** Away with it, and all is as it was before. */
+        @JavascriptInterface
+        public void cabinMoodOver() {
+            CabinMoods.undo();
+        }
+
         /** How bright the two parts really are: after dark, less than the page has chosen. Null while nobody knows. */
         @JavascriptInterface
         public String lit() {
@@ -1104,6 +1131,18 @@ final class CarWebHost implements SurfaceCallback {
         @JavascriptInterface
         public void voiceStop() {
             main.post(() -> Ears.stop(Ears.CAR));
+        }
+
+        /** Someone is speaking to the page, or what they said is still being read: the cabin shows it. */
+        @JavascriptInterface
+        public void listening(boolean on) {
+            Signs.listening(car, Ears.CAR, on);
+        }
+
+        /** Someone has reached for the lights on the page. */
+        @JavascriptInterface
+        public void handsOn() {
+            LightsLink.handsOn();
         }
 
         /** One short line on the car screen while Afterglow covers the page. */

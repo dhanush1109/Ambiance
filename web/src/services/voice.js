@@ -100,7 +100,24 @@ function bridge() {
 export function initVoice() {
   if (!canHear()) return
   Promise.resolve(bridge().state()).catch(() => {})
-  if (isCarShell()) listenOnOpening()
+  if (!isCarShell()) return
+  showInTheCabin()
+  listenOnOpening()
+}
+
+/**
+ * While someone speaks to this page the cabin shows it, by a soft light at the feet (android/.../smart/Signs.kt); and whoever
+ * reaches for the lights here has them back at once.
+ */
+function showInTheCabin() {
+  let hears = false
+  useVoiceStore.subscribe((s) => {
+    const now = s.open && (s.phase === 'listening' || s.phase === 'thinking')
+    if (now !== hears) carCall('listening', (hears = now))
+  })
+  useLightStore.subscribe((s, prev) => {
+    if (s.lastManualAt !== prev.lastManualAt) carCall('handsOn')
+  })
 }
 
 /** Ask for the microphone while the phone is in the hand: in the car Android cannot ask. */
@@ -306,7 +323,7 @@ function closeSoon(ms) {
 export function pick(choice) {
   const text = voice().text
   perform(choice).then(() => {
-    if (text && !choice.did.some((d) => ['undo', 'leave', 'nothing', 'help', 'music', 'power', 'surprise'].includes(d.do))) {
+    if (text && !choice.did.some((d) => ['undo', 'leave', 'nothing', 'help', 'music', 'power', 'surprise', 'cabin'].includes(d.do))) {
       usePhrasesStore.getState().teach(text, { ...lookNow(), at: 0 })
     }
   })

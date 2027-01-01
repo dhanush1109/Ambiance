@@ -88,6 +88,8 @@ class CabinCore(private val phone: Phone) {
         fun greets(): Boolean
         /** The phone is in the car now (Android Auto). */
         fun inCar(): Boolean
+        /** A drive begins: if today is a day with a light of its own, that is the one chosen now, and the answer is yes (smart/Days). */
+        fun special(): Boolean = false
         /** If the owner said yes to a look for this time of the day, that is the one chosen now (smart/Habits). */
         fun keepPromise()
         fun read(key: String): String?
@@ -296,7 +298,8 @@ class CabinCore(private val phone: Phone) {
         if (dayClock == null) watchTheDay() // a glance at Ambiance on the way does not put the next hour off
         val newDrive = phone.newDrive()
         // what a fade left half done belongs to the drive it was cut in: the next one begins gently again
-        val back = repaint || cut && !newDrive
+        // and where the greeting waits, the look after the music is the greeting's too: by day it may have been far brighter
+        val back = repaint && !(newDrive && phone.greets()) || cut && !newDrive
         val hour = cutDay && !newDrive
         val wanders = driftWaits || driftCut != null
         repaint = false
@@ -321,9 +324,11 @@ class CabinCore(private val phone: Phone) {
         // but it lights lights that were switched off last, and then there is no hour to follow.
         val fresh = (inFront || s.timeOfDayTheme && now.scene.power && now.scene.effect == null || !phone.greets()) && phone.claimWelcome()
         if (newDrive && !fresh) recall(news = false) // what will be greeted with, not where the lights had wandered to
+        // On Diwali the cabin has the light of Diwali, and not that of the evening: the hour has nothing to say on this drive
+        val special = fresh && phone.special()
         if (fresh) {
-            touchedSinceLinked = false
-            if (!s.timeOfDayTheme) phone.keepPromise()
+            touchedSinceLinked = special
+            if (!s.timeOfDayTheme && !special) phone.keepPromise()
             // The owner's look, wherever the lights had gone on to by themselves
             recall(news = false)
             setLit(now.scene.levels.atMost(phone.ceiling()))
@@ -332,7 +337,7 @@ class CabinCore(private val phone: Phone) {
         val plain = now.scene.power && now.scene.effect == null
         if (fresh && s.welcomeAnimation && plain) welcome()
         else if (back || (fresh && s.restoreLastState && chosen)) show()
-        if (fresh && s.timeOfDayTheme && plain) {
+        if (fresh && s.timeOfDayTheme && plain && !special) {
             // after the fade, not instead of it
             if (now.auto == Auto.WELCOME) after = ::theDay
             else {
@@ -417,6 +422,12 @@ class CabinCore(private val phone: Phone) {
 
     /** The whole of [scene] at once: a taught phrase, going back to how it was. */
     fun take(scene: Scene, lit: Levels = scene.levels) = byHand({ scene }, { lit }) { show() }
+
+    /** The owner's own look, in place of one that came by itself ([hour]): a choice like any other, but nobody has just asked for it bright. */
+    fun mine() {
+        val own = SceneJson.read(phone.read(CHOSEN))?.scene ?: return
+        take(own, own.levels.atMost(phone.ceiling()))
+    }
 
     /** The look before this one. False when there is none. */
     fun goBack(): Boolean {
@@ -620,7 +631,7 @@ class CabinCore(private val phone: Phone) {
     private fun catchUp() {
         if (begunByMusic) {
             begunByMusic = false
-            touchedSinceLinked = false
+            touchedSinceLinked = phone.special()
             recall(news = false)
             setLit(now.scene.levels.atMost(phone.ceiling()))
         }
@@ -808,12 +819,26 @@ class CabinCore(private val phone: Phone) {
         val s = now.real
         val at = phone.clock()
         val looks = LooksJson.read(phone.read(LOOKS))
-        val wish = name.trim().ifEmpty { "Look ${looks.size + 1}" }
-        // two of one name could not be told apart: "Blue", "Blue 2"
-        val free = generateSequence(1) { it + 1 }.map { if (it == 1) wish else "$wish $it" }.first { n -> looks.none { it.name.equals(n, ignoreCase = true) } }
-        val look = SavedLook("fav-${at.toString(36)}-n", free, s.front, s.feet, s.effect, at)
+        val look = SavedLook("fav-${at.toString(36)}-n", free(name.trim().ifEmpty { "Look ${looks.size + 1}" }, looks), s.front, s.feet, s.effect, at)
         looks(looks + look)
         return look
+    }
+
+    /** Two of one name could not be told apart: "Blue", "Blue 2". */
+    private fun free(wish: String, looks: List<SavedLook>) =
+        generateSequence(1) { it + 1 }.map { if (it == 1) wish else "$wish $it" }.first { n -> looks.none { it.name.equals(n, ignoreCase = true) } }
+
+    /** Looks from another phone ([LooksFile]): those that are not here yet, behind the owner's. How many they were. */
+    fun addLooks(more: List<SavedLook>): Int {
+        val at = phone.clock()
+        val was = LooksJson.read(phone.read(LOOKS))
+        val all = was.toMutableList()
+        for (l in more) {
+            if (all.any { it.front == l.front && it.feet == l.feet && it.effect?.id == l.effect?.id }) continue
+            all += l.copy(id = "fav-${at.toString(36)}-s${all.size}", name = free(l.name, all), at = at)
+        }
+        if (all.size > was.size) looks(all)
+        return all.size - was.size
     }
 
     fun renameLook(id: String, name: String) {

@@ -50,6 +50,7 @@ class UnderstandingTest {
         is Action.Music -> "music ${onOff(on)}"
         is Action.Drift -> "drift ${onOff(on)}"
         is Action.Mood -> "mood $id ${part.zone}"
+        is Action.Cabin -> "cabin $id"
         is Action.Saved -> "saved $id"
         is Action.Design -> "design $id"
         is Action.Theme -> "theme $id"
@@ -89,6 +90,7 @@ class UnderstandingTest {
         same("DESIGNS", Words.DESIGNS)
         same("THEMES", Words.THEMES)
         same("LOOKS", Words.LOOKS)
+        same("CABIN", Words.CABIN.by(asIs) { JSONArray(listOf(it.first, it.second)) })
         same("SAYINGS", Words.SAYINGS.by({ if (it == Saying.MUSIC_ON) "musicOn" else it.name.lowercase() }, { it }))
         val words = page.getJSONObject("words")
         assertEquals(words.getString("NOT"), Words.NOT)

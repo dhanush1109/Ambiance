@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
+import com.ambiance.hycross.sound.brain.Style
 import com.ambiance.hycross.sound.engine.BuzzGuard
 import com.ambiance.hycross.sound.engine.Chain
 import com.ambiance.hycross.sound.engine.Curve
@@ -65,6 +66,12 @@ object CarSound {
 
     /** A bar is being dragged: `draw(state.bars.with(bar, gain))`. This makes the bars the owner's own ([own]). */
     fun draw(bars: Curve) = ask { draw(bars) }
+
+    /** One of the measured styles whatever the song, while the mood of the whole cabin called [name] lasts; null when it is over. Kept nowhere. */
+    fun forNow(style: Style?, name: String = "") {
+        if (running == null && (style == null || !shown.value.on)) return // off, it costs nothing
+        ask { forNow(style, name) }
+    }
 
     /** Keeps the bars as they are now for the song that plays, and gives every other song its own sound again. */
     fun keep() = ask { keep() }

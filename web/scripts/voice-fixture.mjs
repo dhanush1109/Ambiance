@@ -197,7 +197,7 @@ function line(d) {
     case 'mood': return `mood ${d.id} ${d.zone}`
     case 'surprise': return `surprise ${d.zone}`
     case 'leave': return `leave ${d.colours.join(' ')}`
-    case 'saved': case 'design': case 'theme': return `${d.do} ${d.id}`
+    case 'saved': case 'design': case 'theme': case 'cabin': return `${d.do} ${d.id}`
     case 'look': return `look ${lookLine(d.look)}`
     case 'effect': return `effect ${d.family} ${d.index} ${d.name}`
     case 'speed': return `speed ${d.by}`

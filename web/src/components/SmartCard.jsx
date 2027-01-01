@@ -18,6 +18,16 @@ const SWITCHES = [
     hint: 'What Ambiance lights by itself, and Music Sync, stays gentle on your eyes at night. If you set the brightness yourself after dark, that becomes the limit.',
   },
   {
+    key: 'signs',
+    label: 'Glow at your feet',
+    hint: 'A soft light there while Ambiance listens to you, and while your phone rings or you are on a call in the car. Then your light is back.',
+  },
+  {
+    key: 'specialDays',
+    label: 'Festive light on special days',
+    hint: 'On Diwali, Holi and the like, and on your own days, the cabin greets you in that day’s light. Your own light is back the day after. You choose the days on your phone.',
+  },
+  {
     key: 'learn',
     label: 'Learn what I like',
     hint: 'Quick moods shows the looks you really use, and now and then Ambiance asks whether to start with one. Kept on this phone only.',

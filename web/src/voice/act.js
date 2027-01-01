@@ -10,6 +10,8 @@ import { useSettingsStore } from '../state/settingsStore'
 import { useFavoritesStore } from '../state/favoritesStore'
 import { useAfterglowDesignStore } from '../state/afterglowDesignStore'
 import { useAfterglowThemeStore } from '../state/afterglowThemeStore'
+import { leaveCabinMood, setCabinMood } from '../services/cabinMoods'
+import { IDEAS } from './words'
 
 /**
  * Doing what was understood (understand.js), through the same calls a finger makes, so a spoken wish
@@ -73,15 +75,19 @@ function goTo(look) {
 }
 
 const ACTIONS = {
-  colour: (d) => {
-    controller.setColor(d.zone, d.hex)
-    if (d.brightness != null) controller.setBrightness(d.zone, d.brightness)
-  },
+  colour: (d) => (d.brightness == null ? controller.setColor(d.zone, d.hex) : controller.setLight(d.zone, d.hex, d.brightness)),
   bright: brightness,
   power: (d) => controller.setPower(d.on),
   mood: (d) => {
     const m = MOODS.find((x) => x.id === d.id)
     if (m) controller.applyMood(m, { zone: d.zone ?? 3 })
+  },
+  // a mood of the whole cabin is the phone's side's to set; where there is none, the light of the word
+  cabin: (d) => {
+    if (setCabinMood(d.id)) return
+    const [front, feet, frontLevel, feetLevel] = IDEAS[d.idea]
+    controller.setLight(1, front, frontLevel)
+    controller.setLight(2, feet, feetLevel)
   },
   saved: (d) => {
     const f = useFavoritesStore.getState().items.find((x) => x.id === d.id)
@@ -101,9 +107,9 @@ const ACTIONS = {
   speed: (d) => controller.setSpeed(useLightStore.getState().speed + d.by),
   design: (d) => useAfterglowDesignStore.getState().setDesign(d.id),
   theme: (d) => useAfterglowThemeStore.getState().setTheme(d.id),
-  undo: () => goTo(lookBefore()),
+  undo: () => leaveCabinMood() || goTo(lookBefore()),
   // after "party mode" and "too bright", one step back is the party again, only brighter
-  leave: (d) => goTo(lookBefore(partOf(d.colours))),
+  leave: (d) => leaveCabinMood(d.colours) || goTo(lookBefore(partOf(d.colours))),
   nothing: () => {},
   help: () => {},
 }

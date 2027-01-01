@@ -56,6 +56,8 @@ import com.ambiance.hycross.ui.light.CabinView
 import com.ambiance.hycross.ui.light.PictureClock
 import com.ambiance.hycross.ui.light.View
 import com.ambiance.hycross.ui.parts.Glyph
+import com.ambiance.hycross.ui.parts.GoRow
+import com.ambiance.hycross.ui.parts.Group
 import com.ambiance.hycross.ui.parts.Icon
 import com.ambiance.hycross.ui.parts.LocalSay
 import com.ambiance.hycross.ui.parts.LocalTouch
@@ -72,7 +74,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun Moods(
     s: CabinState, core: CabinCore, catalogue: Catalogue, picture: CabinPicture?, favourites: List<String>, clock: PictureClock,
-    list: LazyGridState, top: Dp, bottom: Dp, more: (SavedLook) -> Unit,
+    list: LazyGridState, top: Dp, bottom: Dp, photo: () -> Unit = {}, more: (SavedLook) -> Unit,
 ) {
     val type = LocalType.current
     val touch = LocalTouch.current
@@ -95,6 +97,7 @@ fun Moods(
         GridCells.Adaptive(138.dp), Modifier.fillMaxSize(), list, PaddingValues(16.dp, top, 16.dp, bottom), verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "whole", span = { GridItemSpan(maxLineSpan) }) { WholeCabin(Modifier.padding(bottom = 8.dp)) }
         item(key = "yours", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 BasicText("Yours", Modifier.semantics { heading() }, style = type.head)
@@ -118,6 +121,9 @@ fun Moods(
                 l.name, l.front, l.feet, l.effect, lit && kept?.id == l.id, if (arrived) 99 else i, picture, catalogue, clock, Modifier.animateItem(),
                 more = { touch.click(); more(l) },
             ) { touch.click(); core.applyLook(l); offerBack(l.name) }
+        }
+        item(key = "photo", span = { GridItemSpan(maxLineSpan) }) {
+            Group { GoRow("A light from a photo", "Its two main colours become your cabin.", Icon.Sparkle, go = photo) }
         }
         item(key = "ready", span = { GridItemSpan(maxLineSpan) }) {
             BasicText("Ready-made", Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = type.head)

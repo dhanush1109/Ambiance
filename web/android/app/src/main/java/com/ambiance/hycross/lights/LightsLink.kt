@@ -28,6 +28,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.ambiance.hycross.car.CardiFrames
 import com.ambiance.hycross.car.WriteRoutes
+import com.ambiance.hycross.drive.DriveLog
 import com.ambiance.hycross.smart.Look
 import com.ambiance.hycross.smart.SmartSettings
 import java.text.SimpleDateFormat
@@ -37,6 +38,9 @@ import java.util.EnumSet
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Ambiance's one link to the ambient controller.
@@ -90,9 +94,14 @@ object LightsLink {
     /** With Android Auto connected and the link let go: how often to write down that the drive goes on. */
     private const val DRIVE_MS = 5 * 60_000L
     private const val WELCOME_MS = 5_000L
+    /** A cue that is worth opening the link for comes within this, or not at all: another phone may have the lights. */
+    private const val REACH_MS = 12_000L
 
-    /** Who wants the lights. CLASSIC is the page of version 1, opened from the new screens and closed again: each lets go only for itself. */
-    enum class Who { PHONE, CLASSIC, CAR, MUSIC, GREETING }
+    /**
+     * Who wants the lights. CLASSIC is the page of version 1, opened from the new screens and closed again: each lets go only
+     * for itself. CUE holds the link for as long as something is lent ([lend]), and never sends by itself.
+     */
+    enum class Who { PHONE, CLASSIC, CAR, MUSIC, GREETING, CUE }
 
     enum class State { IDLE, CONNECTING, READY, FAILED }
 
@@ -116,6 +125,11 @@ object LightsLink {
         fun onTold(who: Who, frame: ByteArray)
     }
 
+    private val lentNow = MutableStateFlow<Cue?>(null)
+    /** The sign the handles and feet give just now ([lend]); null while they have their own light, or fade back to it. */
+    @JvmStatic
+    val cue: StateFlow<Cue?> = lentNow.asStateFlow()
+
     private val thread = HandlerThread("ambiance-lights").apply { start() }
     private val h = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
@@ -132,6 +146,10 @@ object LightsLink {
     private var errandUntil = 0L
     private val queue = SendQueue()
     private val shown = Shown()
+    private val loan = Loan()
+    private var lending = false
+    /** Waits for the link to open. */
+    private var reaching: Cue? = null
     private val plan = RetryPlan()
     private var gatt: BluetoothGatt? = null
     private var routes: WriteRoutes? = null
@@ -167,6 +185,11 @@ object LightsLink {
         if (!ready || queue.size > 0 || flying != null) return@Runnable
         for ((k, f) in repeat.take()) queue.put(k, f)
         pump()
+    }
+    private val loanRun = Runnable { fade() }
+    private val reachRun = Runnable {
+        reaching = null
+        if (!loan.lent) letGo(Who.CUE)
     }
     private val driveRun = object : Runnable {
         override fun run() {
@@ -206,11 +229,14 @@ object LightsLink {
                 pace()
                 // whoever asks is told, even one who had asked before: a page that was loaded again knows nothing
                 if (ready) tell(State.READY, "Connected", null) else tryNow()
-            } else if (users.remove(who)) {
-                pace()
-                if (users.isEmpty()) linger()
-            }
+            } else letGo(who)
         }
+    }
+
+    private fun letGo(who: Who) {
+        if (!users.remove(who)) return
+        pace()
+        if (users.isEmpty()) linger()
     }
 
     /** Nobody holds the link: it closes in a while. */
@@ -236,6 +262,7 @@ object LightsLink {
         app = a
         if (watchingBluetooth) return
         watchingBluetooth = true
+        giveBackLate()
         // Android mostly says nothing about a link that goes with Bluetooth itself
         a.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
@@ -244,7 +271,9 @@ object LightsLink {
                         if (!ready && !linking && scanning == null) return
                         scanning = null // it ended with Bluetooth
                         flying?.let { (k, f) -> queue.putBack(k, f) }
+                        val owes = lending
                         drop()
+                        if (owes) comeBack()
                         found = null
                         if (wanted()) cannot("Bluetooth is off", BLUETOOTH_OFF) else quiet()
                     }
@@ -275,12 +304,119 @@ object LightsLink {
             if (who != Who.MUSIC) shown.note(kind, frame)
             if (who == Who.PHONE || who == Who.CLASSIC || who == Who.CAR) handAt = clock()
             if (watchers.isNotEmpty()) main.post { for (w in watchers) w.onTold(who, frame) }
-            queue.put(kind, frame)
+            put(kind, frame)
             errandUntil = clock() + ERRAND_MS
             if (users.isEmpty()) linger()
             if (ready) pump() else if (!linking && scanning == null) tryNow()
         }
         return true
+    }
+
+    /** All that is meant for the cabin goes this way: while a part of it is lent, what is for that part waits ([Loan]). */
+    private fun put(kind: Kind, frame: ByteArray) {
+        for ((k, f) in loan.pass(kind, frame)) queue.put(k, f)
+        if (loan.lent != lending) lentChanged()
+    }
+
+    // --------------------------------------------------------------- a sign --
+
+    /**
+     * The handles and feet give a sign for a moment, whoever has the cabin, and get their own light back ([takeBack], or after
+     * [Cue.longestMs]). Nothing else hears of it, and nothing of it is kept. [reach]: open the link for it if it is not there.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun lend(ctx: Context, cue: Cue, reach: Boolean = false) {
+        val a = ctx.applicationContext
+        h.post {
+            attach(a)
+            if (ready) lendNow(cue)
+            // a link that opens is told everything afresh, and an effect would begin anew for a sign that cannot be given
+            else if (reach && reaching == null && loan.would(cue)) {
+                reaching = cue
+                users.add(Who.CUE)
+                h.postDelayed(reachRun, REACH_MS)
+                tryNow()
+            }
+        }
+    }
+
+    /** Whoever asked for [cue] is done with it: the handles and feet fade back to what they would have shown by now. */
+    @JvmStatic
+    fun takeBack(cue: Cue) {
+        h.post {
+            if (reaching == cue) {
+                h.removeCallbacks(reachRun)
+                reachRun.run()
+            }
+            loan.done(cue)
+            fade()
+        }
+    }
+
+    /** Someone reached for the lights, on any screen: what was lent is theirs again at once. */
+    @JvmStatic
+    fun handsOn() {
+        h.post {
+            for ((k, f) in loan.handsOn()) queue.put(k, f)
+            lentChanged()
+            pump()
+        }
+    }
+
+    private fun lendNow(cue: Cue) {
+        val most = app?.let { SmartSettings.ceiling(it)[1] } ?: return
+        if (loan.ask(cue, clock(), most)) fade() else if (!loan.lent) letGo(Who.CUE)
+    }
+
+    /**
+     * Told a moment ago, and nobody has stayed: the engine was started, or the link broke as a sign was given back. The light is
+     * to come back all the same.
+     */
+    private fun comeBack() {
+        if (users.isNotEmpty() || clock() >= lingerUntil) return
+        for ((k, f) in shown.again().ifEmpty { savedLook() }) put(k, f)
+        errandUntil = clock() + ERRAND_MS
+    }
+
+    /** One step of the way there or back, and the next when it is due. */
+    private fun fade() {
+        h.removeCallbacks(loanRun)
+        for ((k, f) in loan.next(clock())) queue.put(k, f)
+        lentChanged()
+        loan.wait(clock())?.let { h.postDelayed(loanRun, it) }
+        pump()
+    }
+
+    private fun lentChanged() {
+        if (lentNow.value != loan.cue) {
+            note(loan.cue?.let { "a sign at the feet: ${it.name.lowercase(Locale.ROOT)}" } ?: "the sign is over")
+            lentNow.value = loan.cue
+        }
+        if (loan.lent == lending) return
+        lending = loan.lent
+        // Ambiance may end in the middle of it, and the controller would go on showing it
+        prefs()?.edit()?.run { if (lending) putLong("lent", System.currentTimeMillis()) else remove("lent") }?.apply()
+        if (lending) {
+            users.add(Who.CUE)
+            pace()
+        } else {
+            h.removeCallbacks(loanRun)
+            if (reaching == null) letGo(Who.CUE)
+        }
+    }
+
+    /** Ambiance ended while something was lent, and this is its next beginning: the owner's look once more. */
+    private fun giveBackLate() {
+        val since = prefs()?.getLong("lent", 0L) ?: 0L
+        if (since == 0L) return
+        prefs()?.edit()?.remove("lent")?.apply()
+        if (Drive.isNew(since, System.currentTimeMillis())) return // without power since, or welcomed since
+        note("Ambiance had ended during a sign at the feet")
+        for ((k, f) in savedLook()) queue.put(k, f)
+        errandUntil = clock() + ERRAND_MS
+        if (users.isEmpty()) linger()
+        h.post { tryNow() }
     }
 
     /** When a screen last sent anything (elapsedRealtime): after that, nothing automatic may change the lights. */
@@ -297,7 +433,7 @@ object LightsLink {
     @JvmStatic
     fun showAgain() {
         h.post {
-            for ((k, f) in shown.again().ifEmpty { savedLook() }) queue.put(k, f)
+            for ((k, f) in shown.again().ifEmpty { savedLook() }) put(k, f)
             pump()
         }
     }
@@ -312,6 +448,11 @@ object LightsLink {
      */
     @JvmStatic
     fun claimWelcome(): Boolean = synchronized(this) { freshDrive.also { freshDrive = false } }
+
+    /** When this phone last talked to the lights (wall clock); 0: never. */
+    @JvmStatic
+    fun lastReached(ctx: Context): Long =
+        if (isReady()) System.currentTimeMillis() else ctx.getSharedPreferences("ambiance_lights", Context.MODE_PRIVATE).getLong("linkedAt", 0L)
 
     /** What would keep a command from the lights right now, in words for the driver; null when nothing would. */
     @JvmStatic
@@ -482,6 +623,9 @@ object LightsLink {
         linking = false
         if (ready) stamp()
         ready = false
+        // The next link is told everything afresh: what is left of a sign would come after that, and stay
+        if (loan.lost()) queue.forget(Kind.COLOUR_REAR, Kind.BRIGHT_REAR)
+        lentChanged()
         if (g != null) {
             try { g.disconnect() } catch (_: RuntimeException) {}
             try { g.close() } catch (_: RuntimeException) {}
@@ -523,16 +667,11 @@ object LightsLink {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 note(if (ready) "the link dropped ($status)" else "no link ($status)")
                 if (ready) {
-                    val waiting = flying
+                    flying?.let { (k, f) -> queue.putBack(k, f) }
                     drop()
                     found = null
                     plan.reset()
-                    waiting?.let { (k, f) -> queue.putBack(k, f) }
-                    // Told a moment ago, and nobody has stayed: the engine was started, and the light is to come back all the same
-                    if (users.isEmpty() && clock() < lingerUntil) {
-                        for ((k, f) in shown.again().ifEmpty { savedLook() }) queue.put(k, f)
-                        errandUntil = clock() + ERRAND_MS
-                    }
+                    comeBack()
                     if (!wanted()) return quiet()
                     retryAt = clock() + plan.failed()
                     tell(State.CONNECTING, "Reconnecting to your controller", null)
@@ -580,11 +719,16 @@ object LightsLink {
             val since = ArrayList<Pair<Kind, ByteArray>>()
             generateSequence { queue.poll() }.toCollection(since)
             // nothing told yet: Android has closed and started Ambiance during a stop, and only the saved look is left
-            for ((k, f) in shown.again().ifEmpty { savedLook() }) queue.put(k, f)
+            for ((k, f) in shown.again().ifEmpty { savedLook() }) put(k, f)
             for ((k, f) in since) queue.put(k, f)
         }
         pace()
         tell(State.READY, "Connected", null)
+        reaching?.let {
+            h.removeCallbacks(reachRun)
+            reaching = null
+            lendNow(it)
+        }
         pump()
     }
 
@@ -735,6 +879,7 @@ object LightsLink {
 
     private fun lost() {
         drop()
+        comeBack()
         retryAt = clock() + plan.failed()
         tell(State.CONNECTING, "Reconnecting to your controller", null)
         h.removeCallbacks(openRun)
@@ -769,6 +914,7 @@ object LightsLink {
 
     private fun note(what: String) {
         Log.i(TAG, what)
+        DriveLog.note("lights: $what")
         synchronized(log) {
             if (log.size >= 300) log.removeFirst()
             log.addLast("${stampFormat.format(Date())}  $what")

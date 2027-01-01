@@ -59,6 +59,9 @@ data class VoiceState(
     /** A question of its own, asked with the sheet closed. The answer goes to [VoiceSession.answerTeach]. */
     val teach: Teach? = null,
 ) {
+    /** Someone is being listened to, or what they said is still being read. */
+    val hears: Boolean get() = open && (phase == Phase.LISTENING || phase == Phase.THINKING)
+
     enum class Phase {
         /** Tap and speak, or type. */
         READY,
@@ -154,8 +157,7 @@ class VoiceSession(
 
     /** The microphone button, here and on the sheet: listen, or stop listening. */
     fun talk() {
-        val now = state.value
-        if (now.open && (now.phase == Phase.LISTENING || now.phase == Phase.THINKING)) close()
+        if (state.value.hears) close()
         else listen(byItself = false)
     }
 

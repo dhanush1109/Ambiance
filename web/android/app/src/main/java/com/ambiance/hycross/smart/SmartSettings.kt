@@ -21,6 +21,10 @@ object SmartSettings {
         val learn: Boolean = true,
         /** The brightest the music may make the lights. */
         val musicLevel: Int = 9,
+        /** A light at the feet while Ambiance listens, and during a call in the car ([Signs]). */
+        val signs: Boolean = true,
+        /** Festive light on special days ([Days]). */
+        val specialDays: Boolean = true,
     )
 
     @Volatile private var now: Values? = null
@@ -45,6 +49,8 @@ object SmartSettings {
             (night?.optInt("2", 3) ?: 3).coerceIn(1, 9),
             s.optBoolean("learn", true),
             s.optInt("musicLevel", 9).coerceIn(2, 9),
+            s.optBoolean("signs", true),
+            s.optBoolean("specialDays", true),
         )
     }
 

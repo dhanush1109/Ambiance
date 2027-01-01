@@ -313,6 +313,13 @@ export const controller = {
     send(`color:${zone}`, payloadRgb(hw(), r, g, b, zone), { op: 'color', zone, r, g, b })
   },
 
+  /** A colour that says how bright it is as well ("party", "bright red"): as bright as that, and no wish for how bright nights are to be. */
+  setLight(zone, hex, level) {
+    controller.setColor(zone, hex)
+    withBrightness()
+    controller.setBrightness(zone, level, { manual: false })
+  },
+
   setBrightness(zone, level, opts) {
     manual(opts)
     if (opts?.manual !== false) withBrightness()

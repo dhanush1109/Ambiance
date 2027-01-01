@@ -20,6 +20,10 @@ data class Settings(
     val restoreLastState: Boolean = true,
     val welcomeAnimation: Boolean = true,
     val timeOfDayTheme: Boolean = false,
+    /** A light at the feet while Ambiance listens, and during a call in the car (smart/Signs). */
+    val signs: Boolean = true,
+    /** Festive light on special days (smart/Days). */
+    val specialDays: Boolean = true,
     val keepAwake: Boolean = false,
     val haptics: Boolean = true,
     val reduceGlass: Boolean = false,
@@ -47,6 +51,8 @@ data class Settings(
                 restoreLastState = s.optBoolean("restoreLastState", d.restoreLastState),
                 welcomeAnimation = s.optBoolean("welcomeAnimation", d.welcomeAnimation),
                 timeOfDayTheme = s.optBoolean("timeOfDayTheme", d.timeOfDayTheme),
+                signs = s.optBoolean("signs", d.signs),
+                specialDays = s.optBoolean("specialDays", d.specialDays),
                 keepAwake = s.optBoolean("keepAwake", d.keepAwake),
                 haptics = s.optBoolean("haptics", d.haptics),
                 reduceGlass = s.optBoolean("reduceGlass", d.reduceGlass),
@@ -73,6 +79,8 @@ data class Settings(
             put("restoreLastState", from.restoreLastState, to.restoreLastState)
             put("welcomeAnimation", from.welcomeAnimation, to.welcomeAnimation)
             put("timeOfDayTheme", from.timeOfDayTheme, to.timeOfDayTheme)
+            put("signs", from.signs, to.signs)
+            put("specialDays", from.specialDays, to.specialDays)
             put("keepAwake", from.keepAwake, to.keepAwake)
             put("haptics", from.haptics, to.haptics)
             put("reduceGlass", from.reduceGlass, to.reduceGlass)

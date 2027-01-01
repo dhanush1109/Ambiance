@@ -2,6 +2,7 @@ package com.ambiance.hycross.sound
 
 import com.ambiance.hycross.sound.brain.Decision
 import com.ambiance.hycross.sound.brain.From
+import com.ambiance.hycross.sound.brain.Style
 
 /** What a screen says about the car's sound, in everyday words. */
 internal object SoundWords {
@@ -45,6 +46,9 @@ internal object SoundWords {
         d.from == From.NOTHING -> d.style.label
         else -> "${d.style.label}. ${d.from.label}"
     }
+
+    /** With a mood of the whole cabin. */
+    fun forNow(style: Style, mood: String): String = "${style.label}. For “$mood”, until you choose another light or the drive is over"
 
     private const val OWN = "Your own"
 }

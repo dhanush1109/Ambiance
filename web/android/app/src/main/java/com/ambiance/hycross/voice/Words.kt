@@ -147,7 +147,7 @@ internal object Words {
         "happy" to Idea("#ffc814", "#ff5fa2", 8, 5, "happy | cheerful | fun | joy | joyful | khush | khushi | mazedaar | खुश | खुशी | हैप्पी"),
         "sad" to Idea("#3b5fd0", "#1a1f5a", 3, 2, "sad | lonely | melancholy | udaas | udas | dukhi | उदास | दुखी | सैड"),
         "angry" to Idea("#ff1020", "#5a0010", 7, 3, "angry | rage | aggressive | gussa | गुस्सा"),
-        "energy" to Idea("#ff2436", "#ffb300", 9, 7, "energy | energetic | power | pump | pumped | gym | workout | josh | jhakaas | जोश | एनर्जी | sport | sporty | sports | racing | race | स्पोर्ट"),
+        "energy" to Idea("#ff2436", "#ffb300", 9, 7, "energy | energetic | energise | energize | power | pump | pumped | gym | workout | josh | jhakaas | जोश | एनर्जी | sport | sporty | sports | racing | race | स्पोर्ट"),
         "luxury" to Idea("#d8b34a", "#6b2f8a", 5, 3, "luxury | luxurious | royal | rich | premium | classy | elegant | lounge | hotel | shaandaar | shandar | raja | maharaja | शानदार | रॉयल | राजा"),
         "india" to Idea("#ff8a1f", "#12b84a", 7, 6, "india | indian | tiranga | tricolour | tricolor | flag | bharat | independence day | republic day | तिरंगा | भारत | इंडिया"),
         "diwali" to Idea("#ffb01f", "#c2185b", 8, 6, "diwali | deepavali | dipawali | festival | tyohar | दिवाली | दीवाली | दीपावली | त्योहार"),
@@ -165,6 +165,12 @@ internal object Words {
         "movie" to Idea("#24308a", "#101030", 2, 1, "movie | cinema | film | theatre | मूवी | फिल्म | सिनेमा"),
         "baby" to Idea("#ffc4d6", "#c9b8ff", 3, 2, "baby | child | kids | bachcha | bachche | बच्चा | बच्चे"),
     )
+
+    /**
+     * "Party mode", "relax mode": a mood of the whole cabin ([com.ambiance.hycross.cabin.CabinMood]), by the idea whose
+     * light it has: its id, and its name. Without "mode" it is only that light.
+     */
+    val CABIN = mapOf("relax" to ("relax" to "Relax"), "energy" to ("energise" to "Energise"), "focus" to ("drive" to "Long drive"), "party" to ("party" to "Party"))
 
     val SAYINGS = mapOf(
         Saying.DIMMER to

@@ -130,7 +130,7 @@ export const IDEAS = {
   happy: ['#ffc814', '#ff5fa2', 8, 5, 'happy | cheerful | fun | joy | joyful | khush | khushi | mazedaar | खुश | खुशी | हैप्पी'],
   sad: ['#3b5fd0', '#1a1f5a', 3, 2, 'sad | lonely | melancholy | udaas | udas | dukhi | उदास | दुखी | सैड'],
   angry: ['#ff1020', '#5a0010', 7, 3, 'angry | rage | aggressive | gussa | गुस्सा'],
-  energy: ['#ff2436', '#ffb300', 9, 7, 'energy | energetic | power | pump | pumped | gym | workout | josh | jhakaas | जोश | एनर्जी | sport | sporty | sports | racing | race | स्पोर्ट'],
+  energy: ['#ff2436', '#ffb300', 9, 7, 'energy | energetic | energise | energize | power | pump | pumped | gym | workout | josh | jhakaas | जोश | एनर्जी | sport | sporty | sports | racing | race | स्पोर्ट'],
   luxury: ['#d8b34a', '#6b2f8a', 5, 3, 'luxury | luxurious | royal | rich | premium | classy | elegant | lounge | hotel | shaandaar | shandar | raja | maharaja | शानदार | रॉयल | राजा'],
   india: ['#ff8a1f', '#12b84a', 7, 6, 'india | indian | tiranga | tricolour | tricolor | flag | bharat | independence day | republic day | तिरंगा | भारत | इंडिया'],
   diwali: ['#ffb01f', '#c2185b', 8, 6, 'diwali | deepavali | dipawali | festival | tyohar | दिवाली | दीवाली | दीपावली | त्योहार'],
@@ -152,6 +152,17 @@ export const IDEAS = {
 /** Names the ready-made looks (data/moods.js) had before, and still answer to. */
 export const LOOKS = {
   'clear-cabin': 'clear cabin',
+}
+
+/**
+ * "Party mode", "relax mode": a mood of the whole cabin, its light, Afterglow and the sound together
+ * (android/.../cabin/MoodCore.kt). By the idea whose light it has: [id, name]. Without "mode" it is only that light.
+ */
+export const CABIN = {
+  relax: ['relax', 'Relax'],
+  energy: ['energise', 'Energise'],
+  focus: ['drive', 'Long drive'],
+  party: ['party', 'Party'],
 }
 
 /** Whole sentences that mean something their words do not say. */

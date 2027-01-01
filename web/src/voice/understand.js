@@ -1,4 +1,4 @@
-import { ACTS, AMOUNTS, AND, COLOURS, DESIGNS, EFFECTS, FILLER, FLASHING, IDEAS, LOOKS, NOT, OTHER, SAYINGS, THEMES, THINGS, ZONES } from './words'
+import { ACTS, AMOUNTS, CABIN, AND, COLOURS, DESIGNS, EFFECTS, FILLER, FLASHING, IDEAS, LOOKS, NOT, OTHER, SAYINGS, THEMES, THINGS, ZONES } from './words'
 import { MOODS } from '../data/moods'
 import { hexToHsl, hslToHex } from '../engine/color'
 
@@ -166,7 +166,7 @@ const CONTENT = ['saying', 'colour', 'idea', 'zone', 'act', 'thing', 'effect', '
 const has = (t, type) => type in t.senses
 const isContent = (t) => CONTENT.some((c) => has(t, c))
 const clamp = (n) => Math.max(0, Math.min(9, Math.round(n)))
-const newClause = () => ({ zones: [], colours: [], ideas: [], looks: [], effects: [], things: [], act: null, amount: 0, number: null, unit: false, percent: false, half: false, more: false, also: false, notColours: [], notIdeas: [], notAct: false, refused: false, isSo: false, moving: false, sets: false, flashing: false, saying: null, designs: [], themes: [], text: [] })
+const newClause = () => ({ zones: [], colours: [], ideas: [], looks: [], effects: [], things: [], act: null, amount: 0, number: null, unit: false, percent: false, half: false, more: false, also: false, notColours: [], notIdeas: [], notAct: false, refused: false, isSo: false, moving: false, mode: false, sets: false, flashing: false, saying: null, designs: [], themes: [], text: [] })
 const hasWish = (c) => !!(c.colours.length || c.ideas.length || c.looks.length || c.effects.length || c.act || c.saying || c.number !== null || c.half)
 
 /** Told not to, these end. */
@@ -179,6 +179,8 @@ const MUCH = 'bahut | bohot | zyada | jyada | बहुत | ज्यादा'
 /** What puts a number to use ("10 kar do", "set it to 4"), and what it may be the number of ("make it two colours"). */
 const SETS = 'set | make | put | kar | karo | kardo | karna | kijiye | rakho | rakh | कर | करो | करदो | करना | कीजिए | रखो | रख'.split(' | ')
 const COUNTED = 'colour | colours | color | colors | tone | mood | mode | look | time | effect | effects | rang | रंग | कलर | मूड | मोड'.split(' | ')
+/** "Party mode" is more than a light for a party. */
+const MODE = ['mode', 'मोड']
 const MOVING = 'effect | effects | animation | pattern | इफेक्ट | एनिमेशन'.split(' | ')
 
 function clauses(tokens) {
@@ -226,6 +228,7 @@ function clauses(tokens) {
     const s = t.senses
     let c = last()
     if (MOVING.includes(t.text)) c.moving = true
+    if (MODE.includes(t.text)) c.mode = true
     if (s.and && !s.more) { if (hasWish(c)) next(); return }
     if (s.not) return
     if (wantsDesign && s.design) { c.designs.push(s.design); return }
@@ -381,6 +384,10 @@ function mean(list, ctx) {
     const louder = { up: 9, max: 9, down: 3, min: 1 }[c.act]
     const asked = c.number !== null || c.half
     const level = asked ? levelOf(c) : null
+    // "party mode": all of the cabin, when nothing else is said of it
+    const cabin = c.mode && list.length === 1 && c.ideas.length === 1 && parts.length === 1 && !c.looks.length && (zone ?? 3) === 3 && !asked &&
+      !c.notColours.length && !c.notIdeas.length && (!c.act || c.act === 'on') && !c.things.length && !c.more && !c.also && !c.amount && CABIN[c.ideas[0]]
+    if (cabin) { add({ do: 'cabin', id: cabin[0], idea: c.ideas[0] }, cabin[1]); continue }
     if (parts.length) {
       const put = (z, hex, brightness, name, of) => add({ do: 'colour', zone: z, hex: c.notColours.reduce(away, hex), ...(brightness == null ? null : { brightness: clamp(brightness) }), ...(of && !c.notColours.length ? { of } : null) }, name)
       const [a, b] = parts

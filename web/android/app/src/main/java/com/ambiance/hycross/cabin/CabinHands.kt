@@ -17,11 +17,19 @@ class CabinHands(private val app: Context, private val core: CabinCore) : LightH
     override fun now(): Scene = state.scene
     override fun lit(part: Part): Int = core.lit().of(part)
     override fun power(on: Boolean) = core.power(on)
-    override fun colour(part: Part, hex: String) = core.colour(part, hex)
+    override fun colour(part: Part, hex: String, level: Int?) = if (level == null) core.colour(part, hex) else Light(hex, level).let { core.look(it, it, part = part) }
     override fun level(part: Part, level: Int) = core.level(part, level)
 
     override fun mood(id: String, part: Part) {
         Catalogue.of(app).mood(id)?.let { core.look(it.front, it.feet, it.id, part = part) }
+    }
+
+    override fun cabin(id: String) = CabinMoods.choose(id)
+
+    override fun cabinOver(front: String, feet: String): Boolean {
+        if (CabinMoods.now.value?.run { this.front.hex.equals(front, true) && this.feet.hex.equals(feet, true) } != true) return false
+        CabinMoods.undo()
+        return true
     }
 
     override fun saved(id: String) {

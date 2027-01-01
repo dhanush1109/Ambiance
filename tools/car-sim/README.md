@@ -7,6 +7,7 @@
 | `lights_model.py` | What the cabin would show. Both write it to `lights.json`; `box.log` has every command |
 | `drive.mjs`, `run.sh` | Taps through the app and checks what the *lights* show, not what was sent |
 | `screens.py` | Uses **version 2's** screens on the emulator as a person would, finding each control by what a screen reader says, and checks what the lights show |
+| `smart.py` | The same for what the cabin does by itself: moods of the whole cabin, the sign at the feet, a call, a birthday, a light from a photo (push a picture of an orange sky over a blue sea first). Needs a debug build and its androidTest |
 | `gps.sh`, `nospeed.ini` | The emulator's GPS at 60 km/h under `TripMeterTest`; a head unit that shares no speed, as many added ones |
 | `gemini.mjs` | What the real Gemini makes of a phrase said to the car's voice button, with pictures of the car screen |
 | `browser.mjs` | The built web page in Chrome on the emulator, over real Web Bluetooth (what Bluefy uses on an iPhone) |

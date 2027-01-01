@@ -369,6 +369,86 @@ class SoundCoreTest {
     }
 
     @Test
+    fun aMoodHasItsOwnSoundForNowAndNothingOfItIsKept() = runTest {
+        val d = driving()
+        val rock = d.sounds
+        d.core.forNow(Style.LOFI, "Relax")
+        runCurrent()
+        assertEquals(sound(Style.LOFI), d.sounds)
+        assertFalse("it glides there", d.desk.quick)
+        assertEquals("Relax", d.now.sound)
+        assertTrue(d.now.why, d.now.why.startsWith("Lo-fi: soft. For “Relax”"))
+        d.plays("Pop song")
+        wait(2_000)
+        assertEquals("whatever the song", sound(Style.LOFI), d.sounds)
+        d.plays("Rock song")
+        wait(2_000)
+        d.core.forNow(null, "")
+        runCurrent()
+        assertEquals("and the song has its own again", rock to "Rock", d.sounds to d.now.sound)
+        assertEquals("nothing was written down", emptyList<SoundSettings>(), d.saved)
+    }
+
+    @Test
+    fun whatAMoodHasLentIsNeverTakenForTheOwnersOwn() = runTest {
+        val d = driving()
+        d.core.forNow(Style.EDM, "Party")
+        runCurrent()
+        d.core.keep()
+        wait(1_000)
+        assertEquals("kept as the song sounds, not as the party does", sound(Style.ROCK), d.sounds.let { sound(Style.ROCK) })
+        d.plays("Pop song")
+        wait(2_000)
+        d.plays("Rock song")
+        wait(2_000)
+        assertTrue(d.now.kept)
+        assertEquals(Chain.bars(Style.ROCK.curve, BuzzGuard.step(BuzzGuard.START), false), d.now.bars)
+
+        val e = driving()
+        e.core.forNow(Style.EDM, "Party")
+        runCurrent()
+        val before = Chain.bars(Style.ROCK.curve, BuzzGuard.step(BuzzGuard.START), false)
+        e.plays("A song nobody knows")
+        e.plays("Rock song")
+        wait(2_000)
+        e.core.own(true)
+        runCurrent()
+        assertTrue(e.now.own)
+        assertTrue("the owner's own bars do not begin with the party's", e.now.bars == before || e.now.kept)
+    }
+
+    /** With "my own sound" on, the bars on the screen stay theirs under a mood: one that is pulled then changes only itself. */
+    @Test
+    fun theOwnersBarsStayInSightUnderAMood() = runTest {
+        val mine = Curve.FLAT.with(5, 4f).with(8, -3f)
+        val d = driving(SoundSettings(on = true, own = true, ownBars = mine))
+        d.core.forNow(Style.EDM, "Party")
+        runCurrent()
+        assertEquals("heard is the party", sound(Style.EDM), d.sounds)
+        assertEquals("seen are their own", mine, d.now.bars)
+        d.core.draw(d.now.bars.with(2, 1f))
+        wait(1_000)
+        assertEquals(mine.with(2, 1f), d.saved.last().ownBars)
+    }
+
+    @Test
+    fun switchedOffOrDrawnOnTheMoodsSoundIsOver() = runTest {
+        val d = driving()
+        d.core.forNow(Style.EDM, "Party")
+        runCurrent()
+        val bars = Curve.FLAT.with(5, 4f)
+        d.core.draw(bars)
+        wait(1_000)
+        assertEquals(own(bars), d.sounds)
+        d.core.forNow(Style.EDM, "Party")
+        d.core.turn(false)
+        runCurrent()
+        d.core.turn(true)
+        wait(2_000)
+        assertEquals("Your own", d.now.sound)
+    }
+
+    @Test
     fun keepsTheBarsForOneSong() = runTest {
         val d = driving()
         d.core.own(true)

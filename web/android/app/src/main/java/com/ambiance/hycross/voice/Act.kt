@@ -21,14 +21,23 @@ interface LightHands {
 
     fun power(on: Boolean)
 
-    /** Turns the lights on and ends moving light, as [mood], [saved] and [effect] do too. */
-    fun colour(part: Part, hex: String)
+    /**
+     * Turns the lights on and ends moving light, as [mood], [saved] and [effect] do too. With [level] it is as bright as that;
+     * but "party" and "bright red" say how bright this light is, and not, as [level] does, how bright nights are to be.
+     */
+    fun colour(part: Part, hex: String, level: Int? = null)
 
     /** 0–9. Turns nothing on, and leaves moving light running. */
     fun level(part: Part, level: Int)
 
     /** The ready-made look with this id ([Words.MOODS]); of a single part only its half. */
     fun mood(id: String, part: Part)
+
+    /** A mood of the whole cabin: light, Afterglow and sound (cabin/CabinMood). */
+    fun cabin(id: String)
+
+    /** The one with these colours is over, and all is as it was before it. False when it is not on. */
+    fun cabinOver(front: String, feet: String): Boolean = false
 
     /** A look the owner saved. Nothing happens for one that is gone by now. */
     fun saved(id: String)
@@ -76,13 +85,11 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
 
     private fun one(d: Action): String? {
         when (d) {
-            is Action.Colour -> {
-                hands.colour(d.part, d.hex)
-                if (d.level != null) hands.level(d.part, d.level)
-            }
+            is Action.Colour -> hands.colour(d.part, d.hex, d.level)
             is Action.Bright -> bright(d)
             is Action.Power -> hands.power(d.on)
             is Action.Mood -> hands.mood(d.id, d.part)
+            is Action.Cabin -> hands.cabin(d.id)
             is Action.Saved -> hands.saved(d.id)
             is Action.Take -> hands.take(d.scene)
             is Action.Surprise -> return surprise(d.part)
@@ -98,7 +105,7 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
             is Action.Design -> hands.design(d.id)
             is Action.Theme -> hands.theme(d.id)
             is Action.Undo -> if (!hands.goBack()) throw CannotDo(NO_EARLIER)
-            is Action.Leave -> leave(d)
+            is Action.Leave -> if (!hands.cabinOver(d.front, d.feet)) leave(d)
             is Action.Help, is Action.None -> {}
         }
         return null

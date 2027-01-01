@@ -39,6 +39,9 @@ sealed interface Action {
     /** One of the ready-made looks. */
     data class Mood(val id: String, val part: Part) : Action
 
+    /** A mood of the whole cabin ([com.ambiance.hycross.cabin.CabinMood]). */
+    data class Cabin(val id: String) : Action
+
     /** One of the owner's own looks. */
     data class Saved(val id: String) : Action
 

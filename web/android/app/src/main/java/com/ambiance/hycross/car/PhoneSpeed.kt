@@ -9,6 +9,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
 import android.util.Log
+import com.ambiance.hycross.drive.DriveLog
 
 /**
  * The speed by the phone's own GPS, once a second while someone wants it. Only the speed is kept: where the phone is goes
@@ -26,6 +27,7 @@ class PhoneSpeed(private val ctx: Context, private val told: Told) {
 
     private val onPlace = object : LocationListener {
         override fun onLocationChanged(l: Location) {
+            DriveLog.speed()
             val was = last
             last = l
             val v = when {

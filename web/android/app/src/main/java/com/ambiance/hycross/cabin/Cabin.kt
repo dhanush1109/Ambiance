@@ -10,6 +10,7 @@ import com.ambiance.hycross.car.CarCatalog
 import com.ambiance.hycross.lights.LightsLink
 import com.ambiance.hycross.smart.CarArrival
 import com.ambiance.hycross.smart.Daylight
+import com.ambiance.hycross.smart.Days
 import com.ambiance.hycross.smart.Habits
 import com.ambiance.hycross.smart.Look
 import com.ambiance.hycross.smart.SmartSettings
@@ -33,6 +34,9 @@ object Cabin {
     val core: CabinCore by lazy { CabinCore(Here) }
     val state: StateFlow<CabinState> get() = core.state
 
+    /** Told of every choice by hand, on whichever screen (voice/VoiceSession.chosenByHand). */
+    var onHand: () -> Unit = {}
+
     // kept here: SharedPreferences holds its listeners weakly
     private val onSaved = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
         if (key != null && p.getString(key, null) != written[key]) core.savedElsewhere(key)
@@ -47,8 +51,13 @@ object Cabin {
         if (!MusicSyncBridge.known(app)) {
             MusicSyncBridge.remember(app, Settings.read(Here.read(CabinCore.SETTINGS)).musicSync, MusicSyncBridge.BY_PHONE)
         }
+        Days.begin(app)
         core.begin()
         core.onHour = { hourListeners.forEach(Runnable::run) }
+        core.onHand = {
+            LightsLink.handsOn()
+            onHand()
+        }
         PageStore.of(app).registerOnSharedPreferenceChangeListener(onSaved)
         val lights = LightsLink.Listener { core.onLights(it.state, it.trouble, it.link) }
         LightsLink.addListener(lights)
@@ -99,6 +108,7 @@ object Cabin {
         override fun claimWelcome() = LightsLink.claimWelcome()
         override fun greets() = CarArrival.greets()
         override fun inCar() = CarArrival.connectedFor() > 0L
+        override fun special() = Days.drive(app, new = true)
         override fun keepPromise() { if (SmartSettings.of(app).start) Habits.greeting(app)?.let { Look.nowShowing(app, it) } }
         override fun read(key: String): String? = PageStore.of(app).getString(key, null)
         override fun write(key: String, value: String) {

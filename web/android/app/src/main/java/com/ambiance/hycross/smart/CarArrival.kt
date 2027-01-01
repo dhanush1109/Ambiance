@@ -9,11 +9,13 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.car.app.connection.CarConnection
 import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.cabin.CabinMoods
 import com.ambiance.hycross.MusicSyncBridge
 import com.ambiance.hycross.afterglow.AfterglowConductor
 import com.ambiance.hycross.afterglow.AfterglowLights
 import com.ambiance.hycross.afterglow.MusicListener
 import com.ambiance.hycross.car.CardiFrames
+import com.ambiance.hycross.drive.DriveLog
 import com.ambiance.hycross.lights.LightsLink
 import com.ambiance.hycross.sound.CarSound
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +68,9 @@ object CarArrival {
         Cabin.begin(app)
         Habits.watch(app)
         CarSound.start(app)
+        CabinMoods.begin(app)
+        Signs.watch(app)
+        DriveLog.begin(app)
         try {
             CarConnection(app).type.observeForever { type ->
                 val now = type == CarConnection.CONNECTION_TYPE_PROJECTION
@@ -88,10 +93,11 @@ object CarArrival {
 
     private fun arrived(app: Context) {
         AfterglowLights.near()
+        val festive = Days.drive(app) // whoever greets, and the screens, begin with it
         if (!SmartSettings.of(app).start) return
         // a song is already lighting the cabin
         if (MusicSyncBridge.isOn(app) && !AfterglowConductor.quiet()) return
-        val look = Habits.greeting(app) ?: Look.chosen(app) ?: return
+        val look = (if (festive) null else Habits.greeting(app)) ?: Look.chosen(app) ?: return
         Log.i(TAG, "in the car: ${look.key}")
         greeting?.end()
         greeting = Greeting(app, look).also { it.begin() }

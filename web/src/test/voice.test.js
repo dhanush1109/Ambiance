@@ -23,7 +23,7 @@ function short(did) {
         case 'bright': return d.to != null ? `${z === 'all' ? '' : z}=${d.to}` : `${z === 'all' ? '' : z}${d.by > 0 ? '+' : ''}${d.by}`
         case 'power': return d.on ? 'on' : 'off'
         case 'music': return d.on ? 'music' : 'nomusic'
-        case 'mood': case 'saved': case 'design': case 'theme': return `${d.do}:${d.id}${d.zone && d.zone !== 3 ? `/${d.zone}` : ''}`
+        case 'mood': case 'saved': case 'design': case 'theme': case 'cabin': return `${d.do}:${d.id}${d.zone && d.zone !== 3 ? `/${d.zone}` : ''}`
         case 'effect': return `effect:${d.family}${d.index}`
         case 'leave': return `leave:${d.colours.join()}`
         case 'surprise': return `surprise${z === 'all' ? '' : `/${z}`}`
@@ -89,8 +89,16 @@ const DOES = {
   'all:blue nomusic': ['blue and no music'],
   // ------------------------------------------------------------ ideas
   '1:romantic 2:romantic': ['romantic', 'something romantic', 'make it romantic', 'something romantic please', 'romantic mood banao', 'रोमांटिक मूड', 'pyaar wala mahaul', 'date night', 'romantik'],
-  '1:party 2:party': ['party', 'party mode', 'party mode lagao', 'party wala mahaul', 'पार्टी मोड लगाओ', 'पार्टी मोद लगाओ', 'पार्टी मॉड लगाओ', 'lets party'],
+  '1:party 2:party': ['party', 'party wala mahaul', 'पार्टी मोद लगाओ', 'पार्टी मॉड लगाओ', 'lets party'],
   '1:party 2:party -3': ['party but not too bright'],
+  // the whole cabin: its light, Afterglow and the sound
+  'cabin:party': ['party mode', 'party mode lagao', 'party mode on', 'please put on party mode', 'पार्टी मोड लगाओ', 'पार्टी मोड'],
+  'cabin:relax': ['relax mode', 'chill mode', 'relax mode on karo', 'रिलैक्स मोड लगाओ'],
+  'cabin:energise': ['energy mode', 'energise mode', 'energize mode', 'sports mode'],
+  'cabin:drive': ['long drive mode', 'drive mode', 'driving mode please', 'highway mode'],
+  // with more said of it, or of a part, it is the light alone
+  '1:party': ['party mode in front'],
+  '1:romantic 2:romantic music': ['romantic mode and music'],
   '1:sunset 2:sea': ['sunset by the sea', 'make it feel like a sunset by the sea', 'sunset and ocean', 'shaam aur samundar'],
   '1:relax 2:relax': ['relax', 'calm', 'something calming', 'i want to relax', 'sukoon wala mood', 'शांत माहौल', 'chill vibes', 'aaram wala'],
   '1:rain 2:rain': ['something for the rain', 'rainy mood', 'baarish wala mood', 'बारिश का मूड'],

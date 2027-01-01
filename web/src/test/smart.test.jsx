@@ -57,6 +57,27 @@ describe('what the lights do by themselves', () => {
     expect(document.querySelector('.offer')).toBeNull()
   })
 
+  it('does not take an idea for a wish of how bright nights are to be', async () => {
+    const { useSmartStore } = await import('../services/smart')
+    const { useSettingsStore } = await import('../state/settingsStore')
+    const { useLightStore } = await import('../state/lightStore')
+    const { understand } = await import('../voice/understand')
+    const { act: does } = await import('../voice/act')
+    vi.useFakeTimers({ now: at(21) })
+    useSmartStore.setState({ sun: { dawn: 386, dusk: 1085 } })
+    useSettingsStore.setState({ nightLevel: { 1: 5, 2: 3 } })
+    const bright = () => [1, 2].map((z) => useLightStore.getState().zones[z].brightness)
+    for (const [words, level] of [['party', [9, 7]], ['something romantic', [4, 2]], ['bright red', [9, 9]]]) {
+      await does(understand(words, {}).did)
+      expect(bright(), words).toEqual(level)
+      expect(useSettingsStore.getState().nightLevel, words).toEqual({ 1: 5, 2: 3 })
+    }
+    await does(understand('brightness 2', {}).did)
+    expect(useSettingsStore.getState().nightLevel, 'that is one').toEqual({ 1: 2, 2: 2 })
+    useSettingsStore.setState({ nightLevel: { 1: 5, 2: 3 } })
+    vi.useRealTimers()
+  })
+
   it('takes your own night brightness as the limit, but never one it set itself', async () => {
     const { useSmartStore } = await import('../services/smart')
     const { controller } = await import('../services/controller')

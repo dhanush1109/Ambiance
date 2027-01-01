@@ -1,4 +1,6 @@
+import CabinMoods from '../components/CabinMoods'
 import MoodCard from '../components/MoodCard'
+import { canCabinMood } from '../services/cabinMoods'
 import { MOODS } from '../data/moods'
 import { useLightStore } from '../state/lightStore'
 import { useCanLight } from '../hooks/useCanLight'
@@ -15,6 +17,7 @@ export default function MoodsScreen() {
   return (
     <div className="screen">
       <h1 className="screen-title">Moods</h1>
+      {canCabinMood() ? <CabinMoods disabled={!canLight} /> : null}
       <p className="screen-sub">
         Each mood is a pair: one colour for the front cabin, another for handles and
         feet. If you have a single zone selected, only that half is applied.

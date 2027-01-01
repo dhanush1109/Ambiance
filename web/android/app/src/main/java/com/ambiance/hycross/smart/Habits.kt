@@ -109,6 +109,22 @@ object Habits {
         return Look.parse(prefs(ctx).getString("usual.${Daylight.part()}", null))
     }
 
+    /** The part of the day whose promised look this drive was greeted with, for as long as nobody has chosen another; or null. */
+    fun greeted(ctx: Context): String? {
+        val now = Look.chosen(ctx)?.takeIf { it.json.optString("by") == "greeting" } ?: return null
+        val p = prefs(ctx)
+        return PARTS.firstOrNull { Look.parse(p.getString("usual.$it", null))?.key == now.key }
+    }
+
+    /** The owner no longer wants that, nor to be asked about it for a while. */
+    fun stop(ctx: Context, part: String) {
+        val p = prefs(ctx)
+        val key = Look.parse(p.getString("usual.$part", null))?.key ?: return
+        p.edit().remove("usual.$part").putLong("no.$part.$key", System.currentTimeMillis()).apply()
+    }
+
+    private val PARTS = listOf("morning", "day", "evening", "night") // Sun.part
+
     /** {favourites: [mood id], offer: {part, look} or none, dark, dawn, dusk}: for the page. */
     @JvmStatic
     fun state(ctx: Context): JSONObject {

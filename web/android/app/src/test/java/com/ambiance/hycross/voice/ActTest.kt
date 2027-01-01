@@ -24,6 +24,18 @@ class ActTest {
     }
 
     @Test
+    fun aMoodOfTheWholeCabinAndOutOfItAgain() {
+        val hands = FakeHands()
+        val act = Act(hands)
+        assertEquals("Party", act.act(listOf(Action.Cabin("party")), "Party"))
+        assertEquals(listOf("cabin party"), hands.told)
+        hands.begin()
+        hands.cabinIs = "#ff1fb0" to "#2b3cff"
+        act.act(listOf(Action.Leave("#ff1fb0", "#2b3cff")), "Back to the look before")
+        assertEquals("all of it ends at once, not only the light", listOf("cabin over"), hands.told)
+    }
+
+    @Test
     fun paintsOnePartAfterTheOther() {
         assertEquals("Red, front · Green, feet: FRONT #ff1a2e, FEET #12e060", say("front red and handles green"))
         assertEquals("Red: ALL #ff1a2e, ALL 9", say("bright red"))
@@ -100,8 +112,8 @@ class ActTest {
     @Test
     fun leavesALookForGoodHoweverMuchWasChangedInItSince() {
         for ((look, since) in listOf(
-            "party mode" to emptyList(), "party mode" to listOf("too bright"), "party mode" to listOf("too bright", "faster", "dimmer"),
-            "party mode" to listOf("front red"), "party mode" to listOf("front red", "a bit dimmer"), "velvet hour" to listOf("front red", "faster"),
+            "party" to emptyList(), "party" to listOf("too bright"), "party" to listOf("too bright", "faster", "dimmer"),
+            "party" to listOf("front red"), "party" to listOf("front red", "a bit dimmer"), "velvet hour" to listOf("front red", "faster"),
         )) {
             say("blue")
             val before = hands.scene
@@ -118,7 +130,7 @@ class ActTest {
         say("christmas off")
         assertEquals(red, hands.scene)
         // the colours of a party that wandered on are its own, and nobody chose them
-        say("party mode")
+        say("party")
         hands.scene = hands.scene.copy(front = Light("#ff1f80", 9), feet = Light("#5b2bff", 7))
         say("party mode off")
         assertEquals(red, hands.scene)

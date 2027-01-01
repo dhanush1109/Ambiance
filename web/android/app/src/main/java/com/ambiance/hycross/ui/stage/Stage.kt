@@ -2,8 +2,12 @@ package com.ambiance.hycross.ui.stage
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -67,12 +71,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ambiance.hycross.cabin.Cabin
+import com.ambiance.hycross.cabin.CabinMoods
 import com.ambiance.hycross.cabin.CabinState
+import com.ambiance.hycross.cabin.Light
 import com.ambiance.hycross.cabin.Link
 import com.ambiance.hycross.cabin.Part
 import com.ambiance.hycross.cabin.SavedLook
 import com.ambiance.hycross.cabin.SceneJson
+import com.ambiance.hycross.lights.LightsLink
 import com.ambiance.hycross.smart.Habits
+import com.ambiance.hycross.smart.SmartSettings
 import com.ambiance.hycross.sound.CarSound
 import com.ambiance.hycross.ui.effects.EffectBar
 import com.ambiance.hycross.ui.effects.Effects
@@ -82,6 +90,8 @@ import com.ambiance.hycross.ui.glass.rememberBackdrop
 import com.ambiance.hycross.ui.home.LightName
 import com.ambiance.hycross.ui.home.Dock
 import com.ambiance.hycross.ui.home.Wheel
+import com.ambiance.hycross.ui.home.Why
+import com.ambiance.hycross.ui.home.WhyLine
 import com.ambiance.hycross.ui.home.lights
 import com.ambiance.hycross.ui.light.CabinPicture
 import com.ambiance.hycross.ui.light.LightField
@@ -89,6 +99,8 @@ import com.ambiance.hycross.ui.light.LightState
 import com.ambiance.hycross.ui.light.PictureClock
 import com.ambiance.hycross.ui.light.Place
 import com.ambiance.hycross.ui.moods.Moods
+import com.ambiance.hycross.ui.moods.PhotoBody
+import com.ambiance.hycross.ui.moods.photoLight
 import com.ambiance.hycross.ui.music.GlowBody
 import com.ambiance.hycross.ui.music.Music
 import com.ambiance.hycross.ui.music.SoundCard
@@ -99,7 +111,10 @@ import com.ambiance.hycross.ui.parts.Said
 import com.ambiance.hycross.ui.parts.Say
 import com.ambiance.hycross.ui.parts.Sheet
 import com.ambiance.hycross.ui.parts.SmallButton
+import com.ambiance.hycross.ui.settings.DaysBody
 import com.ambiance.hycross.ui.settings.LightsCheckBody
+import com.ambiance.hycross.ui.settings.ReadyBody
+import com.ambiance.hycross.ui.settings.SendLooksBody
 import com.ambiance.hycross.ui.settings.SettingsBody
 import com.ambiance.hycross.ui.settings.VoiceSettings
 import com.ambiance.hycross.ui.theme.Bounded
@@ -109,11 +124,13 @@ import com.ambiance.hycross.ui.theme.Motion
 import com.ambiance.hycross.ui.voice.Asks
 import com.ambiance.hycross.ui.voice.Speaking
 import com.ambiance.hycross.ui.voice.VoiceBody
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.exp
@@ -122,6 +139,10 @@ import kotlin.math.ln
 /** What lies over the stage. */
 private sealed interface Over {
     data object Settings : Over
+    data object Ready : Over
+    data object Days : Over
+    data object Looks : Over
+    data class Photo(val colours: Pair<String, String>) : Over
     data object Check : Over
     data object Status : Over
     data object Glow : Over
@@ -205,6 +226,14 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
     }
     BackHandler(painting != null || tab != Tab.HOME) { if (painting != null) painting = painting?.copy(open = false) else go(Tab.HOME) }
 
+    // Android's own photo picker: it hands over the one that was tapped, and no permission is needed
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val colours = withContext(Dispatchers.IO) { photoLight(ctx, uri) }
+            if (colours == null) say("This photo could not be opened") else show(Over.Photo(colours))
+        }
+    }
+
     val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val bottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
@@ -250,10 +279,12 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             if (picture == null) return@LaunchedEffect
             launch { if (still) dawn.snapTo(1f) else dawn.animateTo(1f, tween(900, easing = LinearOutSlowInEasing)) }
             if (!still) delay(260)
-            combine(Cabin.state, Cabin.musicLight) { s, m -> s to m }.collect { (s, m) ->
+            combine(Cabin.state, Cabin.musicLight, LightsLink.cue) { s, m, sign -> Triple(s, m, sign) }.collect { (s, m, sign) ->
                 if (!s.ready) return@collect
-                if (s.music && m != null) light.show(m)
-                else light.show(s.real, catalogue::movement, place().let { Offset(it.x, it.y) }, dragging)
+                // lent for a moment (smart/Signs)
+                val feet = sign?.let { Light(it.hex, minOf(it.level, SmartSettings.ceiling(ctx)[1])) }
+                if (s.music && m != null) light.show(if (feet == null) m else m.copy(feet = feet.hex, feetLevel = feet.level))
+                else light.show(if (feet == null) s.real else s.real.copy(feet = feet), catalogue::movement, place().let { Offset(it.x, it.y) }, dragging)
             }
         }
 
@@ -284,7 +315,7 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                             light.pulse(Part.ALL)
                             painting = Painting(Part.ALL, at)
                         }
-                        Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp) { show(Over.Look(it)) }
+                        Tab.MOODS -> Moods(cabin, core, catalogue, picture, favourites, clock, scrolls.moods, top + PAGE, bottom + 96.dp, { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { show(Over.Look(it)) }
                         Tab.EFFECTS -> Effects(cabin, core, catalogue, picture, clock, scrolls.effects, top + PAGE, bottom + 210.dp)
                         Tab.MUSIC -> Music(cabin, core, cols, scrolls.music, resumed, top + PAGE, bottom + 96.dp, glow, { show(Over.Glow) }, follow = { core.music(it) }) { SoundCard(sound, cols) }
                     }
@@ -336,8 +367,11 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                 Link.AWAY, Link.TAKEN -> "Not connected to the car. Why?"
                 else -> null
             }
+            // a mood of the whole cabin has a name of its own
+            val name = CabinMoods.now.collectAsState().value?.takeIf { !cabin.music && cabin.scene.power }?.title ?: catalogue.caption(cabin)
+            val why = remember(cabin, resumed) { Why.of(ctx, cabin, core) { say(it) } }.takeIf { found }
             // words that come and go stand clear of the controls
-            val clear = bottom + if (tab == Tab.HOME) (if (painting?.open == true) 282.dp else if (lost != null) 262.dp else 214.dp) else if (tab == Tab.EFFECTS) 186.dp else 84.dp
+            val clear = bottom + if (tab == Tab.HOME) (if (painting?.open == true) 282.dp else if (lost != null || why != null) 262.dp else 214.dp) else if (tab == Tab.EFFECTS) 186.dp else 84.dp
             Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).padding(bottom = bottom + 8.dp, start = 12.dp, end = 12.dp)) {
                 AnimatedVisibility(
                     tab == Tab.HOME, enter = fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { it / 2 },
@@ -348,16 +382,20 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (lost != null) SmallButton(lost) { show(Over.Status) }
                                 LightName(
-                                    if (found) catalogue.caption(cabin) else "Touch the car to colour it", cabin.takeIf { found && it.scene.power && !it.music }?.let { c -> c.kept() != null },
+                                    if (found) name else "Touch the car to colour it", cabin.takeIf { found && it.scene.power && !it.music }?.let { c -> c.kept() != null },
                                 ) {
                                     val kept = cabin.kept()
                                     touch.click()
                                     if (kept != null) say("You have this one already: ${kept.name}")
-                                    else core.saveLook(catalogue.caption(cabin)).let { look ->
+                                    else core.saveLook(name).let { look ->
                                         scrolls.moods.requestScrollToItem(0) // it stands first there: seen as Moods opens
                                         say("Kept as “${look.name}”", "Rename") { show(Over.Look(look)) }
                                     }
                                 }
+                                AnimatedContent(
+                                    why, label = "why", contentKey = { it?.text },
+                                    transitionSpec = { (fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.quick())).using(SizeTransform(clip = false) { _, _ -> Motion.smooth() }) },
+                                ) { w -> if (w != null) WhyLine(w) else Spacer(Modifier.fillMaxWidth()) }
                             }
                         }
                         Bounded {
@@ -398,8 +436,12 @@ fun Stage(resumed: Int, allow: () -> Unit, microphone: (then: () -> Unit) -> Uni
             // ---- what comes up over everything, one at a time
             val shut = { over = null }
             Sheet(over == Over.Settings, "Settings", shut, tall = true) {
-                SettingsBody(cabin, core, resumed, test = { show(Over.Check) }) { VoiceSettings(cabin, core, voice.can, speech, resumed) { microphone {} } }
+                SettingsBody(cabin, core, resumed, ready = { show(Over.Ready) }, days = { show(Over.Days) }, looks = { show(Over.Looks) }, test = { show(Over.Check) }) { VoiceSettings(cabin, core, voice.can, speech, resumed) { microphone {} } }
             }
+            Sheet(over == Over.Days, "Special days", shut, tall = true) { DaysBody(cabin) }
+            Sheet(over == Over.Looks, "My moods on another phone", shut) { SendLooksBody(cabin, core, catalogue, shut) }
+            Sheet(over is Over.Photo, "A light from your photo", shut) { (last as? Over.Photo)?.let { PhotoBody(it.colours, cabin.lit, picture, core, shut) } }
+            Sheet(over == Over.Ready, "Is everything ready?", shut, tall = true) { ReadyBody(cabin, sound, voice.can, speech, resumed, allow, { microphone {} }) { show(Over.Check) } }
             Sheet(over == Over.Check, "Test my lights", shut) { LightsCheckBody(core, shut) }
             Sheet(over == Over.Status, if (cabin.link == Link.ON) "Your lights are connected" else statusWord(cabin), shut) {
                 StatusBody(cabin, core, allow, test = { show(Over.Check) }, close = shut)
