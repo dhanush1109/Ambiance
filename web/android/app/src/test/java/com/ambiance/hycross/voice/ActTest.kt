@@ -3,6 +3,7 @@ package com.ambiance.hycross.voice
 import com.ambiance.hycross.cabin.Effect
 import com.ambiance.hycross.cabin.Light
 import com.ambiance.hycross.cabin.Part
+import com.ambiance.hycross.cabin.SavedLook
 import com.ambiance.hycross.cabin.Scene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -17,7 +18,7 @@ class ActTest {
 
     /** What the lights are told, and what is said of it. */
     private fun say(text: String): String {
-        hands.told.clear()
+        hands.begin()
         val r = Understanding.understand(text, WishContext(now = hands.now()))
         return "${act.act(r.did, r.say)}: ${hands.told.joinToString(", ")}"
     }
@@ -94,6 +95,47 @@ class ActTest {
         assertEquals("Back to the look before: back", say("go back"))
         assertEquals(before, hands.scene)
         assertEquals("There is no earlier look to go back to", assertThrows(CannotDo::class.java) { say("go back") }.message)
+    }
+
+    @Test
+    fun leavesALookForGoodHoweverMuchWasChangedInItSince() {
+        for ((look, since) in listOf(
+            "party mode" to emptyList(), "party mode" to listOf("too bright"), "party mode" to listOf("too bright", "faster", "dimmer"),
+            "party mode" to listOf("front red"), "party mode" to listOf("front red", "a bit dimmer"), "velvet hour" to listOf("front red", "faster"),
+        )) {
+            say("blue")
+            val before = hands.scene
+            say(look)
+            since.forEach(::say)
+            assertEquals("$look, $since", "Back to the look before", say("$look off").substringBefore(": "))
+            assertEquals("$look, $since", before, hands.scene)
+        }
+        // red is in "christmas", too, and is the look before it all the same
+        say("red")
+        val red = hands.scene
+        say("christmas")
+        say("dimmer")
+        say("christmas off")
+        assertEquals(red, hands.scene)
+        // the colours of a party that wandered on are its own, and nobody chose them
+        say("party mode")
+        hands.scene = hands.scene.copy(front = Light("#ff1f80", 9), feet = Light("#5b2bff", 7))
+        say("party mode off")
+        assertEquals(red, hands.scene)
+    }
+
+    @Test
+    fun changesNothingWhereThereIsNoLookBeforeTheOneThatIsToEnd() {
+        val goa = SavedLook("f1", "Goa trip", Light("#0A0B00", 6), Light("#0c0d00", 3), null, 0)
+        hands.scene = hands.scene.copy(front = goa.front, feet = goa.feet)
+        say("too bright")
+        val now = hands.scene
+        val off = Understanding.understand("goa trip off", WishContext(now = now, saved = listOf(goa)))
+        hands.begin()
+        assertEquals("There is no earlier look to go back to", assertThrows(CannotDo::class.java) { act.act(off.did, off.say) }.message)
+        assertEquals(now, hands.scene)
+        hands.scene = now.copy(power = false)
+        assertEquals("a dark car stays dark", "Left as it is: ", say("party mode off"))
     }
 
     @Test

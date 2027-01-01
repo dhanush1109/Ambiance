@@ -122,12 +122,12 @@ object Understanding {
         )
         for ((n, w) in tens) add(w) { copy(number = number ?: n.toDouble()) }
         // not a name made of words that have a meaning here anyway ("Bright White"): see read
-        for ((id, name) in Words.MOODS) if (!normalise(name).split(' ').all { it in words }) add(name) { copy(mood = mood ?: id) }
+        for ((id, m) in Words.MOODS) if (!normalise(m.name).split(' ').all { it in words }) add(m.name) { copy(mood = mood ?: id) }
         for ((id, name) in Words.LOOKS) add(name) { copy(mood = mood ?: id) }
         add(Words.FILLER) { copy(filler = true) }
         // a mood by its first word alone, where that word means nothing else
-        for ((id, name) in Words.MOODS) {
-            val first = normalise(name).substringBefore(' ')
+        for ((id, m) in Words.MOODS) {
+            val first = normalise(m.name).substringBefore(' ')
             if (first !in words) add(first) { copy(mood = id) }
         }
         return words
@@ -212,7 +212,7 @@ object Understanding {
         }
         // "bright white", and only small words beside it, is the look of that name; "bright white and blue" is two colours
         val rest = tokens.filter { !it.senses.filler && it.senses.act != Verb.ON }.joinToString(" ") { it.text }
-        val named = if (rest in own || rest in words) null else Words.MOODS.entries.find { normalise(it.value) == rest }
+        val named = if (rest in own || rest in words) null else Words.MOODS.entries.find { normalise(it.value.name) == rest }
         return if (named != null) listOf(Token(Senses(mood = named.key), rest, n = 2)) else tokens
     }
 
@@ -506,12 +506,20 @@ object Understanding {
         // "turn off the blue light", "party mode off": no wish for blue, nor for a party
         val one = alone && c.colours.size + c.ideas.size + c.looks.size == 1 && c.effects.isEmpty() && c.things.all { it == Thing.LIGHTS }
         if (one && c.act == Verb.OFF) {
-            return if (c.colours.isNotEmpty() || c.things.isNotEmpty()) putOut() else add(Action.Undo, "Back to the look before")
+            if (c.colours.isNotEmpty() || c.things.isNotEmpty()) return putOut()
+            if (ctx.now?.power == false) return add(Action.None, "Left as it is") // dark already
+            val look = c.looks.firstOrNull()
+            val (front, feet) = when {
+                look?.saved != null -> look.saved.run { front.hex to feet.hex }
+                look?.mood != null -> Words.MOODS.getValue(look.mood).run { front to feet }
+                else -> Words.IDEAS.getValue(c.ideas[0]).run { front to feet }
+            }
+            return add(Action.Leave(front.lowercase(), feet.lowercase()), "Back to the look before")
         }
 
         c.looks.firstOrNull()?.let {
             if (it.saved != null) add(Action.Saved(it.saved.id), it.saved.name)
-            else if (it.mood != null) add(Action.Mood(it.mood, all), Words.MOODS.getValue(it.mood) + at)
+            else if (it.mood != null) add(Action.Mood(it.mood, all), Words.MOODS.getValue(it.mood).name + at)
         }
 
         // colours and ideas, and what is not wanted

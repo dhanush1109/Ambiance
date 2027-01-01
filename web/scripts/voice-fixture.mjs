@@ -35,7 +35,7 @@ const show = (hex1, brightness1, hex2, brightness2, more) => ({
   speed: 3,
   ...more,
 })
-const saved = (...names) => names.map((name, i) => ({ id: `f${i + 1}`, name }))
+const saved = (...names) => names.map((name, i) => ({ id: `f${i + 1}`, name, z1: { hex: `#0A0B${i}0`, brightness: 6 }, z2: { hex: `#0c0d${i}0`, brightness: 3 } }))
 const taught = (...phrases) => Object.fromEntries(phrases.map(([text, look, say = text]) => [normalise(text), { look, say }]))
 const none = remember([])
 
@@ -62,6 +62,8 @@ const CONTEXTS = [
   { look: show('#A08070', 5, '#ff4400', 5), last: remember([{ do: 'colour', zone: 2, hex: '#ff4400' }, { do: 'bright', zone: 3, by: 3 }]), saved: saved('Look 1', 'aage'), taught: {} },
   // just after "turn off the back lights"
   { look: show('#12e060', 5, '#1c55ff', 0), last: remember([{ do: 'bright', zone: 2, to: 0 }]), saved: [], taught: {} },
+  // in the dark, after a party
+  { look: show('#ff1fb0', 9, '#2b3cff', 7, { power: false }), last: none, saved: saved('Goa trip'), taught: {} },
 ]
 
 // ---------------------------------------------------------------- what is said
@@ -122,7 +124,7 @@ const SHAPES = [
   'EFFECTS', 'EFFECTS effect', 'ACTS EFFECTS', 'EFFECTS ACTS', 'EFFECTS JOIN ACTS', 'FLASHING', 'COLOURS FLASHING', 'MAKE MOODS', 'MOODS IN ZONES', 'MOODS ACTS', 'MOODS', 'MOODS JOIN COLOURS',
   'light ACTS hai', 'ZONES AMOUNTS ACTS hai', 'ACTS lag rahi hai', 'its ACTS', 'the light is AMOUNTS ACTS', 'too COLOURS', 'bahut COLOURS hai', 'IDEAS aa rahi hai', 'IDEAS but NOT too bright',
   'LEVEL kar do', 'set it to LEVEL', 'level LEVEL UNIT', 'brightness level LEVEL UNIT', 'dim it to LEVEL', 'COLOURS level LEVEL UNIT', 'ZONES LEVEL karo', 'LEVEL पर कर दो', 'make it LEVEL colours', 'speed ACTS', 'ACTS the speed', 'speed LEVEL karo', 'effect ACTS', 'ACTS the animation',
-  'IDEAS mode off', 'COLOURS light band karo', 'turn off the COLOURS IN ZONES', 'ZONES light on karo', 'NOT SAYINGS', 'COLOURS JOIN NOT THINGS', 'SAYINGS NOT', 'OTHER', 'OTHER COLOURS',
+  'IDEAS mode off', 'MOODS mode off', 'goa trip off', 'THINGS ko band karo', 'start THINGS', 'its IDEAS in here', 'bahut IDEAS hai', 'COLOURS light band karo', 'turn off the COLOURS IN ZONES', 'ZONES light on karo', 'NOT SAYINGS', 'COLOURS JOIN NOT THINGS', 'SAYINGS NOT', 'OTHER', 'OTHER COLOURS',
   'SMALL', 'SMALL SMALL', 'ZONES SMALL', 'AMOUNTS SMALL', 'SMALL ZONES', 'the ZONES too', 'a bit more', 'ZONES bhi', 'AMOUNTS more ZONES', 'SMALL ACTS', 'SMALL COLOURS',
   'STRANGE COLOURS', 'COLOURS STRANGE STRANGE', 'STRANGE ACTS', 'STRANGE', 'STRANGE STRANGE THINGS', 'IDEAS STRANGE', 'POLITE STRANGE COLOURS IN ZONES',
   'papa ka mood', 'red JOIN COLOURS', 'blue night IN ZONES', 'goa trip JOIN ACTS', 'ZONES party', 'nanis house', 'nanis house TAIL', 'warm', 'warm ZONES', 'purple', 'purple ACTS', 'the', 'नीला TAIL',
@@ -177,7 +179,7 @@ function* made(count, seed) {
 
 function* everything(count, seed) {
   for (const w of Object.values(VOCABULARY).flat()) yield [0, w]
-  for (const c of [1, 2, 4, 5]) for (const t of TESTED) yield [c, t]
+  for (const c of [1, 2, 4, 5, 6]) for (const t of TESTED) yield [c, t]
   yield* made(count, seed)
 }
 
@@ -194,6 +196,7 @@ function line(d) {
     case 'power': case 'music': case 'drift': return `${d.do} ${d.on ? 'on' : 'off'}`
     case 'mood': return `mood ${d.id} ${d.zone}`
     case 'surprise': return `surprise ${d.zone}`
+    case 'leave': return `leave ${d.colours.join(' ')}`
     case 'saved': case 'design': case 'theme': return `${d.do} ${d.id}`
     case 'look': return `look ${lookLine(d.look)}`
     case 'effect': return `effect ${d.family} ${d.index} ${d.name}`
@@ -234,7 +237,7 @@ export function fixture() {
   return `{
 "about": "Written by web/scripts/voice-fixture.mjs from the page's own src/voice. Do not edit.",
 "words": ${JSON.stringify(words)},
-"moods": ${JSON.stringify(Object.fromEntries(MOODS.map((m) => [m.id, m.name])))},
+"moods": ${JSON.stringify(Object.fromEntries(MOODS.map((m) => [m.id, [m.name, m.z1.hex, m.z2.hex]])))},
 ${rows('contexts', CONTEXTS)},
 ${rows('normalised', [...ODD, ...new Set(TESTED)].map((t) => [t, normalise(t)]))},
 ${rows('distances', pairs.map(([a, b], i) => [a, b, i % 4, distance(a, b, i % 4)]))},

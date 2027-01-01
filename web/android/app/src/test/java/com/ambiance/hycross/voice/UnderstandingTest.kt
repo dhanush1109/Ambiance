@@ -29,11 +29,11 @@ class UnderstandingTest {
         val last = o.optJSONObject("last")
         val saved = o.optJSONArray("saved") ?: JSONArray()
         val taught = o.optJSONObject("taught") ?: JSONObject()
-        val any = Light("#000000", 0)
+        fun light(o: JSONObject) = Light(o.getString("hex"), o.getInt("brightness"))
         return WishContext(
             SceneJson.read(o.optJSONObject("look")?.toString())?.scene,
             Last(last?.opt("colour") as? String, last?.optInt("by") ?: 0, last?.optInt("zone")?.let { z -> Part.entries.find { it.zone == z } }),
-            List(saved.length()) { i -> saved.getJSONObject(i).let { SavedLook(it.getString("id"), it.getString("name"), any, any, null, 0) } },
+            List(saved.length()) { i -> saved.getJSONObject(i).let { SavedLook(it.getString("id"), it.getString("name"), light(it.getJSONObject("z1")), light(it.getJSONObject("z2")), null, 0) } },
             // through the same reading as the phone's own store
             Phrases({ JSONObject().put("state", JSONObject().put("taught", taught)).toString() }, {}).taught(),
         )
@@ -62,6 +62,7 @@ class UnderstandingTest {
         is Action.Still -> "still"
         is Action.Afterglow -> "afterglow"
         is Action.Undo -> "undo"
+        is Action.Leave -> "leave $front $feet"
         is Action.None -> "nothing"
         is Action.Help -> "help"
         is Action.Surprise -> "surprise ${part.zone}"
@@ -96,7 +97,7 @@ class UnderstandingTest {
         assertEquals(words.getString("FLASHING"), Words.FLASHING)
         assertEquals(words.getString("OTHER"), Words.OTHER)
         val moods = page.getJSONObject("moods")
-        assertEquals(moods.keys().asSequence().associateWith { moods.getString(it) }, Words.MOODS)
+        assertEquals(moods.keys().asSequence().associateWith { id -> moods.getJSONArray(id).let { Words.Mood(it.getString(0), it.getString(1), it.getString(2)) } }, Words.MOODS)
     }
 
     @Test
@@ -211,7 +212,9 @@ class UnderstandingTest {
 
     @Test
     fun endsWhatIsNamedAndDoesNotStartIt() {
-        all("undo", "party mode off", "party mode band karo", "velvet hour off")
+        all("leave #ff1fb0 #2b3cff", "party mode off", "party mode band karo")
+        all("leave ${Words.MOODS.getValue("velvet-hour").run { "$front $feet" }}", "velvet hour off")
+        all("leave #0a0b20 #0c0d20", "goa trip off")
         all("power off", "turn off the blue light", "neeli light band karo", "party lights off")
         all("still", "effect band karo", "turn off the animation")
         all("speed -1", "speed kam karo", "स्पीड कम करो")
@@ -229,8 +232,23 @@ class UnderstandingTest {
     }
 
     @Test
+    fun knowsTheAppsOwnWords() {
+        all("drift off", "stop wandering", "wandering off")
+        all("drift on", "wandering", "start wandering")
+        all("still", "stop listening", "stand still")
+        all("listen", "listening", "let the lights listen")
+    }
+
+    @Test
+    fun warmsWhoSaysThatItIsCold() {
+        all("colour 1 #ff9a4a 5 warm + colour 2 #b5471a 3 warm", "it is cold", "its cold in here", "its a bit cold", "bahut thand hai", "ठंड है", "light thandi hai")
+        all("colour 1 #dff1ff 7 snow + colour 2 #6fb4ff 4 snow", "its hot in here", "bahut garam hai", "गर्मी है", "something cold")
+        all("colour 3 #ff4fa5 - pink", "the light is hot pink")
+    }
+
+    @Test
     fun leavesOtherTalkAlone() {
-        all("?", "turn right", "bhook lag rahi hai", "pyaas lag rahi hai", "प्यास लग रही है", "kaise ho", "chalo", "खाना लगा दो")
+        all("?", "i was wondering", "turn right", "bhook lag rahi hai", "pyaas lag rahi hai", "प्यास लग रही है", "kaise ho", "chalo", "खाना लगा दो")
     }
 
     // ------------------------------------------------- one wish after another

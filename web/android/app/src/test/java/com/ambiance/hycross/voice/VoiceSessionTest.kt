@@ -76,7 +76,7 @@ class VoiceSessionTest {
     /** Tap, and say it. [hindi] is what the other language makes of the same sound, where it comes to that. */
     private fun speak(english: String, hindi: String? = null) {
         ears.asked.clear()
-        hands.told.clear()
+        hands.begin()
         session.talk()
         ears.hear("en-IN", english)
         if (hindi != null) ears.hear("hi-IN", hindi)

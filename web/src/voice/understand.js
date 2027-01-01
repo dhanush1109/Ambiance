@@ -354,8 +354,13 @@ function mean(list, ctx) {
 
     // "turn off the blue light", "party mode off": no wish for blue, nor for a party
     if (c.act === 'off' && list.length === 1 && c.colours.length + c.ideas.length + c.looks.length === 1 && !c.effects.length && c.things.every((t) => t === 'lights')) {
+      const [look] = c.looks
       if (c.colours.length || c.things.length) putOut()
-      else add({ do: 'undo' }, 'Back to the look before')
+      else if (ctx.look?.power === false) add({ do: 'nothing' }, 'Left as it is') // dark already
+      else {
+        const { z1, z2 } = look?.saved ?? (look ? MOODS.find((x) => x.id === look.mood) : ideaLook(c.ideas[0]))
+        add({ do: 'leave', colours: [z1.hex.toLowerCase(), z2.hex.toLowerCase()] }, 'Back to the look before')
+      }
       continue
     }
 
@@ -486,7 +491,7 @@ function understandOne(text, ctx) {
 
 /**
  * @param {string|string[]} heard  what was said, or the recogniser's guesses at it, best first
- * @param {{look?: object, last?: object, saved?: Array<{id: string, name: string}>, taught?: object}} [ctx]
+ * @param {{look?: object, last?: object, saved?: Array<{id: string, name: string, z1: {hex: string}, z2: {hex: string}}>, taught?: object}} [ctx]
  * @returns {{sure: number, did: object[], say: string, text: string, choices: Array<{did: object[], say: string}>}}
  */
 export function understand(heard, ctx = {}) {

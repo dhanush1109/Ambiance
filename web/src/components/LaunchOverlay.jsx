@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSettingsStore } from '../state/settingsStore'
 import { useLaunchStore } from '../state/launchStore'
+import { useUiStore } from '../state/uiStore'
 import logo from '../assets/logo-launch.png'
 import intro from '../assets/intro.mp4'
 import './LaunchOverlay.css'
@@ -47,13 +48,16 @@ const EXIT_MS = 420
  * screen reader never meets it and Home stays live and tappable underneath from
  * the first frame. There is no skip control by choice - at 2x the intro is
  * 5.0s, and a tap already reaches the app rather than being swallowed.
+ *
+ * Not for someone who opened the page for one thing, such as the dash cam (services/openTab.js):
+ * it is a new page each time, and the film would stand before the clips each time.
  */
 export default function LaunchOverlay() {
   const reduceMotion = useSettingsStore((s) => s.reduceMotion)
 
   // Decided once, at mount. Reading this live would let a mid-flight settings
   // change unmount the overlay halfway through its fade, leaving a hard edge.
-  const [skip] = useState(() => reduceMotion || prefersReducedMotion())
+  const [skip] = useState(() => reduceMotion || prefersReducedMotion() || !!window.ambianceTab)
   const [mode, setMode] = useState('video')
   const [leaving, setLeaving] = useState(false)
   const [gone, setGone] = useState(false)
@@ -84,6 +88,10 @@ export default function LaunchOverlay() {
     setLeaving(true)
     after(EXIT_MS, () => setGone(true))
   }, [after])
+
+  // What it was opened for is often told only once the page is there
+  const openedFor = useUiStore((s) => s.openedFor)
+  useEffect(() => { if (openedFor) leave() }, [openedFor, leave])
 
   // Nothing below should outlive the component
   useEffect(() => () => {
@@ -167,6 +175,7 @@ export default function LaunchOverlay() {
     el.addEventListener('error', onError)
 
     const attemptPlay = () => {
+      if (leavingRef.current) return
       // The saved Reduce motion setting reaches the store after first paint on
       // a device (its storage answers asynchronously), so `skip`, decided at
       // mount, cannot see it, and someone who had switched motion off still

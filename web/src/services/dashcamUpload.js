@@ -65,7 +65,27 @@ export async function getDeviceId() {
   return id
 }
 
+/**
+ * What an earlier page had under way when it was closed: nothing else would ever take it up again. A clip that is on this
+ * phone is sent, any other is fetched once more. Kept at once, for the first round often ends early, with no internet.
+ */
+async function takeUp() {
+  const queue = await readQueue()
+  const left = queue.filter((q) => q.state === 'uploading' || q.state === 'downloading')
+  if (!left.length) return
+  for (const q of left) q.state = q.localDirectory === 'DATA' ? 'ready' : 'queued'
+  await saveQueue(queue)
+}
+
+let takenUp = null // once a page: from then on, what is under way is this page's own
+
 async function loadQueue() {
+  takenUp ??= takeUp().catch(() => {})
+  await takenUp
+  return readQueue()
+}
+
+async function readQueue() {
   try {
     const raw = await storage.getItem(CLIP_QUEUE_KEY)
     if (!raw) return []

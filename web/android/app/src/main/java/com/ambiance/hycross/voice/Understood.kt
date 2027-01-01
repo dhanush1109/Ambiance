@@ -69,6 +69,15 @@ sealed interface Action {
 
     data object Undo : Action
 
+    /** Out of a look that was named, known by its two colours: back to what there was before it. */
+    data class Leave(val front: String, val feet: String) : Action {
+        /** [now] is that look, however bright or fast. */
+        fun isIt(now: Scene) = now.front.hex.equals(front, true) && now.feet.hex.equals(feet, true)
+
+        /** [now] still has one of its colours. */
+        fun isIn(now: Scene) = listOf(now.front.hex, now.feet.hex).any { it.equals(front, true) || it.equals(feet, true) }
+    }
+
     /** Show what can be said. */
     data object Help : Action
 

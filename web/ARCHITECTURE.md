@@ -271,6 +271,8 @@ LaunchOverlay.jsx <LaunchOverlay />  no props. LAST child of App.jsx, z-index 10
                      carries the path — NOT a class: a `launch-video` modifier on the wrapper would
                      collide with the .launch-video class on the <video> and apply its absolute
                      positioning to the whole sheet.
+                     Left out where version 2 opened the page for one thing, such as the dash cam
+                     (`openedFor`, services/openTab.js): that is a new page each time.
                      VIDEO (default): src/assets/intro.mp4 (960x720, 10.006s master) at
                      playbackRate 2 — 5.0s of actual playback — then a 420ms settle into Home.
                      Runs on a FLAT BLACK PLATE with nothing behind it ever visible: `.launch` and
@@ -844,7 +846,10 @@ Tap, speak, done, in English or Hindi, on the phone, without internet.
   the recogniser's guesses and uses the one that makes sense. When one language makes none, the same recording is
   read in the other. `test/voice.test.js` is a table of 400 phrases: add yours there first.
 - `act.js` does it through `controller.js`, so a wish behaves like a touch. Never a flashing effect. A brightness
-  asked for in the dark turns the lights on. "Surprise me" is a ready-made look other than the one there is; a test
+  asked for in the dark turns the lights on. "Dimmer" counts from how bright the cabin really is, which the car's screen
+  asks the app (`AmbianceCar.lit()`): after dark that is less than the look. "Party mode off" goes back until the party
+  is behind, over what was changed in it since. "Stop" with nothing moving here still sends a colour: the phone may be what
+  moves the lights, and stands down for it. "Surprise me" is a ready-made look other than the one there is; a test
   hands it its own way of drawing one. A look that is given a new name still answers to the old one (`LOOKS`, `words.js`).
 - **Both sides read the same.** The phone's screens do all this in Kotlin (`Understanding.kt`, `Words.kt`, `Act.kt`), the
   car's screen here. A word or a rule goes into both, then `node scripts/voice-fixture.mjs` (what the page makes of
@@ -931,7 +936,8 @@ only. Anything that loops for as long as the app is open brings those 60 frames 
 
 **Dash Cam.** The clip player is registered with `registerSheet`, so back and Escape close it, leaving the tab stops
 it (and a clip that was still being fetched does not open), and it fades out. The storage bar keeps its room until
-there is a reading.
+there is a reading. Back ends the page version 2 opened, with whatever was on its way: the next page takes those clips up
+again, once, as it first reads the list (`takeUp`, dashcamUpload.js).
 
 **The car's half screen.** Android Auto keeps the top right corner, so the microphone, the pill and the gear stand well
 in from it and reached over the titles. Home's header is one line as tall as they are, and every other screen's title

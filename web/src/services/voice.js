@@ -225,7 +225,7 @@ function heard(ev) {
 const context = () => ({
   look: lookNow(),
   last,
-  saved: useFavoritesStore.getState().items.map(({ id, name }) => ({ id, name })),
+  saved: useFavoritesStore.getState().items.map(({ id, name, z1, z2 }) => ({ id, name, z1, z2 })),
   taught: usePhrasesStore.getState().taught,
 })
 
@@ -306,7 +306,7 @@ function closeSoon(ms) {
 export function pick(choice) {
   const text = voice().text
   perform(choice).then(() => {
-    if (text && !choice.did.some((d) => ['undo', 'nothing', 'help', 'music', 'power', 'surprise'].includes(d.do))) {
+    if (text && !choice.did.some((d) => ['undo', 'leave', 'nothing', 'help', 'music', 'power', 'surprise'].includes(d.do))) {
       usePhrasesStore.getState().teach(text, { ...lookNow(), at: 0 })
     }
   })
