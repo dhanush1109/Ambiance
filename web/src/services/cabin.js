@@ -1,6 +1,7 @@
 import { controller } from './controller'
 import { getTransport } from './transport'
 import { recall } from './chosenLook'
+import { carJson, onCarEvent } from './carShell'
 import { ambient } from '../engine/ambientEngine'
 import { useConnectionStore } from '../state/connectionStore'
 import { useLightStore } from '../state/lightStore'
@@ -46,12 +47,24 @@ async function linked() {
 
   const { power, activeMode } = useLightStore.getState()
   if (fresh && settings.welcomeAnimation && power && !activeMode) ambient.start('welcome', { onLost: repaintWhenLinked })
-  else if (painted || ((fresh || !t.selfHealing) && settings.restoreLastState)) controller.replay({ auto: !painted })
+  else if (painted || ((fresh || !t.selfHealing) && settings.restoreLastState)) controller.replay({ auto: true }) // after the music too: nobody has just asked for it bright
   if ((fresh || !t.selfHealing) && settings.timeOfDayTheme && power && !activeMode) {
     // after the fade, not instead of it
     if (ambient.current() === 'welcome') ambient.after(() => ambient.start('timeOfDay'))
     else ambient.start('timeOfDay')
-  }
+  } else if (!fresh) showHour(carJson('hour', null))
+}
+
+/**
+ * In the car the phone's side puts the light of the hour in the cabin, once a drive has begun and as the day goes on
+ * (android/.../cabin/CabinCore.kt, theDay). Nobody chose it, so it is not among the saved looks, and this screen went on
+ * showing the last one; one touch of the brightness here then gave the white cabin that other colour.
+ */
+function showHour(light) {
+  if (!light?.[1]?.hex || !light[2]?.hex) return
+  const { lastManualAt, applyPair } = useLightStore.getState()
+  if (Date.now() - lastManualAt < 2000) return // someone has just chosen here: that is on its way
+  applyPair(light[1], light[2])
 }
 
 let following = false
@@ -60,6 +73,7 @@ let following = false
 export function paintWhenLinked() {
   if (following) return
   following = true
+  onCarEvent('hour', showHour)
   // The look you chose, from the start: what is touched before the lights answer builds on it
   const saved = useLightStore.persist
   if (saved.hasHydrated()) recall()

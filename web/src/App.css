@@ -115,6 +115,29 @@ html[data-scrolled] .app::before {
      scrolling (HomeScreen.css). */
 html[data-shell='car'] {
   --nav-h: 60px;
+  /* The page reaches into the screen's rounded corners (car/CarWebHost.java, edges): the rail is that much wider */
+  --rail-w: calc(108px + var(--sal));
+}
+
+/* ... and its upper edge is the screen's own: a shine on it was a stray line in the rounded corner */
+html[data-shell='car'] .nav-rail {
+  border-top: 0;
+  box-shadow: none;
+}
+
+/* A car's screen may be very low and wide: the five tabs share its height, or the last lay half below it */
+@media (max-height: 470px) {
+  html[data-shell='car'] .nav-rail {
+    --gap: 4px;
+    --item: min(68px, calc((100dvh - var(--sat) - var(--sab) - 2 * var(--s2) - 4 * var(--gap)) / 5));
+    padding-top: calc(var(--s2) + var(--sat));
+    padding-bottom: calc(var(--s2) + var(--sab));
+  }
+}
+
+html[data-shell='car'] .app-rail .screen {
+  padding-right: calc(var(--s6) + var(--sar));
+  padding-bottom: calc(var(--s6) + var(--sab));
 }
 
 html[data-shell='car'] .app-link {

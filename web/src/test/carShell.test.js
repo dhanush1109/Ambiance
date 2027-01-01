@@ -46,6 +46,7 @@ describe('the car screen', () => {
     delete window.AmbianceCar
     delete window.__ambianceCar
     delete document.documentElement.dataset.shell
+    document.documentElement.removeAttribute('style')
   })
 
   it('knows it is the car, and says so on <html>', async () => {
@@ -53,6 +54,17 @@ describe('the car screen', () => {
     expect(shell.isCarShell()).toBe(true)
     shell.applyCarDataset()
     expect(document.documentElement.dataset.shell).toBe('car')
+  })
+
+  it('fills the screen, and keeps what is read or touched clear of its rounded corners and bar', async () => {
+    car.edges = () => '{"top":10.5,"right":14.1,"bottom":10.5,"left":14.1}'
+    const shell = await import('../services/carShell')
+    shell.applyCarDataset()
+    const at = (name) => document.documentElement.style.getPropertyValue(name)
+    expect(['--sat', '--sar', '--sab', '--sal'].map(at)).toEqual(['10.5px', '14.1px', '10.5px', '14.1px'])
+
+    emit('edges', { top: 0, right: 0, bottom: 0, left: 0 }) // the dashboard's card has its own margins
+    expect(['--sat', '--sar', '--sab', '--sal'].map(at)).toEqual(['0px', '0px', '0px', '0px'])
   })
 
   it('reaches the controller through the car link', async () => {
@@ -129,6 +141,24 @@ describe('the car screen', () => {
     expect(order.indexOf('musicStart')).toBeGreaterThan(-1)
     const { useSettingsStore } = await import('../state/settingsStore')
     expect(useSettingsStore.getState().musicSync).toBe(true)
+  })
+
+  it('shows the light of the hour, which the phone gives the cabin, and counts it as nobody\'s choice', async () => {
+    car.hour = () => null
+    const { paintWhenLinked } = await import('../services/cabin')
+    const { useLightStore } = await import('../state/lightStore')
+    const shows = () => [1, 2].flatMap((z) => [useLightStore.getState().zones[z].hex, useLightStore.getState().zones[z].brightness])
+    const light = (a, b, c, d) => ({ 1: { hex: a, brightness: b }, 2: { hex: c, brightness: d } })
+    paintWhenLinked()
+    const touched = useLightStore.getState().lastManualAt
+
+    emit('hour', light('#cfe4ff', 7, '#6f9ecb', 4))
+    expect(shows()).toEqual(['#cfe4ff', 7, '#6f9ecb', 4])
+    expect(useLightStore.getState().lastManualAt).toBe(touched)
+
+    useLightStore.getState().markManual() // chosen here this very moment: that is on its way to the lights
+    emit('hour', light('#ff8a3d', 5, '#a34fa8', 3))
+    expect(shows()).toEqual(['#cfe4ff', 7, '#6f9ecb', 4])
   })
 
   it('stops reconnecting when another app takes the car screen', async () => {

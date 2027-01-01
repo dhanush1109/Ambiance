@@ -282,9 +282,11 @@
 }
 
 /* ---------------- the car screen (Android Auto) ----------------
-   The car's full screen is short and wide: about 1012 x 584 CSS px, rail
-   included. Nobody should have to scroll it while driving, so everything Home
-   has is in view at once: the car on the left, every control on the right.
+   The car's full screen is short and wide, rail included: 1037 x 554 CSS px in
+   the owner's car, less or more in others. Nobody should have to scroll it while
+   driving, so everything Home has is in view at once: the car on the left,
+   every control on the right, and the moods in whatever height is left. (Their
+   second row once lay cut off over Android Auto's bar.)
    The car takes whatever height is left, so a connect prompt or a running
    effect above it shrinks the car, never the controls. The explanations stay
    on the phone, as they do on a phone on its side (above). */
@@ -292,7 +294,7 @@
   height: 100dvh;
   min-height: 0;
   gap: var(--s3);
-  padding: var(--s3) var(--s5);
+  padding: calc(var(--s3) + var(--sat)) calc(var(--s5) + var(--sar)) calc(var(--s3) + var(--sab)) var(--s5);
 }
 
 .home-car .home-panes {
@@ -324,6 +326,85 @@
 
 .home-car .home-pane-controls {
   gap: var(--s3);
+  min-height: 0;
+}
+
+.home-car .home-quick {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-car .home-quick-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 76px));
+  padding-bottom: 0;
+}
+
+.home-car .home-quickchip {
+  width: auto;
+  min-height: 0;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* A lower screen still: the name of the app in one line, and a little less air everywhere */
+@media (max-height: 530px) {
+  .home-car .home-head > div {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s3);
+  }
+
+  .home-car .home-wordmark {
+    font-size: 1.9rem;
+  }
+
+  .app-rail .home.home-car,
+  .home-car .home-pane-controls {
+    gap: var(--s2);
+  }
+
+  .home-car .dock {
+    padding-block: var(--s2);
+  }
+
+  .home-car .zonechip-count {
+    display: none;
+  }
+}
+
+/* Very low and wide: the moods are one line of colours, with Drift at its end */
+@media (max-height: 470px) {
+  .home-car .home-quick {
+    flex-direction: row-reverse;
+    gap: var(--s2);
+  }
+
+  .home-car .home-quick-head {
+    margin-bottom: 0;
+  }
+
+  .home-car .home-quick-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .home-car .home-quick-row {
+    grid-template: minmax(0, 76px) / repeat(6, minmax(0, 1fr));
+    align-content: center;
+  }
+
+  .home-car .home-quickname {
+    display: none;
+  }
 }
 
 /* The door labels too: the car is drawn at half its size here, and at 6px they
@@ -349,7 +430,10 @@
 }
 
 .home-car .home-quickswatch {
-  height: 28px;
+  flex: 1 1 0;
+  height: auto;
+  min-height: 8px;
+  max-height: 34px;
 }
 
 /* The car screen stays calm: the tiles wake together, without the ripple */
@@ -406,7 +490,12 @@ html[data-shell='car'] .home-quickchip {
 }
 
 .home-car-narrow .home-banner-more,
-.home-car-narrow:has(.home-banner) .zonechips {
+.home-car-narrow:has(.home-banner):not(:has(.home-connect)) .zonechips {
+  display: none;
+}
+
+/* Out of reach nothing runs, and there is room for one card of the two */
+.home-car-narrow:has(.home-connect) .home-banner {
   display: none;
 }
 
@@ -439,4 +528,34 @@ html[data-shell='car'] .home-quickchip {
 
 .home-car-narrow .home-quickswatch {
   height: 38px;
+}
+
+/* A card may be wide rather than tall (656 x 529 CSS px in the owner's car): the effect's name, its speed and Stop share
+   one line there, or the brightness below slid under the tab bar */
+@media (min-width: 560px) {
+  .home-car-narrow .home-banner {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s3);
+  }
+
+  .home-car-narrow .home-banner-row {
+    display: contents;
+  }
+
+  .home-car-narrow .home-banner .brightness {
+    flex: 0 1 50%;
+    order: 1;
+  }
+
+  .home-car-narrow .home-banner-btn {
+    order: 2;
+  }
+}
+
+/* And where it is low as well (800 x 480), the speed is its bar */
+@media (min-width: 560px) and (max-height: 500px) {
+  .home-car-narrow .home-banner .brightness-head {
+    display: none;
+  }
 }

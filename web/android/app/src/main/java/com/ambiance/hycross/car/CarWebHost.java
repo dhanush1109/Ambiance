@@ -205,6 +205,10 @@ final class CarWebHost implements SurfaceCallback {
 
     private final LightsLink.Listener onLights = now -> emit("lights", lightsJson(now));
     private final AutoEq.Listener onAutoEq = now -> emit("autoEq", now.json().toString());
+    private final Runnable onHour = () -> {
+        String light = Cabin.hour();
+        if (light != null) emit("hour", light);
+    };
     /** The page asked for the lights and has not let them go (Music Sync has them otherwise). */
     private boolean pageWantsLights;
 
@@ -233,6 +237,7 @@ final class CarWebHost implements SurfaceCallback {
         MusicSyncBridge.addListener(onMusicSync);
         saved().registerOnSharedPreferenceChangeListener(onSaved);
         LightsLink.addListener(onLights);
+        Cabin.addHourListener(onHour);
         SoundCard.addListener(car, onAutoEq);
         trip = new TripMeter(car);
         trip.setListener(t -> {
@@ -287,6 +292,7 @@ final class CarWebHost implements SurfaceCallback {
         MusicSyncBridge.removeListener(onMusicSync);
         saved().unregisterOnSharedPreferenceChangeListener(onSaved);
         LightsLink.removeListener(onLights);
+        Cabin.removeHourListener(onHour);
         SoundCard.removeListener(car, onAutoEq);
         if (trip != null) trip.stop();
         closeAfterglow("the car screen closed");
@@ -498,10 +504,32 @@ final class CarWebHost implements SurfaceCallback {
         return fullArea;
     }
 
-    /** Fit the page to the part of the screen that is the app's (not under Android Auto's own parts). */
+    /**
+     * What is drawn on: the whole screen, right into its rounded corners, as Android Auto's own apps do; with a margin
+     * round it the page would stand there as a box in a black frame. In the dashboard, the card.
+     */
+    private Rect drawnArea() {
+        return inDashboard() ? pageArea() : new Rect(0, 0, width, height);
+    }
+
+    /** How much of each edge the page has to keep clear, in its own px (web/src/services/carShell.js). */
+    private volatile String edges;
+
+    private void tellEdges(Rect drawn) {
+        Rect clear = pageArea();
+        float px = densityDpi / 160f;
+        String now = String.format(Locale.ROOT, "{\"top\":%.1f,\"right\":%.1f,\"bottom\":%.1f,\"left\":%.1f}",
+                (clear.top - drawn.top) / px, (drawn.right - clear.right) / px, (drawn.bottom - clear.bottom) / px, (clear.left - drawn.left) / px);
+        if (now.equals(edges)) return;
+        edges = now;
+        emit("edges", now);
+    }
+
+    /** Fit the page to the screen, and tell it which edges are Android Auto's. */
     private void place() {
         if (web == null || width <= 0) return;
-        Rect v = pageArea();
+        Rect v = drawnArea();
+        tellEdges(v);
         if (afterglow != null) afterglow.place(v, visibleIn(v));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) web.getLayoutParams();
         if (lp == null) return;
@@ -542,7 +570,7 @@ final class CarWebHost implements SurfaceCallback {
     void showAfterglow() {
         if (afterglow != null || frame == null || web == null || width <= 0) return;
         cancelDrag();
-        Rect area = pageArea();
+        Rect area = drawnArea();
         String theme = savedTheme();
         AfterglowEmbed a = new AfterglowEmbed(car, frame, this::changed);
         a.open(area, visibleIn(area), carDpi, theme, trip != null ? trip.toBundle() : null);
@@ -597,8 +625,7 @@ final class CarWebHost implements SurfaceCallback {
         if (AfterglowDesigns.KEY.equals(key)) tellDesign();
         if (THEME_KEY.equals(key) && !PageStore.isFromCar(car, key)) { // chosen on the phone: an Afterglow showing here follows
             emit("afterglowTheme", "{\"theme\":" + JSONObject.quote(savedTheme()) + "}");
-            if (afterglow != null) afterglow.theme(savedTheme());
-            changed();
+            setTheme(savedTheme(), false);
         }
         if (!PageStore.isFromCar(car, key)) emit("saved", "{\"key\":" + JSONObject.quote(key) + "}");
     }
@@ -787,7 +814,7 @@ final class CarWebHost implements SurfaceCallback {
             if (!touchable() || presentation == null) return;
             if (afterglow != null) {
                 if (onCarButtons(x, y)) return;
-                Rect a = pageArea();
+                Rect a = drawnArea();
                 afterglow.tap(x - a.left, y - a.top);
                 return;
             }
@@ -931,6 +958,18 @@ final class CarWebHost implements SurfaceCallback {
         @JavascriptInterface
         public String lightsState() {
             return lightsJson(LightsLink.state());
+        }
+
+        /** The light of the hour, while the cabin has that and not what was chosen ("Follow the time of day"); it comes as "hour" too. */
+        @JavascriptInterface
+        public String hour() {
+            return Cabin.hour();
+        }
+
+        /** The edges the page keeps clear, as it starts; later changes come as "edges". */
+        @JavascriptInterface
+        public String edges() {
+            return edges;
         }
 
         /** How bright the two parts really are: after dark, less than the page has chosen. Null while nobody knows. */

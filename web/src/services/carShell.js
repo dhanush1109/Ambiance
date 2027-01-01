@@ -65,8 +65,21 @@ if (typeof window !== 'undefined' && !window.__ambianceCar) {
   }
 }
 
+/**
+ * How much of each edge is Android Auto's, in CSS px. The page is drawn right into the rounded corners, as Android Auto's
+ * own apps are; what is to be read or touched keeps clear of them, by the same variables as on a phone with a notch.
+ */
+function applyEdges(e) {
+  const style = document.documentElement.style
+  for (const [name, side] of [['--sat', 'top'], ['--sar', 'right'], ['--sab', 'bottom'], ['--sal', 'left']]) {
+    if (Number.isFinite(e?.[side])) style.setProperty(name, `${e[side]}px`)
+  }
+}
+
 /** Stamp the shell on <html>, so the car's few layout changes live in CSS. */
 export function applyCarDataset() {
   if (typeof document === 'undefined' || !isCarShell()) return
   document.documentElement.dataset.shell = 'car'
+  applyEdges(carJson('edges', null))
+  onCarEvent('edges', applyEdges)
 }

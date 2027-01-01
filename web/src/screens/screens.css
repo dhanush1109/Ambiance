@@ -284,7 +284,7 @@
 
 /* Beside the rail there is no tab bar underneath to clear */
 .app-rail .effects-active {
-  bottom: var(--s5);
+  bottom: calc(var(--s5) + var(--sab));
 }
 
 /* A phone on its side: a floating bar would take too much of what is left */

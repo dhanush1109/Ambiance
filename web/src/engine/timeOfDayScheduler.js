@@ -2,6 +2,7 @@ import { ambient } from './ambientEngine'
 import { useConnectionStore } from '../state/connectionStore'
 import { useLightStore } from '../state/lightStore'
 import { useSettingsStore } from '../state/settingsStore'
+import { carBridge } from '../services/carShell'
 
 /**
  * Keeps the cabin in step with the time of day on a long drive — dusk actually
@@ -47,6 +48,7 @@ function stop() {
 }
 
 function tick() {
+  if (typeof carBridge()?.hour === 'function') return // the phone's side sees to it, and tells this screen (services/cabin.js)
   if (
     shouldReapply({
       enabled: useSettingsStore.getState().timeOfDayTheme,
