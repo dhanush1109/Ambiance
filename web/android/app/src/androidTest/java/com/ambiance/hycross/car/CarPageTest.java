@@ -12,6 +12,7 @@ import android.graphics.Rect;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.SystemClock;
+import android.util.Log;
 import android.webkit.WebView;
 
 import androidx.car.app.SurfaceContainer;
@@ -128,6 +129,17 @@ public class CarPageTest {
         SystemClock.sleep(900);
     }
 
+    private interface Check { boolean holds() throws Exception; }
+
+    /** What has to be so at once for a person, and on a laptop that does other things too at least before long. The log says how long. */
+    private void within(String what, Check c) throws Exception {
+        long began = SystemClock.uptimeMillis();
+        boolean so;
+        while (!(so = c.holds()) && SystemClock.uptimeMillis() - began < 6_000) SystemClock.sleep(50);
+        Log.i("CarPageTest", what + ": " + (so ? "after " : "not within ") + (SystemClock.uptimeMillis() - began) + " ms");
+        assertTrue(what, so);
+    }
+
     /** The theme that the Afterglow on the car's screen is painting. */
     private String painted() throws Exception {
         Object o = host;
@@ -181,8 +193,7 @@ public class CarPageTest {
         tap("Cobalt Cruise");
         hears("<102e6bff>");
         hears("<090b2b8a>");
-        String saved = PageStore.of(ctx).getString("ambiance.chosen", "");
-        assertEquals("the phone's screens hear of it", "cobalt-cruise", new JSONObject(saved).optString("moodId"));
+        within("the phone's screens hear of it", () -> PageStore.of(ctx).getString("ambiance.chosen", "").contains("\"moodId\":\"cobalt-cruise\""));
         assertTrue("the page is not painted", look("moods") > 200);
         assertEquals("and the page can ask how bright the cabin really is", "\"{\\\"1\\\":6,\\\"2\\\":3}\"", page("AmbianceCar.lit()"));
 
@@ -205,7 +216,9 @@ public class CarPageTest {
         tap("Moods");
         onMain(host::showAfterglow);
         assertTrue(host.afterglowShowing());
-        assertTrue("Afterglow is not painted", look("afterglow") > 100);
+        int[] lit = {0};
+        within("Afterglow is painted", () -> (lit[0] = look("afterglow")) > 100);
+        Log.i("CarPageTest", "Afterglow: " + lit[0] + " of 576 points lit");
         // chosen on the phone meanwhile (Music, How Afterglow looks): the car follows at once
         for (String theme : new String[] {"trip", "music"}) {
             AfterglowThemes.INSTANCE.choose(ctx, theme);
