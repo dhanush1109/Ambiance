@@ -836,6 +836,30 @@ class CabinCoreTest {
         assertEquals(emptyList<String>(), phone.took())
     }
 
+    @Test fun aColourTappedAfterDarkIsNotAsBrightAsTheLastOneByDay() {
+        open()
+        drop()
+        core.inFront(false)
+        phone.pass(5 * 3_600_000L)
+        phone.dark = true
+        phone.most = intArrayOf(3, 2)
+        core.inFront(true)
+        core.colour(Part.ALL, "#00ff00")
+        phone.took()
+        phone.fresh = true
+        link(2)
+        assertEquals(listOf("<010103>", "<010202>"), levels())
+        // but a brightness chosen out of reach is one
+        drop()
+        phone.pass(5 * 3_600_000L)
+        core.levels(6, 5)
+        core.colour(Part.ALL, "#0000ff")
+        phone.took()
+        phone.fresh = true
+        link(3)
+        assertEquals(listOf("<010106>", "<010205>"), levels())
+    }
+
     @Test fun whatWasTappedHoursBeforeTheDriveComesGently() {
         phone.most = intArrayOf(3, 2)
         open(linked = false)
@@ -857,9 +881,25 @@ class CabinCoreTest {
         assertEquals("a brightness does not", Auto.DRIFT, now.auto)
         told("<1000ff00>")
         assertEquals(Auto.NONE, now.auto)
+        assertEquals("the car's screen starts from what was chosen", "#ff8a3d", now.scene.front.hex)
         phone.took()
         phone.pass(20_000)
         assertEquals(emptyList<String>(), phone.took())
+    }
+
+    @Test fun stopHereEndsWhatTheCarsScreenLetsWander() {
+        open()
+        core.still()
+        assertEquals("nothing moves: nothing is sent or kept", emptyList<String>(), phone.took())
+        core.take(cobalt)
+        phone.pass(250)
+        phone.took()
+        told("<103d6bff>", "<091b2b8a>")
+        core.still()
+        assertEquals(listOf("<0701>", "<102e6bff>", "<010106>", "<090b2b8a>", "<010203>"), phone.took())
+        val at = phone.chosen()!!.getLong("at")
+        phone.pass(250)
+        assertTrue("and the car's screen hears of it as of a choice", phone.chosen()!!.getLong("at") > at)
     }
 
     @Test fun aFadeCutOnOneDriveDoesNotJumpOutOnTheNext() {

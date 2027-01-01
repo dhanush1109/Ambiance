@@ -72,7 +72,7 @@ class ActTest {
 
     @Test
     fun standsStillWhateverMoves() {
-        assertEquals("nothing moves", "Still again: no drift", say("stop"))
+        assertEquals("nothing moves here, but perhaps on the car's screen", "Still again: no drift, still", say("stop"))
         hands.scene = hands.scene.copy(effect = Effect("rgb", 1, "Rainbow"))
         assertEquals("Still again: no drift, still", say("stop"))
         hands.musicLeads = true

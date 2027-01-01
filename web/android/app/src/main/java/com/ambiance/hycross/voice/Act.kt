@@ -90,7 +90,7 @@ class Act(private val hands: LightHands, private val draw: (List<String>) -> Str
             is Action.Speed -> hands.speed((hands.now().speed + d.by).coerceIn(1, 6))
             is Action.Still -> {
                 hands.drift(false)
-                if (hands.musicLeads) hands.music(false) else if (hands.now().effect != null) hands.still()
+                if (hands.musicLeads) hands.music(false) else hands.still() // it may be the car's screen that lets them wander
             }
             is Action.Drift -> hands.drift(d.on)
             is Action.Music -> hands.music(d.on)
