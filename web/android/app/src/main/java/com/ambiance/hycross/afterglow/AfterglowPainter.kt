@@ -80,6 +80,8 @@ class AfterglowPainter(private val ctx: Context, private val source: AfterglowLi
     private val io = Executors.newSingleThreadExecutor()
     /** The internet has a queue of its own: with no signal a search takes many seconds, and the cover's colours waited behind it. */
     private val net = Executors.newSingleThreadExecutor()
+    /** Closed: a search still under way then must plan no other one ([lookUp]), which ended the whole app 12 s later. */
+    private var over = false
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
@@ -362,6 +364,7 @@ class AfterglowPainter(private val ctx: Context, private val source: AfterglowLi
 
     /** For good: a painter stopped is not started again. */
     fun stop() {
+        over = true
         pause()
         NowPlaying.hold(ctx, this, false)
         AfterglowDesigns.prefs(ctx).unregisterOnSharedPreferenceChangeListener(onDesign)
@@ -523,7 +526,7 @@ class AfterglowPainter(private val ctx: Context, private val source: AfterglowLi
         net.execute {
             val result = LrclibClient.lookup(t.title, t.artist, t.album)
             main.post {
-                if (trackKey != key) return@post
+                if (over || trackKey != key) return@post
                 lines = result.lines
                 lookupDone = true
                 lyricNote = when {
