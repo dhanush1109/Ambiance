@@ -209,7 +209,8 @@ public class CarPageTest {
         // chosen on the phone meanwhile (Music, How Afterglow looks): the car follows at once
         for (String theme : new String[] {"trip", "music"}) {
             AfterglowThemes.INSTANCE.choose(ctx, theme);
-            SystemClock.sleep(400);
+            // at once for a person; a PC that is building something else may take longer
+            for (int i = 0; i < 40 && !theme.equals(painted()); i++) SystemClock.sleep(75);
             assertEquals(theme, painted());
         }
         onMain(() -> host.closeAfterglow("the test"));
