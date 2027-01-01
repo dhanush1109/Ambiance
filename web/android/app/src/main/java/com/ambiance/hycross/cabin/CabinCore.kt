@@ -140,7 +140,7 @@ class CabinCore(private val phone: Phone) {
     /** The greeting is fading the cabin up, or was a moment ago. */
     private var greetedAt = -GREETS_MS
     private fun greetsNow() = phone.clock() - greetedAt < GREETS_MS
-    /** When the lights were last there. */
+    /** When the lights were last there, or the car. */
     private var lastOn = 0L
     /** It was dark already when the music took the lights. */
     private var darkBefore = false
@@ -187,6 +187,11 @@ class CabinCore(private val phone: Phone) {
             driftWaits = false
         }
         hold()
+    }
+
+    /** Android Auto has connected, or is gone: until then it is one drive, though the lights may have been let go long before. */
+    fun riding(on: Boolean) {
+        if (!on) lastOn = phone.clock()
     }
 
     /** Someone taps the state at the top: look for the lights now. */

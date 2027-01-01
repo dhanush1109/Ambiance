@@ -74,6 +74,7 @@ object CarArrival {
                 connectedAt = if (now) SystemClock.elapsedRealtime() else 0L
                 connected.value = now
                 LightsLink.inCar(app, now)
+                Cabin.core.riding(now)
                 if (now) arrived(app) else left()
             }
         } catch (e: RuntimeException) {

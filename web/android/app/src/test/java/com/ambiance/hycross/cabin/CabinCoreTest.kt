@@ -1031,6 +1031,25 @@ class CabinCoreTest {
         assertEquals(emptyList<String>(), phone.took())
     }
 
+    @Test fun openedJustAfterALongRideThePhoneShowsWhatTheCabinHas() {
+        theHourWaitsForTheFade()
+        phone.pass(3_000)
+        phone.car = true
+        core.inFront(false)
+        core.onLights(LightsLink.State.IDLE, null, 1)
+        phone.pass(6 * 3_600_000L)
+        phone.car = false
+        core.riding(false)
+        phone.pass(60_000)
+        core.inFront(true)
+        assertEquals("#cfe4ff", now.scene.front.hex)
+        // hours later it is only the last thing chosen that counts
+        core.inFront(false)
+        phone.pass(2 * 3_600_000L)
+        core.inFront(true)
+        assertEquals("#ff8a3d", now.scene.front.hex)
+    }
+
     @Test fun outOfTheCarTheDayEndsWithTheLink() {
         theHourWaitsForTheFade()
         phone.pass(3_000)
